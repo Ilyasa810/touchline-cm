@@ -53,7 +53,7 @@ Fitur umum:
 
 ```bash
 # 1. Salin repo
-git clone https://github.com/USERNAME/touchline-cm.git
+git clone https://github.com/Ilyasa810/touchline-cm.git
 cd touchline-cm
 
 # 2. Pasang dependensi
