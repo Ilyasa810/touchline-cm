@@ -85,22 +85,32 @@ interface HeaderProps {
   onChangeGameDate?: (newIsoDate: string) => void;
 }
 
-const HEADER_MONTHS_ID = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
+const HEADER_MONTH_KEYS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
 ];
 
-const HEADER_WEEKDAYS_MON_FIRST = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const HEADER_WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+const EVENT_TYPE_SHORT_KEYS: Partial<Record<EventEngineEventType, string>> = {
+  NEW_OWNER_OBJECTIVE: 'ownerObjective',
+  NEW_ASSISTANT_OBJECTIVE: 'assistantObjective',
+  OWNER_TRUST_EVENT: 'ownerTrust',
+  AFFILIATE_RELATIONSHIP_EVENT: 'affiliateRelationship',
+  AFFILIATE_OFFER: 'affiliateOffer',
+  OBJECTIVE_AUTO_CLOSED: 'objectiveAutoClosed',
+  UNEXPECTED_EVENT: 'unexpectedEvent',
+};
 
 function buildHeaderCalendarCells(
   year: number,
@@ -417,7 +427,7 @@ export const Header: React.FC<HeaderProps> = ({
       ref={inboxPanelRef}
       role="dialog"
       aria-modal={isMobileViewport ? 'true' : undefined}
-      aria-label="Kotak Masuk Kejadian"
+      aria-label={t('header.inbox.dialogAria')}
       tabIndex={-1}
       onKeyDown={handlePanelKeyDown}
       className={
@@ -431,11 +441,13 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <Inbox className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
           <span className="text-sm font-bold text-[var(--app-text)] truncate">
-            Kotak Masuk
+            {t('nav.inbox')}
           </span>
           {unreadInboxCount > 0 && (
             <span className="app-badge-pulse px-2 py-0.5 rounded-full bg-[var(--club-primary)] text-[var(--club-primary-fg)] text-[11px] font-extrabold leading-none tabular-nums shrink-0">
-              {unreadInboxCount > 99 ? '99+' : unreadInboxCount} Baru
+              {t('header.inbox.newCount', {
+                count: unreadInboxCount > 99 ? '99+' : unreadInboxCount,
+              })}
             </span>
           )}
         </div>
@@ -447,7 +459,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-xl bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-xs font-semibold text-[var(--app-text)] flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <CheckCheck className="w-3.5 h-3.5 text-[var(--club-accent-text)] shrink-0" />
-            <span>Tandai semua dilihat</span>
+            <span>{t('header.inbox.markAllSeen')}</span>
           </button>
           {isMobileViewport && (
             <button
@@ -456,7 +468,7 @@ export const Header: React.FC<HeaderProps> = ({
                 setInboxOpen(false);
                 inboxButtonRef.current?.focus();
               }}
-              aria-label="Tutup panel Kotak Masuk"
+              aria-label={t('header.inbox.closePanel')}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-hover)] cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -479,16 +491,20 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="px-5 py-8 text-center space-y-1.5">
             <Inbox className="w-7 h-7 text-[var(--app-text-muted)] mx-auto" />
             <p className="text-sm font-bold text-[var(--app-text)]">
-              Belum ada kejadian
+              {t('header.inbox.emptyTitle')}
             </p>
             <p className="text-xs text-[var(--app-text-muted)] max-w-xs mx-auto leading-relaxed">
-              Majukan Tanggal game di header atas atau Training Center untuk memicu Mesin Kejadian.
+              {t('header.inbox.emptyDescription')}
             </p>
           </div>
         ) : (
           latestEightEvents.map((item) => {
             const { Icon, boxCls } = getQuickEventIconMeta(item.eventType);
             const meta = EVENT_TYPE_META[item.eventType];
+            const shortKey = EVENT_TYPE_SHORT_KEYS[item.eventType];
+            const shortLabel = shortKey
+              ? t(`eventTypeShort.${shortKey}`)
+              : meta.shortLabel;
             const isUnread = item.status === 'UNREAD';
             const summaryLine = item.summary
               ? `${item.title} — ${item.summary}`
@@ -524,16 +540,20 @@ export const Header: React.FC<HeaderProps> = ({
                     {summaryLine}
                   </div>
                   <div className="flex items-center gap-2 text-xs text-[var(--app-text-muted)] tabular-nums">
-                    <span>Terjadi pada {formatGameDateLabel(item.gameDate)}</span>
+                    <span>
+                      {t('header.inbox.occurredOn', {
+                        date: formatGameDateLabel(item.gameDate, t),
+                      })}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span className="truncate">{meta.shortLabel}</span>
+                    <span className="truncate">{shortLabel}</span>
                   </div>
                 </div>
 
                 {isUnread && (
                   <span
-                    aria-label="Baru"
-                    title="Belum dilihat"
+                    aria-label={t('header.inbox.unreadAria')}
+                    title={t('header.inbox.unseen')}
                     className="w-2.5 h-2.5 rounded-full bg-[var(--club-primary)] shrink-0"
                   />
                 )}
@@ -554,7 +574,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="w-full min-h-[44px] sm:min-h-[38px] rounded-xl bg-[var(--club-primary-soft)] hover:bg-[var(--club-primary)] text-[var(--club-accent-text)] hover:text-[var(--club-primary-fg)] border border-[var(--club-primary-border)] text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
         >
           <Inbox className="w-4 h-4" />
-          <span>Lihat semua</span>
+          <span>{t('header.inbox.viewAll')}</span>
         </button>
       </div>
     </div>
@@ -574,7 +594,7 @@ export const Header: React.FC<HeaderProps> = ({
       ref={datePanelRef}
       role="dialog"
       aria-modal={isMobileViewport ? 'true' : undefined}
-      aria-label="Pilih Tanggal game sekarang"
+      aria-label={t('header.datePicker.dialogAria')}
       className={
         isMobileViewport
           ? 'app-sheet-slide w-full max-w-md bg-[var(--app-surface)] border-t border-[var(--app-border)] rounded-t-2xl p-4 pb-safe shadow-[var(--app-shadow-lg)] text-[var(--app-text)]'
@@ -590,19 +610,19 @@ export const Header: React.FC<HeaderProps> = ({
           )}
           <div className="min-w-0">
             <div className="text-sm font-bold text-[var(--app-text)] leading-tight">
-              Tanggal game
+              {t('header.gameDate')}
             </div>
             <div className="text-[11px] text-[var(--app-text-muted)] tabular-nums truncate">
               {effectiveGameDate
-                ? formatGameDateLabel(effectiveGameDate)
-                : 'Belum dipilih'}
+                ? formatGameDateLabel(effectiveGameDate, t)
+                : t('header.datePicker.notSelected')}
             </div>
           </div>
         </div>
         <button
           type="button"
           onClick={() => setIsDatePickerOpen(false)}
-          aria-label="Tutup pemilih tanggal"
+          aria-label={t('header.datePicker.close')}
           className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
@@ -613,18 +633,18 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="grid grid-cols-3 gap-1.5 mb-3">
         {[
           {
-            label: '+1 hari',
-            title: 'Majukan tanggal game +1 hari',
+            label: t('home.plus1Day'),
+            title: t('header.datePicker.advanceDay1Title'),
             onClick: () => handleQuickAdvanceDays(1),
           },
           {
-            label: '+7 hari',
-            title: 'Majukan tanggal game +7 hari',
+            label: t('home.plus7Days'),
+            title: t('header.datePicker.advanceDay7Title'),
             onClick: () => handleQuickAdvanceDays(7),
           },
           {
-            label: '+1 bulan',
-            title: 'Majukan tanggal game +1 bulan',
+            label: t('home.plus1Month'),
+            title: t('header.datePicker.advanceMonth1Title'),
             onClick: handleQuickAdvanceOneMonth,
           },
         ].map((btn) => (
@@ -659,7 +679,7 @@ export const Header: React.FC<HeaderProps> = ({
               setCalViewMonth((m) => m - 1);
             }
           }}
-          aria-label="Bulan sebelumnya"
+          aria-label={t('datePicker.previousMonth')}
           className={`shrink-0 flex items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-hover)] cursor-pointer transition-colors ${
             isMobileViewport ? 'min-h-[44px] min-w-[44px]' : 'w-8 h-8'
           }`}
@@ -669,22 +689,22 @@ export const Header: React.FC<HeaderProps> = ({
 
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
           <select
-            aria-label="Pilih bulan"
+            aria-label={t('datePicker.selectMonth')}
             value={calViewMonth}
             onChange={(e) => setCalViewMonth(Number(e.target.value))}
             className={`flex-1 min-w-0 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-lg px-2 text-xs font-semibold text-[var(--app-text)] focus:outline-none focus:border-[var(--club-primary)] ${
               isMobileViewport ? 'min-h-[44px]' : 'h-8'
             }`}
           >
-            {HEADER_MONTHS_ID.map((mName, idx) => (
-              <option key={mName} value={idx}>
-                {mName}
+            {HEADER_MONTH_KEYS.map((mKey, idx) => (
+              <option key={mKey} value={idx}>
+                {t(`datePicker.months.${mKey}`)}
               </option>
             ))}
           </select>
 
           <select
-            aria-label="Pilih tahun"
+            aria-label={t('datePicker.selectYear')}
             value={calViewYear}
             onChange={(e) => setCalViewYear(Number(e.target.value))}
             className={`w-[78px] shrink-0 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-lg px-2 text-xs font-semibold text-[var(--app-text)] tabular-nums focus:outline-none focus:border-[var(--club-primary)] ${
@@ -709,7 +729,7 @@ export const Header: React.FC<HeaderProps> = ({
               setCalViewMonth((m) => m + 1);
             }
           }}
-          aria-label="Bulan berikutnya"
+          aria-label={t('datePicker.nextMonth')}
           className={`shrink-0 flex items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-hover)] cursor-pointer transition-colors ${
             isMobileViewport ? 'min-h-[44px] min-w-[44px]' : 'w-8 h-8'
           }`}
@@ -719,12 +739,12 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="grid grid-cols-7 gap-1 mb-1">
-        {HEADER_WEEKDAYS_MON_FIRST.map((dayName) => (
+        {HEADER_WEEKDAY_KEYS.map((dayKey) => (
           <div
-            key={dayName}
+            key={dayKey}
             className="text-center text-xs font-semibold text-[var(--app-text-muted)] py-1 select-none"
           >
-            {dayName}
+            {t(`datePicker.weekdays.${dayKey}`)}
           </div>
         ))}
       </div>
@@ -767,7 +787,7 @@ export const Header: React.FC<HeaderProps> = ({
             isMobileViewport ? 'min-h-[44px] px-3' : 'py-2 px-3'
           }`}
         >
-          Hari ini
+          {t('datePicker.today')}
         </button>
       </div>
     </div>
@@ -792,7 +812,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenMobileDrawer}
-                aria-label="Buka menu navigasi"
+                aria-label={t('header.openNavMenu')}
                 className="group lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#121c36]/90 border border-slate-700/75 text-slate-300 hover:text-[var(--club-primary)] hover:bg-[#182547] transition-colors cursor-pointer shrink-0"
               >
                 <Menu className="w-5 h-5" />
@@ -833,7 +853,7 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsDatePickerOpen(false);
                     setShowSaveMenu(!showSaveMenu);
                   }}
-                  aria-label="Pilih save karier"
+                  aria-label={t('header.selectSave')}
                   className={`min-h-[44px] sm:min-h-[40px] flex items-center gap-1.5 rounded-xl px-2 sm:px-3 py-1 text-sm border transition-colors cursor-pointer min-w-0 ${
                     showSaveMenu
                       ? 'bg-[#1a2749] border-[var(--club-primary-border)] text-white'
@@ -871,7 +891,7 @@ export const Header: React.FC<HeaderProps> = ({
                     />
                     <div className="app-popover-in origin-top-left absolute left-0 mt-1.5 w-72 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl shadow-[var(--app-shadow-lg)] py-2 z-20">
                       <div className="px-3.5 py-1.5 text-xs font-bold text-[var(--app-text-muted)] uppercase tracking-wider border-b border-[var(--app-border)]">
-                        Daftar Save Karier
+                        {t('header.saveListTitle')}
                       </div>
                       <div className="max-h-56 overflow-y-auto py-1 divide-y divide-[var(--app-border)]">
                         {saves.map((s) => (
@@ -1034,10 +1054,10 @@ export const Header: React.FC<HeaderProps> = ({
                     setInboxOpen(false);
                     setIsDatePickerOpen((prev) => !prev);
                   }}
-                  aria-label="Ubah Tanggal game sekarang"
+                  aria-label={t('header.datePicker.changeAria')}
                   aria-expanded={isDatePickerOpen}
                   aria-haspopup="dialog"
-                  title="Tanggal game & majukan hari"
+                  title={t('header.datePicker.openTitle')}
                   className={`relative min-h-[44px] sm:min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-[background-color,border-color,box-shadow,transform] duration-150 tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_10px_rgba(0,0,0,0.3)] ${
                     isDatePickerOpen
                       ? 'bg-[#1a2749] border-[var(--club-primary)] text-white'
@@ -1057,8 +1077,8 @@ export const Header: React.FC<HeaderProps> = ({
                   )}
                   <span className="whitespace-nowrap truncate max-w-[92px] sm:max-w-none text-white">
                     {effectiveGameDate
-                      ? formatGameDateLabel(effectiveGameDate)
-                      : 'Pilih tanggal'}
+                      ? formatGameDateLabel(effectiveGameDate, t)
+                      : t('header.datePicker.selectDate')}
                   </span>
                   <ChevronDown
                     className={`hidden sm:block w-3.5 h-3.5 shrink-0 transition-colors ${
@@ -1067,7 +1087,7 @@ export const Header: React.FC<HeaderProps> = ({
                   />
                   {gameDateError && (
                     <span
-                      aria-label="Terjadi galat tanggal game"
+                      aria-label={t('header.datePicker.errorAria')}
                       className="w-2 h-2 rounded-full bg-rose-500 shrink-0"
                     />
                   )}
@@ -1125,12 +1145,14 @@ export const Header: React.FC<HeaderProps> = ({
                   }}
                   aria-label={
                     unreadInboxCount > 0
-                      ? `Kotak Masuk (${unreadInboxCount} kejadian baru)`
-                      : 'Kotak Masuk'
+                      ? t('header.inbox.ariaWithUnread', {
+                          count: unreadInboxCount,
+                        })
+                      : t('nav.inbox')
                   }
                   aria-expanded={isInboxOpen}
                   aria-haspopup="dialog"
-                  title="Kotak Masuk Kejadian"
+                  title={t('header.inbox.title')}
                   className={`relative min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
                     isInboxOpen
                       ? 'bg-[#1a2749] border-[var(--club-primary)] text-[var(--club-primary)]'
@@ -1231,10 +1253,10 @@ export const Header: React.FC<HeaderProps> = ({
                   setInboxOpen(false);
                   setShowSecondaryMenu((prev) => !prev);
                 }}
-                aria-label="Menu kontrol lainnya"
+                aria-label={t('header.moreMenuAria')}
                 aria-expanded={showSecondaryMenu}
                 aria-haspopup="menu"
-                title="Kontrol sekunder, tema & akun"
+                title={t('header.moreMenuTitle')}
                 className={`relative min-w-[44px] min-h-[44px] sm:min-h-[40px] sm:px-3 flex items-center justify-center gap-1.5 rounded-xl border transition-colors cursor-pointer ${
                   showSecondaryMenu
                     ? 'bg-[#1a2749] border-[var(--club-primary)] text-[var(--club-primary)]'
@@ -1251,7 +1273,9 @@ export const Header: React.FC<HeaderProps> = ({
                 </span>
                 {pendingUnexpectedTaskCount > 0 && (
                   <span
-                    aria-label={`${pendingUnexpectedTaskCount} tugas kejadian menunggu`}
+                    aria-label={t('header.pendingTasksAria', {
+                      count: pendingUnexpectedTaskCount,
+                    })}
                     className="w-2 h-2 rounded-full bg-amber-400 shrink-0"
                   />
                 )}
@@ -1261,7 +1285,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <div
                   ref={secondaryMenuRef}
                   role="menu"
-                  aria-label="Kontrol sekunder dan akun"
+                  aria-label={t('header.secondaryMenuAria')}
                   className="app-popover-in absolute right-0 mt-2 w-68 max-w-[calc(100vw-1rem)] bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl shadow-[var(--app-shadow-lg)] p-2 z-50 space-y-1 text-[var(--app-text)]"
                 >
                   {/* Mobile Season Switcher */}
@@ -1320,7 +1344,7 @@ export const Header: React.FC<HeaderProps> = ({
                       className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl text-left text-sm font-medium text-[var(--app-text)] hover:bg-[var(--app-surface-2)] flex items-center gap-2.5 transition-colors cursor-pointer"
                     >
                       <BookOpen className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
-                      <span>Aturan Liga</span>
+                      <span>{t('header.leagueRules')}</span>
                     </button>
                   )}
 
@@ -1336,7 +1360,7 @@ export const Header: React.FC<HeaderProps> = ({
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         <Palette className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
-                        <span className="truncate">Warna Klub</span>
+                        <span className="truncate">{t('header.clubColors')}</span>
                       </span>
                       <span className="flex items-center shrink-0" aria-hidden="true">
                         <span
@@ -1363,7 +1387,7 @@ export const Header: React.FC<HeaderProps> = ({
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
                         <ClipboardCheck className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
-                        <span className="truncate">Tugas Kejadian</span>
+                        <span className="truncate">{t('header.eventTasks')}</span>
                       </span>
                       {pendingUnexpectedTaskCount > 0 && (
                         <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[11px] font-extrabold leading-none tabular-nums">
@@ -1390,18 +1414,22 @@ export const Header: React.FC<HeaderProps> = ({
                         <Moon className="w-4 h-4 text-slate-700 shrink-0" />
                       )}
                       <span>
-                        {themeMode === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+                        {themeMode === 'dark'
+                          ? t('settings.lightMode')
+                          : t('settings.darkMode')}
                       </span>
                     </span>
                     <span className="text-[11px] text-[var(--app-text-muted)]">
-                      {themeMode === 'dark' ? 'Aktif: Gelap' : 'Aktif: Terang'}
+                      {themeMode === 'dark'
+                        ? t('header.themeActiveDark')
+                        : t('header.themeActiveLight')}
                     </span>
                   </button>
 
                   <div className="pt-1 mt-1 border-t border-[var(--app-border)]">
                     <div className="px-3 py-1.5">
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">
-                        Akun Aktif
+                        {t('header.activeAccount')}
                       </div>
                       <div
                         className="text-xs font-bold text-[var(--app-text)] truncate mt-0.5"
@@ -1420,7 +1448,7 @@ export const Header: React.FC<HeaderProps> = ({
                       className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl text-left text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-2.5 transition-colors cursor-pointer"
                     >
                       <LogOut className="w-4 h-4 shrink-0" />
-                      <span>Keluar dari Akun</span>
+                      <span>{t('header.logout')}</span>
                     </button>
                   </div>
                 </div>

@@ -2223,7 +2223,7 @@ export const PageHero: React.FC<PageHeroProps> = ({
               <h1
                 key={titleKey}
                 className={`${
-                  titleKey ? 'beranda-date-swap ' : ''
+                  titleKey ? 'home-date-swap ' : ''
                 }text-[length:var(--fs-2xl)] sm:text-[length:var(--fs-3xl)] font-extrabold tracking-tight leading-[var(--lh-tight)] text-balance bg-gradient-to-r from-[var(--app-text)] via-[var(--app-text)] to-[var(--club-accent-text)] bg-clip-text text-transparent`}
               >
                 {title}

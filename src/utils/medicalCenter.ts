@@ -108,6 +108,21 @@ export function addMonthsClampedToIsoDate(isoDate: string, monthsToAdd: number):
   return `${ny}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
 }
 
+const SHORT_MONTH_KEYS = [
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'may',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'oct',
+  'nov',
+  'dec',
+];
+
 const SHORT_MONTH_NAMES_ID = [
   'Jan',
   'Feb',
@@ -123,10 +138,16 @@ const SHORT_MONTH_NAMES_ID = [
   'Des',
 ];
 
-export function formatGameDateLabel(isoDate: string): string {
+export function formatGameDateLabel(
+  isoDate: string,
+  t?: (key: string, params?: Record<string, string | number>) => string
+): string {
   if (!isValidIsoDate(isoDate)) return isoDate || '-';
   const [y, m, d] = isoDate.trim().split('-').map(Number);
-  const monthLabel = SHORT_MONTH_NAMES_ID[m - 1] || String(m).padStart(2, '0');
+  const monthKey = SHORT_MONTH_KEYS[m - 1];
+  const monthLabel = monthKey && t
+    ? t(`datePicker.shortMonths.${monthKey}`)
+    : SHORT_MONTH_NAMES_ID[m - 1] || String(m).padStart(2, '0');
   return `${d} ${monthLabel} ${y}`;
 }
 

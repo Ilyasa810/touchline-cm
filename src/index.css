@@ -862,7 +862,7 @@
   }
 }
 
-@keyframes beranda-date-swap {
+@keyframes home-date-swap {
   from {
     opacity: 0;
     transform: translate3d(0, 6px, 0);
@@ -878,8 +878,8 @@
   animation: beranda-fade-up 0.52s var(--ease-out) forwards;
 }
 
-.beranda-date-swap {
-  animation: beranda-date-swap var(--dur-base) var(--ease-out);
+.home-date-swap {
+  animation: home-date-swap var(--dur-base) var(--ease-out);
 }
 
 /* Global Club-Tinted Sport Dashboard & Uniform Hover / Focus / Active */
@@ -969,7 +969,7 @@
     opacity: 1;
     animation: none;
   }
-  .beranda-date-swap {
+  .home-date-swap {
     animation: none;
   }
   .ds-interactive,

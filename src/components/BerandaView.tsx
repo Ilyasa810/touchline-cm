@@ -214,13 +214,17 @@ function getAffiliateEffectiveEndDate(club: AffiliateClubEntry): string | null {
   return null;
 }
 
-function formatRelativeDayLabel(dateIso: string, baseIso: string): string {
+function formatRelativeDayLabel(
+  dateIso: string,
+  baseIso: string,
+  t: (key: string, params?: Record<string, string | number>) => string
+): string {
   if (!isValidIsoDate(dateIso) || !isValidIsoDate(baseIso)) {
     return formatShortIdDate(dateIso);
   }
-  if (dateIso === baseIso) return 'Hari ini';
-  if (dateIso === addDaysToIsoDate(baseIso, 1)) return 'Besok';
-  return formatGameDateLabel(dateIso);
+  if (dateIso === baseIso) return t('common.today');
+  if (dateIso === addDaysToIsoDate(baseIso, 1)) return t('home.tomorrow');
+  return formatGameDateLabel(dateIso, t);
 }
 
 export const BerandaView: React.FC<BerandaViewProps> = ({
@@ -338,12 +342,14 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
       const ok = await onChangeGameDate(cleanNext);
       if (ok) {
         showToast(
-          `Tanggal game diperbarui ke ${formatGameDateLabel(cleanNext)}`,
+          t('home.gameDateUpdated', {
+            date: formatGameDateLabel(cleanNext, t),
+          }),
           'success'
         );
       }
     },
-    [effectiveGameDate, gameDateBusy, onChangeGameDate, showToast]
+    [effectiveGameDate, gameDateBusy, onChangeGameDate, showToast, t]
   );
 
   const currency = trainingData?.settings?.currency || '€';
@@ -506,16 +512,25 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           .join(', ');
         const extra =
           pendingNutriPlayers.length > 2
-            ? ` +${pendingNutriPlayers.length - 2} lainnya`
+            ? t('home.andMoreOthers', {
+                count: pendingNutriPlayers.length - 2,
+              })
             : '';
         items.push({
           id: 'nutri_apply_today',
-          title: 'Terapkan bonus Nutritionist ke skuad',
-          subtitle: `${pendingNutriPlayers.length} pemain siap diterapkan musim ${currentSeason.seasonYear} (${previewNames}${extra})`,
-          badgeText: `${pendingNutriPlayers.length} pemain`,
+          title: t('home.nutritionistBonusTitle'),
+          subtitle: t('home.nutritionistReadySubtitle', {
+            count: pendingNutriPlayers.length,
+            season: currentSeason.seasonYear,
+            names: previewNames,
+            extra,
+          }),
+          badgeText: t('home.playerCount', {
+            count: pendingNutriPlayers.length,
+          }),
           badgeTone: 'facilities',
           targetTab: 'NUTRITIONIST',
-          buttonLabel: 'Terapkan',
+          buttonLabel: t('home.apply'),
           Icon: HeartPulse,
           iconCategory: 'facilities',
           priority: 1,
@@ -546,12 +561,23 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         if (progress.trainingType === 'ATTRIBUTE') {
           items.push({
             id: `tc_${branch}_${asg.id}`,
-            title: `Masukkan +${progress.pendingToApply} ${asg.attributeName} (${label}) ke ${asg.playerName}`,
-            subtitle: `Slot #${asg.slotIndex} · Estimasi ${progress.estimatedCurrentValue} (${progress.monthsElapsed} bln berjalan)`,
-            badgeText: `+${progress.pendingToApply} siap`,
+            title: t('home.trainingAttributeTitle', {
+              points: progress.pendingToApply,
+              attribute: asg.attributeName,
+              branch: label,
+              player: asg.playerName,
+            }),
+            subtitle: t('home.trainingAttributeSubtitle', {
+              slot: asg.slotIndex,
+              value: progress.estimatedCurrentValue,
+              months: progress.monthsElapsed,
+            }),
+            badgeText: t('home.trainingAttributeBadge', {
+              points: progress.pendingToApply,
+            }),
             badgeTone: 'facilities',
             targetTab: 'TRAINING_CENTER',
-            buttonLabel: 'Terapkan',
+            buttonLabel: t('home.apply'),
             Icon: Dumbbell,
             iconCategory: 'facilities',
             priority: 2,
@@ -559,12 +585,20 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         } else if (progress.trainingType === 'POSITION') {
           items.push({
             id: `tc_${branch}_${asg.id}`,
-            title: `Terapkan posisi baru ${asg.attributeName} untuk ${asg.playerName}`,
-            subtitle: `${label} Slot #${asg.slotIndex} selesai (${progress.monthsElapsed}/${progress.targetDurationMonths} bln)`,
-            badgeText: 'Selesai',
+            title: t('home.trainingPositionTitle', {
+              attribute: asg.attributeName,
+              player: asg.playerName,
+            }),
+            subtitle: t('home.trainingSlotDoneSubtitle', {
+              branch: label,
+              slot: asg.slotIndex,
+              done: progress.monthsElapsed,
+              total: progress.targetDurationMonths,
+            }),
+            badgeText: t('home.trainingDoneBadge'),
             badgeTone: 'facilities',
             targetTab: 'TRAINING_CENTER',
-            buttonLabel: 'Terapkan',
+            buttonLabel: t('home.apply'),
             Icon: Dumbbell,
             iconCategory: 'facilities',
             priority: 2,
@@ -572,12 +606,20 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         } else {
           items.push({
             id: `tc_${branch}_${asg.id}`,
-            title: `Terapkan latihan ${asg.attributeName} untuk ${asg.playerName}`,
-            subtitle: `${label} Slot #${asg.slotIndex} selesai (${progress.monthsElapsed}/${progress.targetDurationMonths} bln)`,
-            badgeText: 'Selesai',
+            title: t('home.trainingOtherTitle', {
+              attribute: asg.attributeName,
+              player: asg.playerName,
+            }),
+            subtitle: t('home.trainingSlotDoneSubtitle', {
+              branch: label,
+              slot: asg.slotIndex,
+              done: progress.monthsElapsed,
+              total: progress.targetDurationMonths,
+            }),
+            badgeText: t('home.trainingDoneBadge'),
             badgeTone: 'facilities',
             targetTab: 'TRAINING_CENTER',
-            buttonLabel: 'Terapkan',
+            buttonLabel: t('home.apply'),
             Icon: Dumbbell,
             iconCategory: 'facilities',
             priority: 2,
@@ -593,15 +635,25 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         id: `med_${rec.id}`,
         title:
           rec.daysSaved > 0
-            ? `Terapkan pengurangan durasi cedera (-${rec.daysSaved} hari) untuk ${rec.playerName}`
-            : `Tandai cedera ${rec.playerName} (${rec.injuryName}) di game`,
-        subtitle: `${rec.injuryName} · Estimasi sembuh ${formatShortIdDate(
-          rec.newReturnDate || rec.originalReturnDate
-        )}`,
-        badgeText: rec.daysSaved > 0 ? `-${rec.daysSaved} hari` : 'Belum diterapkan',
+            ? t('home.medicalReductionTitle', {
+                days: rec.daysSaved,
+                player: rec.playerName,
+              })
+            : t('home.medicalMarkTitle', {
+                player: rec.playerName,
+                injury: rec.injuryName,
+              }),
+        subtitle: t('home.injuryEstimate', {
+          injury: rec.injuryName,
+          date: formatShortIdDate(rec.newReturnDate || rec.originalReturnDate),
+        }),
+        badgeText:
+          rec.daysSaved > 0
+            ? t('home.daysSavedBadge', { days: rec.daysSaved })
+            : t('home.notApplied'),
         badgeTone: 'warning',
         targetTab: 'MEDICAL_CENTER',
-        buttonLabel: 'Buka Medical',
+        buttonLabel: t('home.openMedical'),
         Icon: Stethoscope,
         iconCategory: 'facilities',
         priority: 3,
@@ -631,18 +683,20 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
       if (overdue || isDueTodayOrSoon || targetReached || deadlineSort === effectiveGameDate) {
         items.push({
           id: `owner_obj_${obj.id}`,
-          title: `Selesaikan objektif owner: ${obj.title}`,
-          subtitle: `Batas: ${formatObjectiveDeadline(obj)}`,
+          title: t('home.completeOwnerObjective', { title: obj.title }),
+          subtitle: t('home.deadline', {
+            deadline: formatObjectiveDeadline(obj, t),
+          }),
           badgeText: overdue
-            ? 'Lewat batas'
+            ? t('home.overdue')
             : targetReached
-            ? 'Target tercapai'
+            ? t('home.targetReached')
             : obj.deadlineDate === effectiveGameDate
-            ? 'Jatuh tempo hari ini'
-            : 'Segera berakhir',
+            ? t('home.dueToday')
+            : t('home.endingSoon'),
           badgeTone: overdue ? 'danger' : targetReached ? 'accent' : 'warning',
           targetTab: 'OWNER_OBJECTIVES',
-          buttonLabel: 'Buka Objektif',
+          buttonLabel: t('home.openObjectives'),
           Icon: Target,
           iconCategory: 'objectives',
           priority: overdue ? 0 : 4,
@@ -674,16 +728,20 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
       if (overdue || prog.allTiersCompleted || dueSoon) {
         items.push({
           id: `asst_obj_${obj.id}`,
-          title: `Selesaikan objektif asisten: ${obj.title}`,
-          subtitle: `Batas: ${formatAssistantObjectiveDeadline(obj)} · Progres ${prog.totalProgress}/${prog.highestTarget}`,
+          title: t('home.completeAssistantObjective', { title: obj.title }),
+          subtitle: t('home.assistantProgress', {
+            deadline: formatAssistantObjectiveDeadline(obj, t),
+            current: prog.totalProgress,
+            target: prog.highestTarget,
+          }),
           badgeText: overdue
-            ? 'Lewat batas'
+            ? t('home.overdue')
             : prog.allTiersCompleted
-            ? 'Target penuh'
-            : 'Segera berakhir',
+            ? t('home.fullTarget')
+            : t('home.endingSoon'),
           badgeTone: overdue ? 'danger' : prog.allTiersCompleted ? 'accent' : 'warning',
           targetTab: 'ASSISTANT_OBJECTIVES',
-          buttonLabel: 'Buka Objektif',
+          buttonLabel: t('home.openObjectives'),
           Icon: Target,
           iconCategory: 'objectives',
           priority: overdue ? 0 : 5,
@@ -700,23 +758,25 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         deadlineIso <= effectiveGameDate;
       if (isDueOrPast || !isValidIsoDate(deadlineIso)) {
         const taskLabel =
-          task.actionName || task.eventTitle || 'Tugas kejadian tak terduga';
+          task.actionName ||
+          task.eventTitle ||
+          t('home.unexpectedTask');
         const contextLabel = task.targetPlayerName
-          ? `${task.targetPlayerName} · ${task.eventTitle || 'Tugas kejadian tertunda'}`
-          : task.instructionText || task.eventTitle || 'Tugas kejadian tertunda';
+          ? `${task.targetPlayerName} · ${task.eventTitle || t('home.pendingEventTask')}`
+          : task.instructionText || task.eventTitle || t('home.pendingEventTask');
         items.push({
           id: `task_${task.id}`,
           title: taskLabel,
           subtitle: contextLabel,
           badgeText:
             deadlineIso && deadlineIso === effectiveGameDate
-              ? 'Hari ini'
+              ? t('common.today')
               : isDueOrPast
-              ? 'Jatuh tempo'
-              : 'Tertunda',
+              ? t('home.due')
+              : t('home.pending'),
           badgeTone: 'events',
           targetTab: 'UNEXPECTED_EVENTS',
-          buttonLabel: 'Selesaikan',
+          buttonLabel: t('home.complete'),
           Icon: ClipboardCheck,
           iconCategory: 'events',
           priority: 6,
@@ -738,6 +798,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
     assistantData?.settings?.metricCatalog,
     assistantData?.matches,
     pendingTasks,
+    t,
   ]);
 
   // "Linimasa singkat (7 hari ke depan)"
@@ -769,9 +830,9 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         items.push({
           id: `tl_owner_${obj.id}`,
           date: deadlineIso,
-          title: `Batas objektif owner: ${obj.title}`,
-          subtitle: formatObjectiveDeadline(obj),
-          categoryLabel: 'Objektif Owner',
+          title: t('home.ownerObjectiveDeadline', { title: obj.title }),
+          subtitle: formatObjectiveDeadline(obj, t),
+          categoryLabel: t('nav.ownerObjectives'),
           targetTab: 'OWNER_OBJECTIVES',
           Icon: Target,
           iconCategory: 'objectives',
@@ -790,11 +851,11 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         items.push({
           id: `tl_asst_${obj.id}`,
           date: deadlineIso,
-          title: `Batas objektif asisten: ${obj.title}`,
+          title: t('home.assistantObjectiveDeadline', { title: obj.title }),
           subtitle: obj.sponsorName
             ? `Sponsor: ${obj.sponsorName}`
-            : formatAssistantObjectiveDeadline(obj),
-          categoryLabel: 'Objektif Asisten',
+            : formatAssistantObjectiveDeadline(obj, t),
+          categoryLabel: t('home.assistantObjectiveShort'),
           targetTab: 'ASSISTANT_OBJECTIVES',
           Icon: Target,
           iconCategory: 'objectives',
@@ -814,9 +875,15 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
       items.push({
         id: `tl_hg_${player.id}`,
         date: player.statusPromotionDate.trim(),
-        title: `Naik status ${targetLabel}: ${player.name}`,
-        subtitle: `Posisi ${player.position} · Status saat ini ${player.status}`,
-        categoryLabel: 'Homegrown',
+        title: t('home.promotionTitle', {
+          status: targetLabel,
+          player: player.name,
+        }),
+        subtitle: t('home.promotionSubtitle', {
+          position: player.position,
+          status: player.status,
+        }),
+        categoryLabel: t('home.homegrownCategory'),
         targetTab,
         Icon: Sparkles,
         iconCategory: 'squad',
@@ -835,9 +902,12 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         items.push({
           id: `tl_aff_${club.id}`,
           date: endIso,
-          title: `Kontrak klub afiliasi berakhir: ${club.clubName}`,
-          subtitle: `Level ${club.level} · ${club.partnershipTypeName}`,
-          categoryLabel: 'Klub Afiliasi',
+          title: t('home.affiliateContractEnds', { club: club.clubName }),
+          subtitle: t('home.affiliateLevel', {
+            level: club.level,
+            type: club.partnershipTypeName,
+          }),
+          categoryLabel: t('nav.affiliate'),
           targetTab: 'AFFILIATE',
           Icon: Building2,
           iconCategory: 'club',
@@ -860,9 +930,9 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         items.push({
           id: `tl_inj_${rec.id}`,
           date: returnIso,
-          title: `Perkiraan kembali dari cedera: ${rec.playerName}`,
+          title: t('home.injuryReturnEstimate', { player: rec.playerName }),
           subtitle: `${rec.injuryName} (${rec.playerPosition})`,
-          categoryLabel: 'Medical Center',
+          categoryLabel: t('nav.medicalCenter'),
           targetTab: 'MEDICAL_CENTER',
           Icon: Stethoscope,
           iconCategory: 'facilities',
@@ -879,10 +949,11 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
     upcomingHomegrownPlayers,
     affiliateData?.affiliates,
     medicalData?.injuryRecords,
+    t,
   ]);
 
   if (loading && !financeData && !ownerData && !medicalData && !trainingData) {
-    return <WorkspaceSkeleton label="Memuat ringkasan harian Beranda" />;
+    return <WorkspaceSkeleton label={t('home.loadingSummary')} />;
   }
 
   const heroIdentitySubtitle = [
@@ -897,7 +968,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-8 lg:px-[60px] space-y-10">
       {/* 1. Header Polos */}
-      <section aria-label="Header Beranda" className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <section aria-label={t('home.headerAria')} className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="space-y-2.5 min-w-0">
           <div className="flex items-center gap-3">
             {currentSave.identity?.logoDataUrl && (
@@ -916,9 +987,9 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </div>
           <h1
             key={effectiveGameDate}
-            className="beranda-date-swap text-3xl sm:text-5xl font-light tracking-tight text-[var(--app-text)] leading-none"
+            className="home-date-swap text-3xl sm:text-5xl font-light tracking-tight text-[var(--app-text)] leading-none"
           >
-            {formatGameDateLabel(effectiveGameDate)}
+            {formatGameDateLabel(effectiveGameDate, t)}
           </h1>
           <div
             className="w-[120px] h-[3px] rounded-full bg-[var(--club-primary)]"
@@ -927,10 +998,16 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           <p className="text-xs sm:text-sm text-[var(--app-text-muted)] max-w-2xl">
             {[
               currentSave.identity?.stadium,
-              currentSave.identity?.founded ? `sejak ${currentSave.identity.founded}` : '',
+              currentSave.identity?.founded
+                ? t('home.since', { year: currentSave.identity.founded })
+                : '',
             ]
               .filter(Boolean)
-              .join(' · ') || `${currentSave.league} · Musim ${currentSeason.seasonYear}`}
+              .join(' · ') ||
+              t('home.leagueSeason', {
+                league: currentSave.league,
+                season: currentSeason.seasonYear,
+              })}
           </p>
         </div>
 
@@ -965,7 +1042,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
       </section>
 
       {/* 2. Baris Filter Kapsul */}
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter ringkasan">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('home.filterGroupAria')}>
         {(
           [
             { id: 'ALL', label: t('home.filterAll') },
@@ -997,7 +1074,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         <AppAlert
           tone="danger"
           icon={<AlertTriangle className="w-5 h-5" />}
-          title="Gagal memperbarui tanggal game"
+          title={t('home.updateDateError')}
         >
           {gameDateError}
         </AppAlert>
@@ -1007,7 +1084,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         <AppAlert
           tone="danger"
           icon={<AlertTriangle className="w-5 h-5" />}
-          title="Sebagian data ringkasan gagal dimuat"
+          title={t('home.loadErrorTitle')}
           action={
             <Button
               type="button"
@@ -1016,7 +1093,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               onClick={() => setReloadNonce((n) => n + 1)}
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Muat Ulang</span>
+              <span>{t('home.reload')}</span>
             </Button>
           }
         >
@@ -1028,13 +1105,13 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
       {isCompletelyEmpty ? (
         <Card
           as="section"
-          aria-label="Panduan memulai karier"
+          aria-label={t('home.onboardingAria')}
           padding="lg"
           className="space-y-[var(--space-16)]"
         >
           <SectionHeader
-            title="Mulai Karier Anda"
-            subtitle="Lengkapi 3 langkah awal berikut untuk mengaktifkan ringkasan harian."
+            title={t('home.startCareer')}
+            subtitle={t('home.startCareerSubtitle')}
             action={
               <Button
                 type="button"
@@ -1042,7 +1119,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 size="sm"
                 onClick={() => onNavigateTab('SQUAD')}
               >
-                <span>Buka Halaman Skuad</span>
+                <span>{t('nav.squad')}</span>
                 <ArrowRight className="w-4 h-4" />
               </Button>
             }
@@ -1052,19 +1129,19 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             {[
               {
                 step: 1,
-                label: 'Tambah pemain',
+                label: t('home.onboardingAddPlayer'),
                 done: players.length > 0,
                 onClick: onAddPlayer,
               },
               {
                 step: 2,
-                label: 'Atur registrasi liga',
+                label: t('home.onboardingRegisterLeague'),
                 done: players.some((p) => p.isRegistered),
                 onClick: () => onNavigateTab('REGISTRATION'),
               },
               {
                 step: 3,
-                label: 'Catat objektif',
+                label: t('home.onboardingRecordObjective'),
                 done: totalActiveObjectives > 0,
                 onClick: () => onNavigateTab('OWNER_OBJECTIVES'),
               },
@@ -1107,7 +1184,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
       ) : (
         <>
           {/* 3. Baris KPI */}
-          <section aria-label="Ringkasan skuad dan liga">
+          <section aria-label={t('home.squadLeagueSummaryAria')}>
             <div
               className={`grid grid-cols-1 sm:grid-cols-2 gap-3.5 ${
                 medicalEnabled
@@ -1212,7 +1289,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
           </section>
 
           {/* 2. Kotak Metrik Kunci */}
-          <section aria-label="Metrik kunci karier" className="space-y-4">
+          <section aria-label={t('home.keyMetricsAria')} className="space-y-4">
             <h2 className="text-[18px] font-semibold text-[var(--app-text)]">
               {t('home.summary')}
             </h2>
@@ -1220,7 +1297,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               {/* 1. Transfer budget saat ini */}
               <StaggerItem index={0}>
                 <KpiCard
-                  label="Transfer budget saat ini"
+                  label={t('home.currentTransferBudget')}
                   icon={<Wallet className="w-5 h-5" />}
                   value={
                     hasInitialFinance ? (
@@ -1230,15 +1307,17 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                       />
                     ) : (
                       <span className="inline-flex items-center gap-[var(--space-8)] text-[length:var(--fs-sm)] font-medium text-[var(--app-text-secondary)]">
-                        <span>Belum diatur</span>
-                        <Badge tone="accent">Atur</Badge>
+                        <span>{t('home.notSet')}</span>
+                        <Badge tone="accent">{t('home.configure')}</Badge>
                       </span>
                     )
                   }
                   footer={
                     hasInitialFinance
-                      ? `${financeData?.entries?.length || 0} catatan transaksi`
-                      : 'Atur saldo awal di Profil Klub'
+                      ? t('home.transactionCount', {
+                          count: financeData?.entries?.length || 0,
+                        })
+                      : t('home.setInitialBalance')
                   }
                   showChevron
                   onClick={() =>
@@ -1250,7 +1329,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               {/* 2. Meter kepercayaan owner */}
               <StaggerItem index={1}>
                 <KpiCard
-                  label="Meter kepercayaan owner"
+                  label={t('home.ownerTrustMeter')}
                   numericValue={trustValue}
                   suffix={`/ ${trustMax}`}
                   icon={<ShieldCheck className="w-5 h-5" />}
@@ -1264,7 +1343,13 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                         ? 'danger'
                         : 'warning',
                   }}
-                  footer={trustZone.label}
+                  footer={
+                    trustZone.zone === 'LOW'
+                      ? t('home.trustLow')
+                      : trustZone.zone === 'HIGH'
+                      ? t('home.trustHigh')
+                      : t('home.trustMedium')
+                  }
                   showChevron
                   onClick={() => onNavigateTab('OWNER_OBJECTIVES')}
                 />
@@ -1273,10 +1358,13 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               {/* 3. Objektif aktif */}
               <StaggerItem index={2}>
                 <KpiCard
-                  label="Objektif aktif"
+                  label={t('home.activeObjectives')}
                   numericValue={totalActiveObjectives}
                   icon={<Target className="w-5 h-5" />}
-                  footer={`${activeOwnerObjectives.length} Owner · ${activeAssistantObjectives.length} Asisten Manager`}
+                  footer={t('home.objectivesBreakdown', {
+                    owner: activeOwnerObjectives.length,
+                    assistant: activeAssistantObjectives.length,
+                  })}
                   showChevron
                   onClick={() => onNavigateTab('OWNER_OBJECTIVES')}
                 />
@@ -1285,13 +1373,15 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               {/* 4. Tugas kejadian tertunda */}
               <StaggerItem index={3}>
                 <KpiCard
-                  label="Tugas kejadian tertunda"
+                  label={t('home.pendingEventTasks')}
                   numericValue={pendingTasks.length}
                   icon={<ClipboardCheck className="w-5 h-5" />}
                   footer={
                     unreadInboxCount > 0
-                      ? `${unreadInboxCount} pesan Kotak Masuk belum dibaca`
-                      : 'Kotak Masuk & Kejadian'
+                      ? t('home.unreadInboxMessages', {
+                          count: unreadInboxCount,
+                        })
+                      : t('home.inboxAndEvents')
                   }
                   showChevron
                   onClick={() => onNavigateTab('UNEXPECTED_EVENTS')}
@@ -1313,7 +1403,9 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             for (const inj of ongoingInjuries.slice(0, 2)) {
               attentionItems.push({
                 id: `inj-${inj.id}`,
-                label: `Cedera aktif: ${inj.playerName || 'Pemain'}`,
+                label: t('home.activeInjuryLabel', {
+                  player: inj.playerName || t('common.player'),
+                }),
                 icon: <Stethoscope className="w-4 h-4 shrink-0" />,
                 iconCategory: 'facilities',
                 onClick: () => onNavigateTab('MEDICAL_CENTER'),
@@ -1334,7 +1426,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
 
             if (visibleItems.length === 0) {
               return (
-                <section aria-label="Perlu perhatian" className="space-y-3">
+                <section aria-label={t('home.needsAttention')} className="space-y-3">
                   <h2 className="text-[18px] font-semibold text-[var(--app-text)]">
                     {t('home.needsAttention')}
                   </h2>
@@ -1346,7 +1438,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             }
 
             return (
-              <section aria-label="Perlu perhatian" className="space-y-3">
+              <section aria-label={t('home.needsAttention')} className="space-y-3">
                 <h2 className="text-[18px] font-semibold text-[var(--app-text)]">
                   {t('home.needsAttention')}
                 </h2>
@@ -1389,15 +1481,15 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               >
                 <SectionHeader
                   id="heading-perlu-diterapkan"
-                  title="Perlu diterapkan hari ini"
-                  subtitle="Daftar tugas & pembaruan yang siap diterapkan di game"
+                  title={t('home.toApplyToday')}
+                  subtitle={t('home.toApplyTodaySubtitle')}
                   icon={<CheckCircle2 className="w-4 h-4" />}
                   category="squad"
                   badge={
                     <Badge tone={todayActions.length > 0 ? 'accent' : 'success'}>
                       {todayActions.length > 0
-                        ? `${todayActions.length} tugas`
-                        : 'Beres'}
+                        ? t('home.taskCount', { count: todayActions.length })
+                        : t('home.doneBadge')}
                     </Badge>
                   }
                 />
@@ -1407,8 +1499,8 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                     variant="inline"
                     tone="success"
                     icon={<CheckCircle2 className="w-6 h-6" />}
-                    title="Semua penerapan hari ini sudah selesai"
-                    description="Belum ada bonus Nutritionist, atribut Training Center, cedera, atau tenggat mendesak yang perlu diterapkan."
+                    title={t('home.allAppliedTitle')}
+                    description={t('home.allAppliedDescription')}
                   />
                 ) : (
                   <div className="space-y-[var(--space-12)]">
@@ -1444,19 +1536,26 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               {/* Linimasa singkat (7 hari ke depan) */}
               <Card
                 as="section"
-                aria-labelledby="heading-linimasa"
+                aria-labelledby="heading-timeline"
                 padding="md"
                 className="flex flex-col gap-[var(--space-16)]"
               >
                 <SectionHeader
-                  id="heading-linimasa"
-                  title="Linimasa singkat (7 hari ke depan)"
+                  id="heading-timeline"
+                  title={t('home.timelineTitle')}
                   subtitle={`${formatGameDateLabel(
-                    effectiveGameDate
-                  )} – ${formatGameDateLabel(windowEndIso)}`}
+                    effectiveGameDate,
+                    t
+                  )} – ${formatGameDateLabel(windowEndIso, t)}`}
                   icon={<Clock className="w-4 h-4" />}
                   category="info"
-                  badge={<Badge tone="info">{timelineEvents.length} agenda</Badge>}
+                  badge={
+                    <Badge tone="info">
+                      {t('home.agendaCount', {
+                        count: timelineEvents.length,
+                      })}
+                    </Badge>
+                  }
                 />
 
                 {timelineEvents.length === 0 ? (
@@ -1464,8 +1563,8 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                     variant="inline"
                     tone="neutral"
                     icon={<Calendar className="w-6 h-6" />}
-                    title="Tidak ada agenda dalam 7 hari ke depan"
-                    description="Batas objektif, kenaikan status homegrown, akhir kontrak afiliasi, dan jadwal pulih cedera akan muncul di sini."
+                    title={t('home.noAgendaTitle')}
+                    description={t('home.noAgendaDescription')}
                   />
                 ) : (
                   <div className="space-y-[var(--space-12)]">
@@ -1479,7 +1578,11 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                           iconCategory={ev.iconCategory}
                           badge={
                             <Badge tone={isToday ? 'accent' : 'neutral'}>
-                              {formatRelativeDayLabel(ev.date, effectiveGameDate)}
+                              {formatRelativeDayLabel(
+                                ev.date,
+                                effectiveGameDate,
+                                t
+                              )}
                             </Badge>
                           }
                           meta={ev.categoryLabel}
@@ -1493,7 +1596,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                               onClick={() => onNavigateTab(ev.targetTab)}
                               className="w-full sm:w-auto"
                             >
-                              <span>Lihat detail</span>
+                              <span>{t('home.viewDetail')}</span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </Button>
                           }
@@ -1515,7 +1618,11 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
         padding="md"
         className="space-y-[var(--space-12)]"
       >
-        <SectionHeader id="heading-aksi-cepat" title="Aksi Cepat" compact />
+        <SectionHeader
+          id="heading-aksi-cepat"
+          title={t('home.quickActions')}
+          compact
+        />
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-[var(--space-12)]">
           {!isCompletelyEmpty && (
@@ -1529,7 +1636,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 className="w-4 h-4 shrink-0"
                 style={{ color: CATEGORY_TONE_VARS.squad.text }}
               />
-              <span>Tambah Pemain</span>
+              <span>{t('home.addPlayer')}</span>
             </Button>
           )}
 
@@ -1544,7 +1651,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 className="w-4 h-4 shrink-0"
                 style={{ color: CATEGORY_TONE_VARS.facilities.text }}
               />
-              <span>Catat Cedera</span>
+              <span>{t('home.recordInjury')}</span>
             </Button>
           )}
 
@@ -1559,7 +1666,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
                 className="w-4 h-4 shrink-0"
                 style={{ color: CATEGORY_TONE_VARS['world-tour'].text }}
               />
-              <span>Catat Pertandingan World Tour</span>
+              <span>{t('home.recordWorldTour')}</span>
             </Button>
           )}
 
@@ -1574,7 +1681,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               style={{ color: CATEGORY_TONE_VARS.events.text }}
             />
             <span>
-              Buka Kotak Masuk
+              {t('home.openInbox')}
               {unreadInboxCount > 0 ? ` (${unreadInboxCount})` : ''}
             </span>
           </Button>
@@ -1600,7 +1707,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
             className="flex items-center justify-between gap-[var(--space-12)] text-[length:var(--fs-sm)]"
           >
             <span className="text-[var(--app-text-secondary)]">
-              {disabledCount} fitur dinonaktifkan.
+              {t('home.disabledFeaturesInfo', { n: disabledCount })}
             </span>
             <Button
               type="button"
@@ -1609,7 +1716,7 @@ export const BerandaView: React.FC<BerandaViewProps> = ({
               onClick={onOpenSettings}
               className="font-semibold text-[var(--club-accent-text)] shrink-0"
             >
-              Atur
+              {t('home.configure')}
             </Button>
           </Card>
         );

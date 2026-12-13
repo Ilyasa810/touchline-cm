@@ -9,6 +9,18 @@ import {
 } from '../utils/theme';
 import { Palette, Check, X, RotateCcw } from 'lucide-react';
 import { AppButton } from './ui/DesignSystem';
+import { useT } from '../context/LanguageContext';
+
+const PRESET_LABEL_KEYS: Record<string, string> = {
+  'emerald-sky': 'emeraldClassic',
+  'crimson-slate': 'crimsonClassic',
+  'royal-gold': 'royalBlue',
+  'black-gold': 'blackGold',
+  'claret-blue': 'claretSky',
+  'sky-navy': 'skyBlue',
+  'royal-violet': 'royalPurple',
+  'orange-teal': 'dynamicOrange',
+};
 
 interface ClubThemePopoverProps {
   saveId: string;
@@ -31,6 +43,7 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
   onOpenChange,
   hideTrigger = false,
 }) => {
+  const t = useT();
   const [internalOpen, setInternalOpen] = useState(false);
   const isOpen = controlledOpen ?? internalOpen;
   const setIsOpen = useCallback(
@@ -123,7 +136,7 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
       setIsOpen(false);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Gagal menyimpan warna klub.'
+        err instanceof Error ? err.message : t('clubTheme.saveError')
       );
     } finally {
       setSaving(false);
@@ -135,7 +148,7 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
       ref={panelRef}
       role="dialog"
       aria-modal={isMobile || hideTrigger ? 'true' : undefined}
-      aria-label="Pemilih Warna Klub"
+      aria-label={t('clubTheme.dialogAria')}
       className={
         isMobile
           ? 'app-sheet-slide w-full max-w-md bg-[var(--app-surface)] border-t border-[var(--app-border)] rounded-t-2xl p-4 pb-safe shadow-[var(--app-shadow-lg)] text-[var(--app-text)]'
@@ -147,16 +160,16 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
       <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--app-border)]">
         <div className="min-w-0">
           <h3 className="text-sm font-bold text-[var(--app-text)] truncate">
-            Warna Klub — {clubName}
+            {t('clubTheme.title', { club: clubName })}
           </h3>
           <p className="text-xs text-[var(--app-text-muted)]">
-            Warna utama &amp; sekunder khusus save ini
+            {t('clubTheme.subtitle')}
           </p>
         </div>
         <button
           type="button"
           onClick={() => setIsOpen(false)}
-          aria-label="Tutup pemilih warna klub"
+          aria-label={t('clubTheme.closeAria')}
           className="min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
@@ -166,7 +179,7 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
       {/* Presets */}
       <div className="space-y-2 mb-4">
         <div className="text-xs font-semibold text-[var(--app-text-secondary)]">
-          Pilihan Siap Pakai
+          {t('clubTheme.presetsSection')}
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {CLUB_COLOR_PRESETS.map((preset) => {
@@ -199,7 +212,11 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
                     />
                   </span>
                   <span className="text-xs font-medium text-[var(--app-text)] truncate">
-                    {preset.name}
+                    {t(
+                      `clubTheme.presetLabels.${
+                        PRESET_LABEL_KEYS[preset.id] || preset.id
+                      }`
+                    )}
                   </span>
                 </span>
                 {isSelected && (
@@ -215,12 +232,12 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
       <div className="grid grid-cols-2 gap-3 mb-4">
         <div>
           <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-            Warna Utama
+            {t('clubTheme.primary')}
           </label>
           <div className="flex items-center gap-2 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl px-2 py-1.5">
             <input
               type="color"
-              aria-label="Pilih warna utama klub"
+              aria-label={t('clubTheme.primaryAria')}
               value={draftPrimary}
               onChange={(e) => setDraftPrimary(e.target.value)}
               className="w-7 h-7 rounded-lg border-0 bg-transparent cursor-pointer shrink-0 p-0"
@@ -233,12 +250,12 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
 
         <div>
           <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-            Warna Sekunder
+            {t('clubTheme.secondary')}
           </label>
           <div className="flex items-center gap-2 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl px-2 py-1.5">
             <input
               type="color"
-              aria-label="Pilih warna sekunder klub"
+              aria-label={t('clubTheme.secondaryAria')}
               value={draftSecondary}
               onChange={(e) => setDraftSecondary(e.target.value)}
               className="w-7 h-7 rounded-lg border-0 bg-transparent cursor-pointer shrink-0 p-0"
@@ -252,7 +269,9 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
 
       {/* Live Preview */}
       <div className="p-2.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-between gap-2 mb-4">
-        <span className="text-xs text-[var(--app-text-muted)]">Pratinjau tombol:</span>
+        <span className="text-xs text-[var(--app-text-muted)]">
+          {t('clubTheme.preview')}
+        </span>
         <div className="flex items-center gap-1.5">
           <span
             className="px-2.5 py-1 rounded-lg text-xs font-bold"
@@ -261,7 +280,7 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
               color: getContrastTextColor(draftPrimary),
             }}
           >
-            Utama
+            {t('clubTheme.previewPrimary')}
           </span>
           <span
             className="px-2.5 py-1 rounded-lg text-xs font-bold"
@@ -270,7 +289,7 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
               color: getContrastTextColor(draftSecondary),
             }}
           >
-            Aksen
+            {t('clubTheme.previewAccent')}
           </span>
         </div>
       </div>
@@ -290,7 +309,7 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
           }
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span>Default</span>
+          <span>{t('clubTheme.default')}</span>
         </AppButton>
 
         <AppButton
@@ -300,7 +319,7 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
           disabled={saving}
           onClick={() => handleApply(draftPrimary, draftSecondary)}
         >
-          {saving ? 'Menyimpan...' : 'Terapkan Warna'}
+          {saving ? t('clubTheme.saving') : t('clubTheme.apply')}
         </AppButton>
       </div>
     </div>
@@ -322,10 +341,10 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
         ref={buttonRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        aria-label="Warna klub"
+        aria-label={t('clubTheme.triggerAria')}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        title="Atur Warna Klub untuk save ini"
+        title={t('clubTheme.triggerTitle')}
         className="min-h-[44px] sm:min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-xs font-semibold text-[var(--app-text)] flex items-center gap-2 transition-colors cursor-pointer shrink-0"
       >
         <span className="flex items-center shrink-0" aria-hidden="true">
@@ -339,7 +358,9 @@ export const ClubThemePopover: React.FC<ClubThemePopoverProps> = ({
           />
         </span>
         <Palette className="w-3.5 h-3.5 text-[var(--app-text-muted)] hidden sm:block" />
-        <span className="hidden lg:inline whitespace-nowrap">Warna klub</span>
+        <span className="hidden lg:inline whitespace-nowrap">
+          {t('clubTheme.triggerLabel')}
+        </span>
       </button>
 
       {isOpen && !isMobile && (
