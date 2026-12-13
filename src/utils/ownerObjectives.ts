@@ -176,28 +176,44 @@ export function formatObjectiveDeadline(
     | 'deadlineSeasonStart'
     | 'deadlineSeasonEnd'
     | 'deadlineDate'
-  >
+  >,
+  t?: (key: string, params?: Record<string, string | number>) => string
 ): string {
+  const tr = t ?? ((k: string) => k);
   if (obj.deadlineType === 'NONE') {
-    return 'Tanpa batas';
+    return t ? tr('seasonLabel.noLimit') : 'Tanpa batas';
   }
   if (obj.deadlineType === 'END_OF_SEASON') {
     const yr = (obj.deadlineSeasonYear || '').trim();
-    return yr ? `Akhir musim ${yr}` : 'Akhir musim ini';
+    return yr
+      ? t
+        ? tr('seasonLabel.endOfSeason', { season: yr })
+        : `Akhir musim ${yr}`
+      : t
+        ? tr('seasonLabel.endOfThisSeason')
+        : 'Akhir musim ini';
   }
   if (obj.deadlineType === 'SEASON_RANGE') {
     const start = (obj.deadlineSeasonStart || '').trim();
     const end = (obj.deadlineSeasonEnd || '').trim();
-    if (start && end) return `Rentang musim ${start} – ${end}`;
-    if (start) return `Mulai musim ${start}`;
-    if (end) return `Sampai musim ${end}`;
-    return 'Rentang musim';
+    if (start && end) {
+      return t
+        ? tr('seasonLabel.ownerSeasonRange', { start, end })
+        : `Rentang musim ${start} – ${end}`;
+    }
+    if (start) {
+      return t ? tr('seasonLabel.fromSeason', { start }) : `Mulai musim ${start}`;
+    }
+    if (end) {
+      return t ? tr('seasonLabel.untilSeason', { end }) : `Sampai musim ${end}`;
+    }
+    return t ? tr('seasonLabel.seasonRangeDefault') : 'Rentang musim';
   }
   if (obj.deadlineType === 'SPECIFIC_DATE') {
     const dt = (obj.deadlineDate || '').trim();
-    return dt ? formatShortIdDate(dt) : 'Tanggal tertentu';
+    return dt ? formatShortIdDate(dt) : t ? tr('seasonLabel.specificDate') : 'Tanggal tertentu';
   }
-  return 'Tanpa batas';
+  return t ? tr('seasonLabel.noLimit') : 'Tanpa batas';
 }
 
 export function getObjectiveDeadlineSortKey(

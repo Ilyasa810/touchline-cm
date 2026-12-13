@@ -474,6 +474,7 @@ export const PlayerAvatar: React.FC<{
  * Semantic Status Badge & Interactive Chip
  */
 type StatusBadgeTone =
+  | 'squad'
   | 'success'
   | 'warning'
   | 'danger'
@@ -492,6 +493,7 @@ function resolveBadgeStyle(tone: StatusBadgeTone): React.CSSProperties {
   switch (tone) {
     case 'accent':
     case 'club':
+    case 'squad':
       return {
         backgroundColor: 'var(--club-primary-soft)',
         color: 'var(--club-accent-text)',

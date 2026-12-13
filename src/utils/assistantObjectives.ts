@@ -162,27 +162,41 @@ export function formatAssistantObjectiveDeadline(
     | 'deadlineSeasonStart'
     | 'deadlineSeasonEnd'
     | 'deadlineDate'
-  >
+  >,
+  t?: (key: string, params?: Record<string, string | number>) => string
 ): string {
+  const tr = t ?? ((k: string) => k);
   switch (objective.deadlineType) {
     case 'NONE':
-      return 'Tanpa batas';
+      return t ? tr('seasonLabel.noLimit') : 'Tanpa batas';
     case 'END_OF_SEASON':
       return objective.deadlineSeasonYear
-        ? `Akhir musim ${objective.deadlineSeasonYear}`
-        : 'Akhir musim ini';
+        ? t
+          ? tr('seasonLabel.endOfSeason', { season: objective.deadlineSeasonYear })
+          : `Akhir musim ${objective.deadlineSeasonYear}`
+        : t
+          ? tr('seasonLabel.endOfThisSeason')
+          : 'Akhir musim ini';
     case 'SEASON_RANGE': {
       const start = (objective.deadlineSeasonStart || '').trim();
       const end = (objective.deadlineSeasonEnd || '').trim();
-      if (start && end) return `Musim ${start} – ${end}`;
-      if (start) return `Mulai musim ${start}`;
-      if (end) return `Sampai musim ${end}`;
-      return 'Rentang musim';
+      if (start && end) {
+        return t ? tr('seasonLabel.seasonRange', { start, end }) : `Musim ${start} – ${end}`;
+      }
+      if (start) {
+        return t ? tr('seasonLabel.fromSeason', { start }) : `Mulai musim ${start}`;
+      }
+      if (end) {
+        return t ? tr('seasonLabel.untilSeason', { end }) : `Sampai musim ${end}`;
+      }
+      return t ? tr('seasonLabel.seasonRangeDefault') : 'Rentang musim';
     }
     case 'SPECIFIC_DATE':
       return objective.deadlineDate
         ? formatShortIdDate(objective.deadlineDate)
-        : 'Tanggal tertentu';
+        : t
+          ? tr('seasonLabel.specificDate')
+          : 'Tanggal tertentu';
   }
 }
 

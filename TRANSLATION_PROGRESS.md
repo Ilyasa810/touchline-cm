@@ -19,23 +19,23 @@
 - [x] `src/components/CsvImportModal.tsx`
 - [x] `src/components/RulesEditorModal.tsx`
 - [x] `src/components/EuropeanRulesModal.tsx`
-- [ ] `src/components/ClubThemePopover.tsx`
-- [ ] `src/components/ClubHistoryView.tsx`
-- [ ] `src/components/ClubFinanceSection.tsx`
-- [ ] `src/components/YouthCategoryView.tsx`
-- [ ] `src/components/AffiliateClubView.tsx`
-- [ ] `src/components/AffiliateFormModal.tsx`
-- [ ] `src/components/AffiliateSettingsPanel.tsx`
-- [ ] `src/components/AffiliateTransactionModal.tsx`
-- [ ] `src/components/NutritionistView.tsx`
-- [ ] `src/components/TrainingCenterView.tsx`
-- [ ] `src/components/MedicalCenterView.tsx`
-- [ ] `src/components/WorldTourView.tsx`
-- [ ] `src/components/OwnerObjectivesView.tsx`
-- [ ] `src/components/AssistantObjectivesView.tsx`
-- [ ] `src/components/AssistantObjectiveFormModal.tsx`
-- [ ] `src/components/AssistantMatchModal.tsx`
-- [ ] `src/components/EventInboxView.tsx`
-- [ ] `src/components/UnexpectedEventsView.tsx`
-- [ ] `src/components/UnexpectedEventPopupModal.tsx`
-- [ ] `src/components/LinimasaView.tsx`
+- [x] `src/components/ClubThemePopover.tsx`
+- [x] `src/components/ClubHistoryView.tsx`
+- [x] `src/components/ClubFinanceSection.tsx`
+- [x] `src/components/YouthCategoryView.tsx`
+- [x] `src/components/AffiliateClubView.tsx`
+- [x] `src/components/AffiliateFormModal.tsx`
+- [x] `src/components/AffiliateSettingsPanel.tsx`
+- [x] `src/components/AffiliateTransactionModal.tsx`
+- [x] `src/components/NutritionistView.tsx`
+- [x] `src/components/TrainingCenterView.tsx`
+- [x] `src/components/MedicalCenterView.tsx`
+- [x] `src/components/WorldTourView.tsx`
+- [x] `src/components/OwnerObjectivesView.tsx`
+- [x] `src/components/AssistantObjectivesView.tsx`
+- [x] `src/components/AssistantObjectiveFormModal.tsx`
+- [x] `src/components/AssistantMatchModal.tsx`
+- [x] `src/components/EventInboxView.tsx`
+- [x] `src/components/UnexpectedEventsView.tsx`
+- [x] `src/components/UnexpectedEventPopupModal.tsx`
+- [x] `src/components/LinimasaView.tsx`

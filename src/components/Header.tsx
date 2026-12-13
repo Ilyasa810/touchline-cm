@@ -850,7 +850,7 @@ export const Header: React.FC<HeaderProps> = ({
                       {currentSave.club}
                     </span>
                     <span className="text-[11px] sm:hidden text-slate-300 leading-tight truncate tabular-nums">
-                      {currentSeason ? `Musim ${currentSeason.seasonYear}` : currentSave.name}
+                      {currentSeason ? t('header.seasonLabel', { season: currentSeason.seasonYear }) : currentSave.name}
                     </span>
                     <span className="hidden sm:block text-[11px] text-slate-400 leading-tight truncate max-w-[96px] lg:max-w-[140px]">
                       {currentSave.name} · {currentSave.league}
@@ -948,7 +948,7 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsDatePickerOpen(false);
                     setShowSeasonMenu(!showSeasonMenu);
                   }}
-                  aria-label="Pilih musim"
+                  aria-label={t('header.selectSeason')}
                   className={`min-h-[40px] flex items-center gap-1.5 rounded-xl px-2.5 lg:px-3 py-1.5 text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
                     showSeasonMenu
                       ? 'bg-[#1a2749] border-[var(--club-primary-border)] text-[var(--club-primary)]'
@@ -956,7 +956,7 @@ export const Header: React.FC<HeaderProps> = ({
                   }`}
                 >
                   <span className="whitespace-nowrap tabular-nums">
-                    <span className="hidden lg:inline">Musim </span>
+                    <span className="hidden lg:inline">{t('header.seasonPrefix')} </span>
                     {currentSeason.seasonYear}
                   </span>
                   <ChevronDown
@@ -974,7 +974,7 @@ export const Header: React.FC<HeaderProps> = ({
                     />
                     <div className="app-popover-in origin-top-left absolute left-0 mt-1.5 w-56 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl shadow-[var(--app-shadow-lg)] py-1.5 z-20">
                       <div className="px-3.5 py-1.5 text-xs font-bold text-[var(--app-text-muted)] uppercase tracking-wider border-b border-[var(--app-border)]">
-                        Pilih Musim
+                        {t('header.selectSeason')}
                       </div>
                       <div className="max-h-52 overflow-y-auto py-1">
                         {seasons.map((season) => (
@@ -991,7 +991,7 @@ export const Header: React.FC<HeaderProps> = ({
                                 : 'text-[var(--app-text-secondary)]'
                             }`}
                           >
-                            <span>Musim {season.seasonYear}</span>
+                            <span>{t('header.seasonLabel', { season: season.seasonYear })}</span>
                             <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
                               #{season.order}
                             </span>
@@ -1106,7 +1106,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="hidden lg:inline-flex min-h-[40px] px-3.5 py-1.5 rounded-xl border border-amber-400/60 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs sm:text-sm font-bold items-center gap-1.5 transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4 shrink-0" />
-                <span>Musim Baru</span>
+                <span>{t('nav.newSeason')}</span>
               </button>
             )}
 
@@ -1271,7 +1271,7 @@ export const Header: React.FC<HeaderProps> = ({
                         htmlFor="mobile-season-select"
                         className="block text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] mb-1"
                       >
-                        Musim Aktif
+                        {t('header.activeSeason')}
                       </label>
                       <select
                         id="mobile-season-select"
@@ -1287,7 +1287,7 @@ export const Header: React.FC<HeaderProps> = ({
                       >
                         {seasons.map((season) => (
                           <option key={season.id} value={season.id}>
-                            Musim {season.seasonYear}
+                            {t('header.seasonLabel', { season: season.seasonYear })}
                           </option>
                         ))}
                       </select>
@@ -1305,7 +1305,7 @@ export const Header: React.FC<HeaderProps> = ({
                       className="sm:hidden w-full min-h-[44px] px-3 py-2 rounded-xl text-left text-sm font-semibold text-[var(--club-accent-text)] hover:bg-[var(--club-primary-soft)] flex items-center gap-2.5 transition-colors cursor-pointer"
                     >
                       <Plus className="w-4 h-4 shrink-0" />
-                      <span>Musim Baru</span>
+                      <span>{t('nav.newSeason')}</span>
                     </button>
                   )}
 
