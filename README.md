@@ -1,9 +1,9 @@
 <div align="center">
 
-# Touchline <span style="color:#e11d48">CM</span>
+# Touchline CM
 
 **Pendamping Career Mode untuk manajer yang teliti.**
-Pantau skuad, transfer, akademi, dan setiap kejadian musim, semuanya di satu tempat.
+Pantau skuad, registrasi liga, akademi, fasilitas, objektif, dan setiap kejadian musim, semuanya di satu tempat.
 
 ![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
@@ -23,21 +23,33 @@ Touchline CM adalah website pendamping untuk **Career Mode** di game sepak bola.
 
 ## Fitur
 
-| Modul | Fungsi |
-|---|---|
-| **Beranda** | Tanggal game sebagai pusat tampilan, ringkasan KPI, filter, dan daftar "Perlu perhatian" |
-| **Skuad** | Daftar pemain, cedera, dan pemain homegrown |
-| **Registrasi Liga** | Pantau kuota pemain terdaftar (misalnya 18 dari 25) |
-| **Akademi** | Pantau pemain muda dan perkembangannya |
-| **Klub** | Identitas klub per save: logo dan warna |
-| **Kejadian** | Catatan peristiwa dan tugas yang tertunda |
-| **Transfer dan Owner** | Transfer budget, meter kepercayaan owner, dan objektif aktif |
-| **Fitur Karier** | Aktifkan atau nonaktifkan modul sesuai gaya mainmu |
+Menu aplikasi dibagi menjadi enam kelompok:
+
+| Kelompok | Halaman | Fungsi |
+|---|---|---|
+| **Squad** | Home | Tanggal game sebagai pusat tampilan, ringkasan harian, filter, dan langkah awal karier |
+| | Timeline | Linimasa peristiwa karier |
+| | Squad | Daftar pemain, cedera, dan status homegrown |
+| | League Registration | Registrasi pemain per liga, termasuk aturan kompetisi Eropa |
+| | U21 | Pemain U21 |
+| | Academy | Pemain akademi dan perkembangannya |
+| **Club** | Club Profile | Identitas klub, riwayat, dan keuangan klub |
+| | Affiliate Club | Kemitraan klub afiliasi, pinjaman, dan transaksi |
+| **Facilities** | Nutritionist | Program nutrisi pemain |
+| | Training Center | Latihan dan pengembangan atribut pemain |
+| | Medical Center | Cedera dan pemulihan pemain |
+| **Objectives** | Owner Objectives | Objektif dari owner klub |
+| | Assistant Manager Objectives | Objektif dari asisten manager |
+| **Events** | Inbox | Kotak masuk kejadian |
+| | Unexpected Events | Kejadian tak terduga di luar lapangan |
+| **World Tour** | World Tour | Perjalanan dan tur dunia |
 
 Fitur umum:
 
 - Login dengan **Google**, **email**, atau **Main sebagai Tamu**
 - Beberapa **save karier** dalam satu akun
+- **Fitur Karier** yang bisa diaktifkan atau dinonaktifkan sesuai gaya mainmu
+- Pergantian musim dan tanggal game (+1 hari, +7 hari, +1 bulan)
 - Dua bahasa: **Indonesia | English**
 - Tampilan responsif, nyaman dibuka di HP maupun desktop
 
@@ -87,7 +99,7 @@ npm run build
 
 ```
 touchline-cm/
-├── src/                      # Komponen, halaman, dan kamus bahasa
+├── src/                      # Komponen, halaman, utils, dan kamus bahasa
 ├── scripts/                  # Skrip bantu (mis. check-i18n.mjs)
 ├── docs/                     # Dokumentasi dan gambar acuan desain
 ├── server.ts                 # Server pengembangan
@@ -98,7 +110,7 @@ touchline-cm/
 
 ## Dua Bahasa
 
-Kamus ada di `src/` (berkas `id.ts` dan `en.ts`). Untuk memeriksa teks yang belum diterjemahkan dan keseimbangan kunci:
+Kamus ada di `src/i18n/` (`id.ts` dan `en.ts`). Untuk memeriksa teks yang belum diterjemahkan dan keseimbangan kunci:
 
 ```bash
 node scripts/check-i18n.mjs
@@ -119,8 +131,9 @@ Desain dibuat di Figma dengan prinsip sederhana:
 
 - [x] Login Google, email, dan tamu
 - [x] Pilih save karier
-- [x] Beranda dengan KPI nyata dan identitas klub
-- [ ] Terjemahan ID | EN untuk seluruh aplikasi
+- [x] Beranda dengan ringkasan dan identitas klub
+- [x] Terjemahan ID | EN untuk header, sidebar, dan Beranda
+- [ ] Terjemahan ID | EN untuk halaman lainnya
 - [ ] Ganti nama kode menjadi Touchline CM
 - [ ] Hosting dan domain
 - [ ] Tangkapan layar di README
