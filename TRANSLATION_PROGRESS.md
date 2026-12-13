@@ -1,6 +1,7 @@
 # Translation Progress (ID | EN)
 
 - [x] `src/i18n/id.ts`, `src/i18n/en.ts`, `src/context/LanguageContext.tsx` (i18n foundation)
+- [x] `src/types/navigation.ts`
 - [x] `src/components/AuthScreen.tsx`
 - [x] `src/components/Header.tsx`
 - [x] `src/components/SidebarNav.tsx`

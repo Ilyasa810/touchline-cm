@@ -18,23 +18,6 @@ import {
   X,
 } from 'lucide-react';
 
-const TAB_LABEL_KEY: Partial<Record<MainTabId, string>> = {
-  HOME: 'nav.home',
-  SQUAD: 'nav.squad',
-  REGISTRATION: 'nav.registration',
-  INBOX: 'nav.inbox',
-  UNEXPECTED_EVENTS: 'nav.unexpectedEvents',
-  TIMELINE: 'nav.timeline',
-  AFFILIATE: 'nav.affiliate',
-  NUTRITIONIST: 'nav.nutritionist',
-  TRAINING_CENTER: 'nav.trainingCenter',
-  MEDICAL_CENTER: 'nav.medicalCenter',
-  WORLD_TOUR: 'nav.worldTour',
-  OWNER_OBJECTIVES: 'nav.ownerObjectives',
-  ASSISTANT_OBJECTIVES: 'nav.assistantObjectives',
-  HISTORY: 'nav.clubProfile',
-};
-
 const TAB_FEATURE_MAP: Partial<Record<MainTabId, EnabledFeatureKey>> = {
   AFFILIATE: 'affiliateClub',
   NUTRITIONIST: 'nutritionist',
@@ -186,7 +169,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   ) => (
     <nav
       ref={navRef}
-      aria-label="Navigasi utama"
+      aria-label={t('sidebar.mainNav')}
       className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3 space-y-4"
     >
       {NAV_GROUPS.map((group, groupIdx) => {
@@ -209,7 +192,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   className="w-1.5 h-1.5 rounded-full shrink-0"
                   style={{ backgroundColor: groupAccent.dotColor }}
                 />
-                <span className="truncate">{group.title}</span>
+                <span className="truncate">{t(group.titleKey)}</span>
               </div>
             )}
             <div className="space-y-0.5">
@@ -221,7 +204,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleSelect(item.id)}
-                    title={item.label}
+                    title={t(item.labelKey)}
                     aria-current={isActive ? 'page' : undefined}
                     style={
                       isActive
@@ -260,7 +243,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                       </span>
                       {!isCollapsed && (
                         <span className="text-sm text-left leading-snug line-clamp-2">
-                          {TAB_LABEL_KEY[item.id] ? t(TAB_LABEL_KEY[item.id]!) : item.label}
+                          {t(item.labelKey)}
                         </span>
                       )}
                     </span>
@@ -276,6 +259,11 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   );
 
   const isMoreActive = !BOTTOM_PRIMARY_TABS.has(activeTab);
+  const activeNavItem = ALL_NAV_ITEMS.find((i) => i.id === activeTab);
+  const moreLabel =
+    isMoreActive && activeNavItem?.shortLabelKey
+      ? t(activeNavItem.shortLabelKey)
+      : t('navShort.others');
 
   return (
     <>
@@ -291,8 +279,8 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           <button
             type="button"
             onClick={onToggleCollapse}
-            aria-label={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
-            title={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+            aria-label={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+            title={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
             className={`w-full min-h-[40px] rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] hover:bg-[var(--app-surface-hover)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] flex items-center transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer ${
               collapsed ? 'justify-center px-2' : 'justify-between px-3'
             }`}
@@ -315,7 +303,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           className="fixed inset-0 z-50 lg:hidden flex"
           role="dialog"
           aria-modal="true"
-          aria-label="Menu navigasi"
+          aria-label={t('sidebar.navigationMenu')}
         >
           <div
             className={`fixed inset-0 bg-black/60 backdrop-blur-xs ${
@@ -331,18 +319,18 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
             <div className="px-4 py-3.5 border-b border-[var(--app-border)] flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <div className="text-sm font-bold text-[var(--app-text)] truncate">
-                  {clubName || 'Navigasi'}
+                  {clubName || t('sidebar.navigation')}
                 </div>
                 {seasonYear && (
                   <div className="text-xs text-[var(--app-text-muted)]">
-                    Musim {seasonYear}
+                    {t('header.seasonLabel', { season: seasonYear })}
                   </div>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => onMobileDrawerOpenChange(false)}
-                aria-label="Tutup menu"
+                aria-label={t('sidebar.closeMenu')}
                 className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-5 h-5" />
@@ -355,16 +343,16 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
 
       {/* Mobile Sticky Bottom Navigation Bar */}
       <nav
-        aria-label="Navigasi cepat bawah"
+        aria-label={t('sidebar.bottomNav')}
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--app-surface)]/95 backdrop-blur-md border-t border-[var(--app-border)] px-1 py-1 pb-safe landscape-compact-nav shadow-[0_-4px_20px_rgba(0,0,0,0.12)]"
       >
         <div className="grid grid-cols-5 gap-0.5 max-w-lg mx-auto">
           {[
-            { id: 'HOME' as MainTabId, label: 'Beranda', Icon: Home },
-            { id: 'SQUAD' as MainTabId, label: 'Skuad', Icon: Layers },
-            { id: 'INBOX' as MainTabId, label: 'Kotak Masuk', Icon: Inbox },
-            { id: 'UNEXPECTED_EVENTS' as MainTabId, label: 'Tugas', Icon: ClipboardCheck },
-          ].map(({ id, label, Icon }) => {
+            { id: 'HOME' as MainTabId, labelKey: 'navShort.home', Icon: Home },
+            { id: 'SQUAD' as MainTabId, labelKey: 'navShort.squad', Icon: Layers },
+            { id: 'INBOX' as MainTabId, labelKey: 'navShort.inbox', Icon: Inbox },
+            { id: 'UNEXPECTED_EVENTS' as MainTabId, labelKey: 'navShort.eventTasks', Icon: ClipboardCheck },
+          ].map(({ id, labelKey, Icon }) => {
             const isActive = activeTab === id;
             const badgeCount =
               id === 'INBOX'
@@ -398,7 +386,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
                   )}
                 </div>
                 <span className="text-[11px] leading-tight truncate max-w-full">
-                  {label}
+                  {t(labelKey)}
                 </span>
               </button>
             );
@@ -407,7 +395,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           <button
             type="button"
             onClick={() => onMobileDrawerOpenChange(true)}
-            aria-label="Buka menu halaman lainnya"
+            aria-label={t('sidebar.othersMenu')}
             className={`min-h-[50px] px-1 py-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-[background-color,color,transform] duration-150 active:scale-[0.95] cursor-pointer ${
               isMoreActive
                 ? 'text-[var(--club-accent-text)] bg-[var(--club-primary-soft)] font-bold'
@@ -416,9 +404,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           >
             <Menu className="w-5 h-5" />
             <span className="text-[11px] leading-tight truncate max-w-full">
-              {isMoreActive
-                ? ALL_NAV_ITEMS.find((i) => i.id === activeTab)?.shortLabel || 'Lainnya'
-                : 'Lainnya'}
+              {moreLabel}
             </span>
           </button>
         </div>

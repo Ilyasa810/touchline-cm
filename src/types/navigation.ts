@@ -113,67 +113,67 @@ export const MODULE_GROUP_ACCENTS: Record<ModuleGroupId, ModuleAccentConfig> = {
 
 export interface NavItemConfig {
   id: MainTabId;
-  label: string;
-  shortLabel?: string;
+  labelKey: string;
+  shortLabelKey?: string;
   Icon: React.FC<{ className?: string }>;
 }
 
 export interface NavGroupConfig {
   id: ModuleGroupId;
-  title: string;
+  titleKey: string;
   items: NavItemConfig[];
 }
 
 export const NAV_GROUPS: NavGroupConfig[] = [
   {
     id: 'squad',
-    title: 'Skuad',
+    titleKey: 'navGroups.squad',
     items: [
-      { id: 'HOME', label: 'Beranda', shortLabel: 'Beranda', Icon: Home },
-      { id: 'TIMELINE', label: 'Linimasa', shortLabel: 'Linimasa', Icon: CalendarDays },
-      { id: 'SQUAD', label: 'Halaman Skuad', shortLabel: 'Skuad', Icon: Layers },
-      { id: 'REGISTRATION', label: 'Registrasi', shortLabel: 'Registrasi', Icon: Shield },
-      { id: 'U21', label: 'U21', Icon: Users },
-      { id: 'ACADEMY', label: 'Akademi', Icon: GraduationCap },
+      { id: 'HOME', labelKey: 'nav.home', shortLabelKey: 'navShort.home', Icon: Home },
+      { id: 'TIMELINE', labelKey: 'nav.timeline', shortLabelKey: 'navShort.timeline', Icon: CalendarDays },
+      { id: 'SQUAD', labelKey: 'nav.squad', shortLabelKey: 'navShort.squad', Icon: Layers },
+      { id: 'REGISTRATION', labelKey: 'nav.registration', shortLabelKey: 'navShort.registration', Icon: Shield },
+      { id: 'U21', labelKey: 'nav.u21', Icon: Users },
+      { id: 'ACADEMY', labelKey: 'nav.academy', Icon: GraduationCap },
     ],
   },
   {
     id: 'club',
-    title: 'Klub',
+    titleKey: 'navGroups.club',
     items: [
-      { id: 'HISTORY', label: 'Profil Klub', Icon: Trophy },
-      { id: 'AFFILIATE', label: 'Klub Afiliasi', Icon: Building2 },
+      { id: 'HISTORY', labelKey: 'nav.clubProfile', Icon: Trophy },
+      { id: 'AFFILIATE', labelKey: 'nav.affiliate', Icon: Building2 },
     ],
   },
   {
     id: 'facilities',
-    title: 'Fasilitas',
+    titleKey: 'navGroups.facilities',
     items: [
-      { id: 'NUTRITIONIST', label: 'Nutritionist', Icon: HeartPulse },
-      { id: 'TRAINING_CENTER', label: 'Training Center', Icon: Dumbbell },
-      { id: 'MEDICAL_CENTER', label: 'Medical Center', Icon: Stethoscope },
+      { id: 'NUTRITIONIST', labelKey: 'nav.nutritionist', Icon: HeartPulse },
+      { id: 'TRAINING_CENTER', labelKey: 'nav.trainingCenter', Icon: Dumbbell },
+      { id: 'MEDICAL_CENTER', labelKey: 'nav.medicalCenter', Icon: Stethoscope },
     ],
   },
   {
     id: 'objectives',
-    title: 'Objektif',
+    titleKey: 'navGroups.objectives',
     items: [
-      { id: 'OWNER_OBJECTIVES', label: 'Objektif Owner', Icon: Target },
-      { id: 'ASSISTANT_OBJECTIVES', label: 'Objektif Asisten Manager', Icon: ClipboardList },
+      { id: 'OWNER_OBJECTIVES', labelKey: 'nav.ownerObjectives', Icon: Target },
+      { id: 'ASSISTANT_OBJECTIVES', labelKey: 'nav.assistantObjectives', Icon: ClipboardList },
     ],
   },
   {
     id: 'events',
-    title: 'Kejadian',
+    titleKey: 'navGroups.events',
     items: [
-      { id: 'INBOX', label: 'Kotak Masuk', Icon: Inbox },
-      { id: 'UNEXPECTED_EVENTS', label: 'Tugas Kejadian', shortLabel: 'Tugas', Icon: ClipboardCheck },
+      { id: 'INBOX', labelKey: 'nav.inbox', Icon: Inbox },
+      { id: 'UNEXPECTED_EVENTS', labelKey: 'nav.unexpectedEvents', shortLabelKey: 'navShort.eventTasks', Icon: ClipboardCheck },
     ],
   },
   {
     id: 'world-tour',
-    title: 'World Tour',
-    items: [{ id: 'WORLD_TOUR', label: 'World Tour', Icon: Globe }],
+    titleKey: 'navGroups.worldTour',
+    items: [{ id: 'WORLD_TOUR', labelKey: 'nav.worldTour', Icon: Globe }],
   },
 ];
 

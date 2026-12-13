@@ -25,6 +25,7 @@ import {
   Shield,
 } from 'lucide-react';
 
+import { useT } from '../context/LanguageContext';
 import { PlayerNameBadges } from './PlayerNameBadges';
 import { DatePicker } from './DatePicker';
 import {
@@ -52,20 +53,6 @@ import {
   useTableDensity,
 } from './ui/DesignSystem';
 
-const SQUAD_COLUMNS: ColumnDef[] = [
-  { id: 'name', label: 'Nama Pemain', locked: true },
-  { id: 'position', label: 'Posisi' },
-  { id: 'age', label: 'Usia' },
-  { id: 'joinedSeason', label: 'Musim Gabung' },
-  { id: 'previousClub', label: 'Klub Asal' },
-  { id: 'category', label: 'Kategori' },
-  { id: 'nationality', label: 'Kebangsaan' },
-  { id: 'status', label: 'Status Kuota' },
-  { id: 'promotionDate', label: 'Tanggal Naik Status' },
-  { id: 'notes', label: 'Catatan', defaultVisible: true },
-  { id: 'actions', label: 'Aksi', locked: true },
-];
-
 interface SquadViewProps {
   season: Season;
   seasons?: Season[];
@@ -87,6 +74,23 @@ export const SquadView: React.FC<SquadViewProps> = ({
   onDeletePlayer,
   onUpdateAgeReferenceDate,
 }) => {
+  const t = useT();
+  const squadColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'name', label: t('squad.columns.name'), locked: true },
+      { id: 'position', label: t('squad.columns.position') },
+      { id: 'age', label: t('squad.columns.age') },
+      { id: 'joinedSeason', label: t('squad.columns.joinedSeason') },
+      { id: 'previousClub', label: t('squad.columns.previousClub') },
+      { id: 'category', label: t('squad.columns.category') },
+      { id: 'nationality', label: t('squad.columns.nationality') },
+      { id: 'status', label: t('squad.columns.status') },
+      { id: 'promotionDate', label: t('squad.columns.promotionDate') },
+      { id: 'notes', label: t('squad.columns.notes'), defaultVisible: true },
+      { id: 'actions', label: t('squad.columns.actions'), locked: true },
+    ],
+    [t]
+  );
   const [activeCategory, setActiveCategory] = useState<'ALL' | 'FIRST_TEAM' | 'U21'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -95,7 +99,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
   const debouncedSearch = useDebouncedValue(searchQuery, 200);
 
   const { isVisible, toggleColumn, resetColumns, hiddenCount } =
-    useColumnVisibility('squad_table', SQUAD_COLUMNS);
+    useColumnVisibility('squad_table', squadColumns);
   const { density, setDensity, isCompact } = useTableDensity('squad_table');
   const cellPadCls = isCompact ? 'py-[var(--space-8)]' : 'py-[var(--space-12)]';
 
@@ -118,7 +122,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
 
   const handleSaveRefDate = async () => {
     if (!isValidIsoDate(refDateDraft)) {
-      setRefDateError('Format tanggal acuan tidak valid.');
+      setRefDateError(t('squad.invalidRefDate'));
       return;
     }
     setSavingRefDate(true);
@@ -208,32 +212,32 @@ export const SquadView: React.FC<SquadViewProps> = ({
       case 'HGC':
         return (
           <Badge tone="success">
-            <span>HGC</span>
-            <span className="opacity-80 font-normal">(Club)</span>
+            <span>{t('squad.statusHgc')}</span>
+            <span className="opacity-80 font-normal">{t('squad.statusClubSuffix')}</span>
           </Badge>
         );
       case 'HGN':
         return (
           <Badge tone="facilities">
-            <span>HGN</span>
-            <span className="opacity-80 font-normal">(Nation)</span>
+            <span>{t('squad.statusHgn')}</span>
+            <span className="opacity-80 font-normal">{t('squad.statusNationSuffix')}</span>
           </Badge>
         );
       case 'EU':
-        return <Badge tone="info">EU</Badge>;
+        return <Badge tone="info">{t('squad.statusEu')}</Badge>;
       case 'NON_EU':
-        return <Badge tone="events">Non-EU</Badge>;
+        return <Badge tone="events">{t('squad.statusNonEu')}</Badge>;
     }
   };
 
   const getCategoryLabel = (cat: PlayerCategory) => {
     switch (cat) {
       case 'FIRST_TEAM':
-        return 'Skuad Utama';
+        return t('squad.categoryFirstTeam');
       case 'U21':
-        return 'U21';
+        return t('squad.categoryU21');
       case 'ACADEMY':
-        return 'Akademi';
+        return t('squad.categoryAcademy');
     }
   };
 
@@ -242,26 +246,26 @@ export const SquadView: React.FC<SquadViewProps> = ({
       {/* Compact PageHero */}
       <PageHero
         breadcrumbs={[
-          { label: 'Skuad' },
-          { label: 'Halaman Skuad' },
-          { label: `Musim ${season.seasonYear}` },
+          { label: t('squad.breadcrumbRoot') },
+          { label: t('nav.squad') },
+          { label: t('header.seasonLabel', { season: season.seasonYear }) },
         ]}
         moduleGroup="squad"
         icon={<Layers className="w-5 h-5" />}
-        eyebrow={`Skuad · Musim ${season.seasonYear}`}
-        title="Manajemen Skuad"
-        subtitle={`Kelola daftar pemain Skuad Utama dan U21, status homegrown/non-EU, serta tanggal acuan usia musim ${season.seasonYear}.`}
+        eyebrow={t('squad.eyebrow', { season: season.seasonYear })}
+        title={t('squad.title')}
+        subtitle={t('squad.subtitle', { season: season.seasonYear })}
         actions={
           <div className="flex items-center gap-[var(--space-8)] w-full sm:w-auto">
             <Button
               type="button"
               variant="neutral"
               onClick={onOpenCsvImport}
-              title="Impor daftar pemain dari file CSV"
+              title={t('squad.importCsvTitle')}
               className="flex-1 sm:flex-initial"
             >
               <FileSpreadsheet className="w-4 h-4 text-[var(--club-accent-text)]" />
-              <span>Impor CSV</span>
+              <span>{t('squad.importCsv')}</span>
             </Button>
 
             <Button
@@ -271,21 +275,21 @@ export const SquadView: React.FC<SquadViewProps> = ({
               className="flex-1 sm:flex-initial"
             >
               <Plus className="w-4 h-4" />
-              <span>Tambah Pemain</span>
+              <span>{t('squad.addPlayer')}</span>
             </Button>
           </div>
         }
       />
 
-      {/* Ringkasan KPI Skuad */}
-      <section aria-label="Ringkasan jumlah pemain skuad">
+      {/* Squad KPI summary */}
+      <section aria-label={t('squad.kpiSectionAria')}>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--space-12)]">
           <StaggerItem index={0}>
             <KpiCard
               accentCategory="squad"
-              label="Total Pemain"
+              label={t('squad.kpiTotal')}
               numericValue={categoryCounts.ALL}
-              hint="Skuad Utama + U21"
+              hint={t('squad.kpiTotalHint')}
               icon={<Layers className="w-4 h-4" />}
               iconCategory="squad"
             />
@@ -293,9 +297,9 @@ export const SquadView: React.FC<SquadViewProps> = ({
           <StaggerItem index={1}>
             <KpiCard
               accentCategory="club"
-              label="Skuad Utama"
+              label={t('squad.categoryFirstTeam')}
               numericValue={categoryCounts.FIRST_TEAM}
-              hint="Tim senior aktif"
+              hint={t('squad.kpiFirstTeamHint')}
               icon={<Shield className="w-4 h-4" />}
               iconCategory="club"
             />
@@ -303,9 +307,9 @@ export const SquadView: React.FC<SquadViewProps> = ({
           <StaggerItem index={2}>
             <KpiCard
               accentCategory="success"
-              label="Pemain U21"
+              label={t('squad.kpiU21')}
               numericValue={categoryCounts.U21}
-              hint="Skuad pengembangan"
+              hint={t('squad.kpiU21Hint')}
               icon={<Users className="w-4 h-4" />}
               iconCategory="success"
             />
@@ -313,7 +317,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
         </div>
       </section>
 
-      {/* Pengaturan Tanggal Acuan Usia Musim Ini */}
+      {/* Season age reference date settings */}
       <Card
         padding="sm"
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--space-12)] text-[length:var(--fs-sm)]"
@@ -321,14 +325,16 @@ export const SquadView: React.FC<SquadViewProps> = ({
         <div className="flex items-center gap-[var(--space-8)] text-[var(--app-text-secondary)] flex-wrap">
           <Calendar className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
           <span className="tabular-nums">
-            Tanggal acuan usia (Musim <strong className="text-[var(--app-text)]">{season.seasonYear}</strong>):{' '}
+            {t('squad.refDatePrefix')}{' '}
+            <strong className="text-[var(--app-text)]">{season.seasonYear}</strong>
+            {t('squad.refDateSuffix')}{' '}
             <strong className="text-[var(--club-accent-text)]">
               {formatBirthDateDisplay(ageReferenceDate)}
             </strong>
           </span>
           {ageReferenceDate !== defaultRefDate && (
             <span className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)]">
-              · Kustom
+              {t('squad.custom')}
             </span>
           )}
         </div>
@@ -341,8 +347,8 @@ export const SquadView: React.FC<SquadViewProps> = ({
               disabled={savingRefDate}
               clearable={false}
               size="sm"
-              label="Tanggal acuan usia"
-              ariaLabel="Tanggal acuan usia"
+              label={t('squad.refDateLabel')}
+              ariaLabel={t('squad.refDateLabel')}
               className="w-44"
             />
             <Button
@@ -353,7 +359,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
               disabled={savingRefDate}
             >
               <Check className="w-3.5 h-3.5" />
-              <span>{savingRefDate ? 'Menyimpan...' : 'Simpan'}</span>
+              <span>{savingRefDate ? t('common.saving') : t('common.save')}</span>
             </Button>
             {refDateDraft !== defaultRefDate && (
               <Button
@@ -362,10 +368,10 @@ export const SquadView: React.FC<SquadViewProps> = ({
                 size="sm"
                 onClick={handleResetRefDate}
                 disabled={savingRefDate}
-                title={`Kembalikan ke ${formatBirthDateDisplay(defaultRefDate)}`}
+                title={t('squad.restoreTo', { date: formatBirthDateDisplay(defaultRefDate) })}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>1 Juli</span>
+                <span>{t('squad.july1')}</span>
               </Button>
             )}
             <Button
@@ -378,7 +384,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
                 setRefDateError(null);
               }}
               disabled={savingRefDate}
-              aria-label="Batal ubah tanggal acuan"
+              aria-label={t('squad.cancelRefDateEdit')}
               className="min-w-[44px] sm:min-w-[36px] !px-[var(--space-8)]"
             >
               <X className="w-4 h-4" />
@@ -395,7 +401,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
                 disabled={savingRefDate}
               >
                 <RotateCcw className="w-3.5 h-3.5 text-[var(--app-text-muted)]" />
-                <span>Reset 1 Juli</span>
+                <span>{t('squad.resetJuly1')}</span>
               </Button>
             )}
             <Button
@@ -408,7 +414,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
               }}
             >
               <Edit2 className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-              <span>Ubah Tanggal Acuan</span>
+              <span>{t('squad.editRefDate')}</span>
             </Button>
           </div>
         )}
@@ -434,16 +440,16 @@ export const SquadView: React.FC<SquadViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             leftIcon={<Search className="w-4 h-4" />}
-            placeholder="Cari nama pemain, kebangsaan, klub asal, atau posisi..."
+            placeholder={t('squad.searchPlaceholder')}
             containerClassName="flex-1"
           />
 
           {/* Category Tabs */}
           <div className="flex items-center gap-[var(--space-4)] bg-[var(--bg-level-3)] p-[var(--space-4)] rounded-[var(--r)] border border-[var(--app-border)] overflow-x-auto scrollbar-none shrink-0">
             {[
-              { key: 'ALL', label: 'Semua', count: categoryCounts.ALL },
-              { key: 'FIRST_TEAM', label: 'Skuad Utama', count: categoryCounts.FIRST_TEAM },
-              { key: 'U21', label: 'U21', count: categoryCounts.U21 },
+              { key: 'ALL', label: t('common.all'), count: categoryCounts.ALL },
+              { key: 'FIRST_TEAM', label: t('squad.categoryFirstTeam'), count: categoryCounts.FIRST_TEAM },
+              { key: 'U21', label: t('squad.categoryU21'), count: categoryCounts.U21 },
             ].map((tab) => {
               const isActive = activeCategory === tab.key;
               return (
@@ -485,7 +491,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
           >
             <span className="text-[var(--app-text-muted)] shrink-0 flex items-center gap-[var(--space-4)] font-medium">
               <Filter className="w-3.5 h-3.5" />
-              Filter:
+              {t('squad.filterLabel')}
             </span>
 
             <select
@@ -493,11 +499,11 @@ export const SquadView: React.FC<SquadViewProps> = ({
               onChange={(e) => setStatusFilter(e.target.value)}
               className={`${APP_SELECT_CLS} w-full md:w-auto`}
             >
-              <option value="ALL">Semua Status</option>
-              <option value="HGC">HGC (Club-trained)</option>
-              <option value="HGN">HGN (Nation-trained)</option>
-              <option value="EU">EU (Uni Eropa)</option>
-              <option value="NON_EU">Non-EU</option>
+              <option value="ALL">{t('squad.allStatuses')}</option>
+              <option value="HGC">{t('squad.statusOptions.hgc')}</option>
+              <option value="HGN">{t('squad.statusOptions.hgn')}</option>
+              <option value="EU">{t('squad.statusOptions.eu')}</option>
+              <option value="NON_EU">{t('squad.statusOptions.nonEu')}</option>
             </select>
 
             <select
@@ -505,17 +511,17 @@ export const SquadView: React.FC<SquadViewProps> = ({
               onChange={(e) => setPositionFilter(e.target.value)}
               className={`${APP_SELECT_CLS} w-full md:w-auto`}
             >
-              <option value="ALL">Semua Posisi</option>
-              <option value="GK">Kiper (GK)</option>
-              <option value="CB">Bek Tengah (CB)</option>
-              <option value="LB">Bek Kiri (LB)</option>
-              <option value="RB">Bek Kanan (RB)</option>
-              <option value="CDM">Gelandang Bertahan (CDM)</option>
-              <option value="CM">Gelandang Tengah (CM)</option>
-              <option value="CAM">Gelandang Serang (CAM)</option>
-              <option value="LW">Sayap Kiri (LW)</option>
-              <option value="RW">Sayap Kanan (RW)</option>
-              <option value="ST">Penyerang (ST)</option>
+              <option value="ALL">{t('squad.allPositions')}</option>
+              <option value="GK">{t('squad.positions.gk')}</option>
+              <option value="CB">{t('squad.positions.cb')}</option>
+              <option value="LB">{t('squad.positions.lb')}</option>
+              <option value="RB">{t('squad.positions.rb')}</option>
+              <option value="CDM">{t('squad.positions.cdm')}</option>
+              <option value="CM">{t('squad.positions.cm')}</option>
+              <option value="CAM">{t('squad.positions.cam')}</option>
+              <option value="LW">{t('squad.positions.lw')}</option>
+              <option value="RW">{t('squad.positions.rw')}</option>
+              <option value="ST">{t('squad.positions.st')}</option>
             </select>
 
             {(statusFilter !== 'ALL' || positionFilter !== 'ALL' || searchQuery) && (
@@ -531,7 +537,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
                 }}
                 className="hidden md:inline-flex text-[var(--club-accent-text)] font-semibold"
               >
-                Reset Filter
+                {t('squad.resetFilter')}
               </Button>
             )}
           </ResponsiveFilterControls>
@@ -539,7 +545,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
           <div className="flex items-center gap-[var(--space-8)] shrink-0">
             <TableDensityControl density={density} onChange={setDensity} />
             <ColumnVisibilityControl
-              columns={SQUAD_COLUMNS}
+              columns={squadColumns}
               isVisible={isVisible}
               onToggle={toggleColumn}
               onReset={resetColumns}
@@ -553,16 +559,16 @@ export const SquadView: React.FC<SquadViewProps> = ({
       {filteredPlayers.length === 0 ? (
         <EmptyState
           icon={<Layers className="w-6 h-6" />}
-          title="Belum Ada Pemain"
+          title={t('squad.emptyTitle')}
           description={
             squadPlayers.length === 0
-              ? 'Tambahkan pemain ke skuad untuk mulai memantau registrasi dan aturan liga musim ini.'
-              : 'Tidak ada pemain yang sesuai dengan filter pencarian.'
+              ? t('squad.emptyDescriptionNoPlayers')
+              : t('squad.emptyDescriptionNoMatch')
           }
           action={
             <Button type="button" variant="primary" onClick={onAddPlayer}>
               <Plus className="w-4 h-4" />
-              <span>Tambah Pemain Sekarang</span>
+              <span>{t('squad.addPlayerNow')}</span>
             </Button>
           }
         />
@@ -573,17 +579,17 @@ export const SquadView: React.FC<SquadViewProps> = ({
             <table className="w-full text-left text-[length:var(--fs-sm)]">
               <thead className="bg-[var(--bg-level-3)] text-[var(--app-text-muted)] border-b border-[var(--app-border)] uppercase tracking-wider text-[length:var(--fs-xs)]">
                 <tr>
-                  <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Nama Pemain</th>
-                  {isVisible('position') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Posisi</th>}
-                  {isVisible('age') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Usia</th>}
-                  {isVisible('joinedSeason') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Musim Gabung</th>}
-                  {isVisible('previousClub') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Klub Asal</th>}
-                  {isVisible('category') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Kategori</th>}
-                  {isVisible('nationality') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Kebangsaan</th>}
-                  {isVisible('status') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Status Kuota</th>}
-                  {isVisible('promotionDate') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Tanggal Naik Status</th>}
-                  {isVisible('notes') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Catatan</th>}
-                  <th className="py-[var(--space-12)] px-[var(--space-16)] text-right font-semibold">Aksi</th>
+                  <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.name')}</th>
+                  {isVisible('position') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.position')}</th>}
+                  {isVisible('age') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.age')}</th>}
+                  {isVisible('joinedSeason') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.joinedSeason')}</th>}
+                  {isVisible('previousClub') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.previousClub')}</th>}
+                  {isVisible('category') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.category')}</th>}
+                  {isVisible('nationality') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.nationality')}</th>}
+                  {isVisible('status') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.status')}</th>}
+                  {isVisible('promotionDate') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.promotionDate')}</th>}
+                  {isVisible('notes') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.notes')}</th>}
+                  <th className="py-[var(--space-12)] px-[var(--space-16)] text-right font-semibold">{t('squad.columns.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--app-border)] text-[var(--app-text-secondary)]">
@@ -605,7 +611,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
                         />
                         {player.isRegistered && (
                           <Badge tone="success" pill>
-                            Terdaftar
+                            {t('squad.registered')}
                           </Badge>
                         )}
                       </div>
@@ -627,18 +633,21 @@ export const SquadView: React.FC<SquadViewProps> = ({
                           if (resolved.source === 'BIRTH_DATE' && resolved.birthDate) {
                             return (
                               <span
-                                title={`Tanggal lahir: ${formatBirthDateDisplay(resolved.birthDate)} (${resolved.birthDate})`}
+                                title={t('squad.birthDateTitle', {
+                                  date: formatBirthDateDisplay(resolved.birthDate),
+                                  iso: resolved.birthDate,
+                                })}
                                 className="cursor-help border-b border-dotted border-[var(--app-border-strong)]"
                               >
-                                {resolved.age} th
+                                {t('squad.ageValue', { age: resolved.age })}
                               </span>
                             );
                           }
                           return (
                             <div className="inline-flex items-center gap-[var(--space-4)] flex-wrap">
-                              <span>{resolved.age} th</span>
+                              <span>{t('squad.ageValue', { age: resolved.age })}</span>
                               <span className="text-[11px] text-[var(--app-text-muted)]">
-                                (manual)
+                                {t('squad.manual')}
                               </span>
                             </div>
                           );
@@ -678,7 +687,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
                           <span className="text-[var(--app-text)]">{player.nationality}</span>
                           {player.secondaryNationality && (
                             <span className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)]">
-                              Ke-2: {player.secondaryNationality}
+                              {t('squad.secondaryNationality', { nationality: player.secondaryNationality })}
                             </span>
                           )}
                         </div>
@@ -718,8 +727,8 @@ export const SquadView: React.FC<SquadViewProps> = ({
                           size="sm"
                           interactiveLift={false}
                           onClick={() => onEditPlayer(player)}
-                          title="Edit Pemain"
-                          aria-label={`Edit ${player.name}`}
+                          title={t('squad.editPlayer')}
+                          aria-label={t('squad.editPlayerAria', { name: player.name })}
                           className="!min-w-[36px] !min-h-[36px] !p-0"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -730,8 +739,8 @@ export const SquadView: React.FC<SquadViewProps> = ({
                           size="sm"
                           interactiveLift={false}
                           onClick={() => onDeletePlayer(player.id, player.name)}
-                          title="Hapus Pemain"
-                          aria-label={`Hapus ${player.name}`}
+                          title={t('squad.deletePlayer')}
+                          aria-label={t('squad.deletePlayerAria', { name: player.name })}
                           className="!min-w-[36px] !min-h-[36px] !p-0 hover:!text-[var(--cat-danger-text)] hover:!bg-[var(--cat-danger-soft)]"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -783,14 +792,20 @@ export const SquadView: React.FC<SquadViewProps> = ({
                             <span aria-hidden="true">·</span>
                             {resolved.source === 'BIRTH_DATE' && resolved.birthDate ? (
                               <span
-                                title={`Tanggal lahir: ${formatBirthDateDisplay(resolved.birthDate)} (${resolved.birthDate})`}
+                                title={t('squad.birthDateTitle', {
+                                  date: formatBirthDateDisplay(resolved.birthDate),
+                                  iso: resolved.birthDate,
+                                })}
                                 className="text-[var(--app-text-secondary)]"
                               >
-                                {resolved.age} th ({formatBirthDateDisplay(resolved.birthDate)})
+                                {t('squad.ageWithDate', {
+                                  age: resolved.age,
+                                  date: formatBirthDateDisplay(resolved.birthDate),
+                                })}
                               </span>
                             ) : (
                               <span className="text-[var(--app-text-secondary)]">
-                                {resolved.age} th (manual)
+                                {t('squad.ageManual', { age: resolved.age })}
                               </span>
                             )}
                           </>
@@ -799,14 +814,14 @@ export const SquadView: React.FC<SquadViewProps> = ({
                       {player.joinedSeason && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span>Gabung: {player.joinedSeason}</span>
+                          <span>{t('squad.joinedLabel', { season: player.joinedSeason })}</span>
                         </>
                       )}
                       {player.previousClub && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="truncate max-w-[160px]" title={player.previousClub}>
-                            Asal: {player.previousClub}
+                            {t('squad.originLabel', { club: player.previousClub })}
                           </span>
                         </>
                       )}
@@ -819,17 +834,17 @@ export const SquadView: React.FC<SquadViewProps> = ({
                   </div>
 
                   <ResponsiveActionMenu
-                    ariaLabel={`Aksi untuk ${player.name}`}
+                    ariaLabel={t('squad.actionsFor', { name: player.name })}
                     items={[
                       {
                         id: 'edit',
-                        label: 'Edit Pemain',
+                        label: t('squad.editPlayer'),
                         icon: <Edit2 className="w-4 h-4" />,
                         onClick: () => onEditPlayer(player),
                       },
                       {
                         id: 'delete',
-                        label: 'Hapus Pemain',
+                        label: t('squad.deletePlayer'),
                         icon: <Trash2 className="w-4 h-4" />,
                         tone: 'danger',
                         onClick: () => onDeletePlayer(player.id, player.name),
@@ -843,7 +858,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
                     {getStatusBadge(player.status)}
                     {player.isRegistered && (
                       <Badge tone="success" pill>
-                        Terdaftar
+                        {t('squad.registered')}
                       </Badge>
                     )}
                   </div>
@@ -873,7 +888,7 @@ export const SquadView: React.FC<SquadViewProps> = ({
             visibleCount={visibleCount}
             step={30}
             onLoadMore={setVisibleCount}
-            itemLabel="pemain"
+            itemLabel={t('squad.itemLabelPlayers')}
           />
         </Card>
       )}
