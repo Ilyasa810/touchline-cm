@@ -150,9 +150,9 @@ export interface EuropeanRegistrationEvaluation {
   effectiveMaxListA: number | null;
   localShortfall: number;
   reductionNote: string | null;
-  localCount: number; // HGN + HGC in Daftar A
+  localCount: number; // HGN + HGC in List A
   hgnOnlyCount: number;
-  hgcCount: number; // HGC in Daftar A
+  hgcCount: number; // HGC in List A
   gkListA: number;
   nonEuCount: number;
   listBPlayers: EuropeanListBPlayerInfo[];
@@ -199,14 +199,20 @@ export function getFullSeasonsAtClubBeforeCurrent(
   };
 }
 
+export type EuropeanRegistrationTranslator = (
+  key: string,
+  params?: Record<string, string | number>
+) => string;
+
 export function evaluateEuropeanRegistration(params: {
   players: Player[];
   season: Season;
   allSeasons?: Season[];
   ageReferenceDate: string;
   euroData?: EuropeanRegistrationSeasonData | null;
+  t: EuropeanRegistrationTranslator;
 }): EuropeanRegistrationEvaluation {
-  const { season, allSeasons, ageReferenceDate } = params;
+  const { season, allSeasons, ageReferenceDate, t } = params;
   const players = Array.isArray(params.players) ? params.players : [];
   const safeEuroData = normalizeEuropeanRegistrationData(params.euroData);
   const competition = safeEuroData.competition;
@@ -238,7 +244,13 @@ export function evaluateEuropeanRegistration(params: {
     baseMaxListA !== null &&
     rules.minLocal !== null &&
     localShortfall > 0
-      ? `Batas maksimal Daftar A berkurang ${localShortfall} slot (dari ${baseMaxListA} menjadi ${effectiveMaxListA}) karena pemain lokal terdaftar (${localCount}) kurang dari kuota (${rules.minLocal}).`
+      ? t('europeanRegistration.reductionNote', {
+          shortfall: localShortfall,
+          base: baseMaxListA,
+          effective: effectiveMaxListA ?? '—',
+          local: localCount,
+          min: rules.minLocal,
+        })
       : null;
 
   // Evaluate Daftar B & Perlu data
@@ -246,7 +258,7 @@ export function evaluateEuropeanRegistration(params: {
   const needsDataPlayers: EuropeanNeedsDataPlayerInfo[] = [];
 
   for (const player of players) {
-    if (player.isRegisteredEuropean) continue; // Daftar A players are excluded from Daftar B
+    if (player.isRegisteredEuropean) continue; // List A players are excluded from List B
 
     const resolved = resolvePlayerAge(player, ageReferenceDate);
     const tenure = getFullSeasonsAtClubBeforeCurrent(
@@ -280,12 +292,14 @@ export function evaluateEuropeanRegistration(params: {
     if (potentiallyAgeEligible && tenure.fullSeasonsBefore === null) {
       missingFields.push(
         tenure.reason === 'UNPARSEABLE'
-          ? `Format Musim bergabung ("${tenure.joinedClean}") tidak terbaca`
-          : 'Musim bergabung'
+          ? t('europeanRegistration.missingJoinedSeasonUnparseable', {
+              season: tenure.joinedClean,
+            })
+          : t('europeanRegistration.missingJoinedSeason')
       );
     }
     if (potentiallyTenureEligible && resolved.age === null) {
-      missingFields.push('Tanggal lahir / usia');
+      missingFields.push(t('europeanRegistration.missingBirthDate'));
     }
 
     if (missingFields.length > 0) {
@@ -317,28 +331,42 @@ export function evaluateEuropeanRegistration(params: {
   if (effectiveMaxListA !== null && totalListA > effectiveMaxListA) {
     if (reductionNote && baseMaxListA !== null) {
       violations.push(
-        `Total pemain Daftar A (${totalListA}) melebihi batas maksimal efektif (${effectiveMaxListA}, turun dari ${baseMaxListA} karena kekurangan ${localShortfall} pemain lokal). Kelebihan ${
-          totalListA - effectiveMaxListA
-        } pemain.`
+        t('europeanRegistration.violationMaxListAReduced', {
+          total: totalListA,
+          effective: effectiveMaxListA,
+          base: baseMaxListA,
+          shortfall: localShortfall,
+          excess: totalListA - effectiveMaxListA,
+        })
       );
     } else {
       violations.push(
-        `Total pemain Daftar A (${totalListA}) melebihi batas maksimal (${effectiveMaxListA}). Kelebihan ${
-          totalListA - effectiveMaxListA
-        } pemain.`
+        t('europeanRegistration.violationMaxListA', {
+          total: totalListA,
+          max: effectiveMaxListA,
+          excess: totalListA - effectiveMaxListA,
+        })
       );
     }
   }
 
   if (rules.minGkListA !== null && gkListA < rules.minGkListA) {
     violations.push(
-      `Kekurangan kiper di Daftar A: butuh minimal ${rules.minGkListA}, saat ini terdaftar ${gkListA} kiper.`
+      t('europeanRegistration.violationMinGkListA', {
+        min: rules.minGkListA,
+        count: gkListA,
+      })
     );
   }
 
   if (rules.minGkTotal !== null && gkTotal < rules.minGkTotal) {
     violations.push(
-      `Kekurangan kiper total Daftar A & B: butuh minimal ${rules.minGkTotal}, saat ini tersedia ${gkTotal} kiper (${gkListA} di Daftar A + ${gkListB} di Daftar B).`
+      t('europeanRegistration.violationMinGkTotal', {
+        min: rules.minGkTotal,
+        total: gkTotal,
+        listA: gkListA,
+        listB: gkListB,
+      })
     );
   }
 
@@ -348,27 +376,39 @@ export function evaluateEuropeanRegistration(params: {
     localCount < rules.minLocal
   ) {
     violations.push(
-      `Kekurangan kuota pemain lokal (HGN/HGC): butuh minimal ${rules.minLocal}, saat ini terdaftar ${localCount} pemain (termasuk ${hgcCount} HGC).`
+      t('europeanRegistration.violationMinLocal', {
+        min: rules.minLocal,
+        count: localCount,
+        hgc: hgcCount,
+      })
     );
   }
 
   if (rules.minClubTrained !== null && hgcCount < rules.minClubTrained) {
     violations.push(
-      `Kekurangan kuota Club-Trained (HGC): butuh minimal ${rules.minClubTrained}, saat ini terdaftar ${hgcCount} pemain binaan klub.`
+      t('europeanRegistration.violationMinClubTrained', {
+        min: rules.minClubTrained,
+        count: hgcCount,
+      })
     );
   }
 
   if (rules.maxNonEu !== null && nonEuCount > rules.maxNonEu) {
     violations.push(
-      `Jumlah pemain Non-EU terdaftar di Daftar A (${nonEuCount}) melebihi batas (${rules.maxNonEu}). Kelebihan ${
-        nonEuCount - rules.maxNonEu
-      } pemain.`
+      t('europeanRegistration.violationMaxNonEu', {
+        count: nonEuCount,
+        max: rules.maxNonEu,
+        excess: nonEuCount - rules.maxNonEu,
+      })
     );
   }
 
   if (safeEuroData.isInitialListLocked && addedCount > rules.maxKnockoutAdditions) {
     violations.push(
-      `Penambahan pemain jendela fase gugur (${addedCount}) melebihi batas maksimal (${rules.maxKnockoutAdditions} pemain tambahan).`
+      t('europeanRegistration.violationKnockoutAdditions', {
+        added: addedCount,
+        max: rules.maxKnockoutAdditions,
+      })
     );
   }
 

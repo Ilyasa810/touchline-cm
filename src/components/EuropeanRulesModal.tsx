@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useT } from '../context/LanguageContext';
 import {
   DEFAULT_EUROPEAN_COMPETITION_RULES,
-  EUROPEAN_COMPETITION_LABELS,
   EuropeanCompetitionId,
   EuropeanCompetitionRules,
 } from '../types';
@@ -51,6 +50,10 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
   >(rulesByCompetition);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
+
+  const competitionLabel = (comp: EuropeanCompetitionId) =>
+    t(`european.competitions.${comp.toLowerCase()}`);
 
   useEffect(() => {
     if (isOpen) {
@@ -105,7 +108,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
 
     for (const comp of COMPETITIONS) {
       const r = draftMap[comp];
-      const label = EUROPEAN_COMPETITION_LABELS[comp];
+      const label = competitionLabel(comp);
 
       if (
         r.minLocal !== null &&
@@ -114,7 +117,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
       ) {
         setEditingCompetition(comp);
         setError(
-          `[${label}] Kuota Club-Trained (HGC) tidak boleh melebihi total kuota pemain lokal.`
+          t('europeanRules.errorClubTrainedOverLocal', { competition: label })
         );
         return;
       }
@@ -126,7 +129,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
       ) {
         setEditingCompetition(comp);
         setError(
-          `[${label}] Kiper minimal di Daftar A tidak boleh melebihi kiper minimal total Daftar A & B.`
+          t('europeanRules.errorGkListAOverTotal', { competition: label })
         );
         return;
       }
@@ -138,7 +141,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
       ) {
         setEditingCompetition(comp);
         setError(
-          `[${label}] Kiper minimal di Daftar A tidak boleh melebihi batas maksimal Daftar A.`
+          t('europeanRules.errorGkListAOverMax', { competition: label })
         );
         return;
       }
@@ -161,8 +164,8 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
       onClose={onClose}
       closeDisabled={saving}
       maxWidthClass="md:max-w-2xl"
-      title="Aturan Registrasi Kompetisi Eropa"
-      subtitle={`Pengaturan per kompetisi untuk Musim ${seasonYear} (otomatis disalin ke musim baru)`}
+      title={t('europeanRules.title')}
+      subtitle={t('europeanRules.subtitle', { season: seasonYear })}
       icon={
         <div className="w-9 h-9 rounded-xl bg-[var(--club-secondary-soft)] border border-[var(--club-secondary-border)] text-[var(--club-secondary-text)] flex items-center justify-center shrink-0">
           <Trophy className="w-4 h-4" />
@@ -177,7 +180,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('common.cancel')}
           </AppButton>
           <AppButton
             type="submit"
@@ -186,7 +189,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            {saving ? 'Menyimpan...' : 'Simpan Aturan Eropa'}
+            {saving ? t('common.saving') : t('europeanRules.save')}
           </AppButton>
         </div>
       }
@@ -195,9 +198,9 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
       <AppAlert
         tone="warning"
         icon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
-        title="Cek regulasi UEFA kompetisi dan musim ini."
+        title={t('europeanRules.warningTitle')}
       >
-        Setiap kompetisi Eropa memiliki aturan terpisah dan dapat disesuaikan kapan saja tanpa menghapus centang registrasi pemain.
+        {t('europeanRules.warningBody')}
       </AppAlert>
 
         {/* Competition Tabs inside Modal */}
@@ -214,7 +217,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                     : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                 }`}
               >
-                {EUROPEAN_COMPETITION_LABELS[comp]}
+                {competitionLabel(comp)}
               </button>
             ))}
           </div>
@@ -226,7 +229,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
             onClick={handleResetDefault}
           >
             <RotateCcw className="w-3.5 h-3.5 text-[var(--club-secondary-text)]" />
-            <span>Standar UEFA</span>
+            <span>{t('europeanRules.uefaDefault')}</span>
           </AppButton>
         </div>
 
@@ -244,13 +247,15 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
           {/* List A Rules */}
           <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-3.5">
             <h3 className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider">
-              Kuota Daftar A — {EUROPEAN_COMPETITION_LABELS[editingCompetition]}
+              {t('europeanRules.listAQuotaTitle', {
+                competition: competitionLabel(editingCompetition),
+              })}
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Daftar A Maksimal
+                  {t('europeanRules.maxListA')}
                 </label>
                 <input
                   type="number"
@@ -261,14 +266,14 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                   onChange={(e) =>
                     updateField('maxListA', parseNullableInt(e.target.value))
                   }
-                  placeholder="Default: 25 (kosongkan jika tanpa batas)"
+                  placeholder={t('europeanRules.placeholderMaxListA')}
                   className={`${APP_INPUT_CLS} bg-[var(--app-surface)] tabular-nums`}
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Batas Non-EU Maksimal (Opsional)
+                  {t('europeanRules.maxNonEu')}
                 </label>
                 <input
                   type="number"
@@ -279,14 +284,14 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                   onChange={(e) =>
                     updateField('maxNonEu', parseNullableInt(e.target.value))
                   }
-                  placeholder="Kosongkan jika tidak dibatasi"
+                  placeholder={t('europeanRules.placeholderOptional')}
                   className={`${APP_INPUT_CLS} bg-[var(--app-surface)] tabular-nums`}
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Kiper Minimal di Daftar A
+                  {t('europeanRules.minGkListA')}
                 </label>
                 <input
                   type="number"
@@ -297,14 +302,14 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                   onChange={(e) =>
                     updateField('minGkListA', parseNullableInt(e.target.value))
                   }
-                  placeholder="Default: 2"
+                  placeholder={t('europeanRules.placeholderDefault', { value: 2 })}
                   className={`${APP_INPUT_CLS} bg-[var(--app-surface)] tabular-nums`}
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Kiper Minimal Total Daftar A &amp; B
+                  {t('europeanRules.minGkTotal')}
                 </label>
                 <input
                   type="number"
@@ -315,14 +320,14 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                   onChange={(e) =>
                     updateField('minGkTotal', parseNullableInt(e.target.value))
                   }
-                  placeholder="Default: 3"
+                  placeholder={t('europeanRules.placeholderDefault', { value: 3 })}
                   className={`${APP_INPUT_CLS} bg-[var(--app-surface)] tabular-nums`}
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Pemain Lokal Minimal (HGN + HGC)
+                  {t('europeanRules.minLocal')}
                 </label>
                 <input
                   type="number"
@@ -333,14 +338,14 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                   onChange={(e) =>
                     updateField('minLocal', parseNullableInt(e.target.value))
                   }
-                  placeholder="Default: 8"
+                  placeholder={t('europeanRules.placeholderDefault', { value: 8 })}
                   className={`${APP_INPUT_CLS} bg-[var(--app-surface)] tabular-nums`}
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Club-Trained Minimal (HGC)
+                  {t('europeanRules.minClubTrained')}
                 </label>
                 <input
                   type="number"
@@ -354,7 +359,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                       parseNullableInt(e.target.value)
                     )
                   }
-                  placeholder="Default: 4"
+                  placeholder={t('europeanRules.placeholderDefault', { value: 4 })}
                   className={`${APP_INPUT_CLS} bg-[var(--app-surface)] tabular-nums`}
                 />
               </div>
@@ -371,10 +376,10 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
               />
               <div>
                 <span className="text-xs sm:text-sm font-semibold text-[var(--app-text)] block">
-                  Kurangi batas maksimal kalau pemain lokal kurang dari kuota
+                  {t('europeanRules.reduceMaxLabel')}
                 </span>
                 <span className="text-xs text-[var(--app-text-muted)]">
-                  Jika aktif, setiap kekurangan 1 pemain lokal dari kuota minimal akan mengurangi batas maksimal Daftar A sebanyak 1 slot.
+                  {t('europeanRules.reduceMaxDescription')}
                 </span>
               </div>
             </label>
@@ -383,13 +388,13 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
           {/* List B & Knockout Window Rules */}
           <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-3.5">
             <h3 className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider">
-              Daftar B &amp; Jendela Tambahan Fase Gugur
+              {t('europeanRules.listBSectionTitle')}
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Batas Usia Daftar B
+                  {t('europeanRules.listBMaxAge')}
                 </label>
                 <input
                   type="number"
@@ -406,13 +411,13 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                   className={`${APP_INPUT_CLS} bg-[var(--app-surface)] tabular-nums`}
                 />
                 <span className="text-xs text-[var(--app-text-muted)] mt-1 block">
-                  Default: 21 tahun ke bawah
+                  {t('europeanRules.hintListBMaxAge')}
                 </span>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Masa Minimal di Klub (Musim)
+                  {t('europeanRules.listBMinSeasons')}
                 </label>
                 <input
                   type="number"
@@ -429,13 +434,13 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                   className={`${APP_INPUT_CLS} bg-[var(--app-surface)] tabular-nums`}
                 />
                 <span className="text-xs text-[var(--app-text-muted)] mt-1 block">
-                  Default: 2 musim penuh sebelum ini
+                  {t('europeanRules.hintListBMinSeasons')}
                 </span>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Maks. Tambahan Fase Gugur
+                  {t('europeanRules.maxKnockout')}
                 </label>
                 <input
                   type="number"
@@ -452,7 +457,7 @@ export const EuropeanRulesModal: React.FC<EuropeanRulesModalProps> = ({
                   className={`${APP_INPUT_CLS} bg-[var(--app-surface)] tabular-nums`}
                 />
                 <span className="text-xs text-[var(--app-text-muted)] mt-1 block">
-                  Default: 3 pemain baru setelah kunci
+                  {t('europeanRules.hintMaxKnockout')}
                 </span>
               </div>
             </div>

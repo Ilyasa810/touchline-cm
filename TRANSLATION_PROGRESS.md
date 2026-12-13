@@ -20,6 +20,7 @@
 - [x] `src/components/CsvImportModal.tsx`
 - [x] `src/components/RulesEditorModal.tsx`
 - [x] `src/components/EuropeanRulesModal.tsx`
+- [x] `src/utils/europeanRegistration.ts`
 - [x] `src/components/ClubThemePopover.tsx`
 - [x] `src/components/ClubHistoryView.tsx`
 - [x] `src/components/ClubFinanceSection.tsx`

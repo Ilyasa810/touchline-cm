@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { LeagueRules, Season } from '../types';
 import { updateSeasonRules } from '../services/db';
 import { formatFirestoreError } from '../lib/firebase';
+import { useT } from '../context/LanguageContext';
 import { BookOpen, AlertTriangle, Info } from 'lucide-react';
 import {
   APP_INPUT_CLS,
@@ -55,6 +56,7 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
 
   if (!isOpen) return null;
 
@@ -123,7 +125,7 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
       newRules.maxSquad !== null &&
       newRules.minSquad > newRules.maxSquad
     ) {
-      setError('Batas minimum skuad tidak boleh lebih besar dari batas maksimum.');
+      setError(t('rulesEditor.errorMinMax'));
       setSaving(false);
       return;
     }
@@ -133,7 +135,7 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
       newRules.minHgc !== null &&
       newRules.minHgc > newRules.minHgn
     ) {
-      setError('Kuota Club-Trained (HGC) tidak boleh melebihi total kuota Homegrown Nation (HGN).');
+      setError(t('rulesEditor.errorHgcOverHgn'));
       setSaving(false);
       return;
     }
@@ -155,8 +157,11 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
       onClose={onClose}
       closeDisabled={saving}
       maxWidthClass="md:max-w-xl"
-      title="Aturan Registrasi Liga"
-      subtitle={`Aturan liga khusus untuk Musim ${season.seasonYear} (${leagueName})`}
+      title={t('rulesEditor.title')}
+      subtitle={t('rulesEditor.subtitle', {
+        season: season.seasonYear,
+        league: leagueName,
+      })}
       icon={
         <div className="w-9 h-9 rounded-xl bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[var(--club-accent-text)] flex items-center justify-center">
           <BookOpen className="w-4 h-4" />
@@ -171,7 +176,7 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('common.cancel')}
           </AppButton>
           <AppButton
             type="submit"
@@ -180,7 +185,7 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            {saving ? 'Menyimpan...' : 'Simpan Aturan Musim Ini'}
+            {saving ? t('common.saving') : t('rulesEditor.save')}
           </AppButton>
         </div>
       }
@@ -188,9 +193,9 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
       <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold">Cek aturan di sumber resmi liga untuk musim ini.</p>
+            <p className="font-semibold">{t('registration.checkRulesTitle')}</p>
             <p className="opacity-85 text-xs mt-0.5">
-              Aturan awal dikosongkan agar Anda dapat menyesuaikan dengan regulasi terbaru liga yang Anda mainkan di EA FC.
+              {t('rulesEditor.warningBody')}
             </p>
           </div>
         </div>
@@ -205,7 +210,7 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-[var(--app-text-muted)] uppercase tracking-wider flex items-center gap-1.5">
               <Info className="w-3.5 h-3.5" />
-              Isi cepat contoh aturan liga ({leagueName}):
+              {t('rulesEditor.quickFill', { league: leagueName })}
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -215,7 +220,7 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
               size="sm"
               onClick={() => handleApplyPreset(leagueName)}
             >
-              Gunakan Contoh Standar {leagueName}
+              {t('rulesEditor.usePreset', { league: leagueName })}
             </AppButton>
             <AppButton
               type="button"
@@ -230,7 +235,7 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
                 setNotes('');
               }}
             >
-              Kosongkan Semua
+              {t('rulesEditor.clearAll')}
             </AppButton>
           </div>
         </div>
@@ -239,7 +244,7 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Min. Pemain Terdaftar
+                {t('rulesEditor.minSquad')}
               </label>
               <input
                 type="number"
@@ -248,17 +253,17 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
                 max="50"
                 value={minSquad}
                 onChange={(e) => setMinSquad(e.target.value)}
-                placeholder="Misal: 18"
+                placeholder={t('rulesEditor.placeholder18')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
               <span className="text-xs text-[var(--app-text-muted)] mt-1 block">
-                Batas minimal ukuran skuad liga
+                {t('rulesEditor.minSquadHint')}
               </span>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Maks. Pemain Terdaftar
+                {t('rulesEditor.maxSquad')}
               </label>
               <input
                 type="number"
@@ -267,17 +272,17 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
                 max="50"
                 value={maxSquad}
                 onChange={(e) => setMaxSquad(e.target.value)}
-                placeholder="Misal: 25"
+                placeholder={t('rulesEditor.placeholder25')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
               <span className="text-xs text-[var(--app-text-muted)] mt-1 block">
-                Batas maksimal kuota registrasi skuad
+                {t('rulesEditor.maxSquadHint')}
               </span>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Kuota Homegrown Nation (HGN) Min.
+                {t('rulesEditor.minHgn')}
               </label>
               <input
                 type="number"
@@ -286,17 +291,17 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
                 max="30"
                 value={minHgn}
                 onChange={(e) => setMinHgn(e.target.value)}
-                placeholder="Misal: 8"
+                placeholder={t('rulesEditor.placeholder8')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
               <span className="text-xs text-[var(--app-text-muted)] mt-1 block">
-                Termasuk pemain binaan asosiasi / klub
+                {t('rulesEditor.minHgnHint')}
               </span>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Kuota Club-Trained (HGC) Min.
+                {t('rulesEditor.minHgc')}
               </label>
               <input
                 type="number"
@@ -305,17 +310,17 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
                 max="30"
                 value={minHgc}
                 onChange={(e) => setMinHgc(e.target.value)}
-                placeholder="Misal: 4"
+                placeholder={t('rulesEditor.placeholder4')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
               <span className="text-xs text-[var(--app-text-muted)] mt-1 block">
-                Binaan akademi klub (bagian dari HGN)
+                {t('rulesEditor.minHgcHint')}
               </span>
             </div>
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Batas Pemain Non-EU Maks.
+                {t('rulesEditor.maxNonEu')}
               </label>
               <input
                 type="number"
@@ -324,24 +329,24 @@ export const RulesEditorModal: React.FC<RulesEditorModalProps> = ({
                 max="30"
                 value={maxNonEu}
                 onChange={(e) => setMaxNonEu(e.target.value)}
-                placeholder="Misal: 3 (kosongkan jika tanpa batas)"
+                placeholder={t('rulesEditor.placeholder3Optional')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
               <span className="text-xs text-[var(--app-text-muted)] mt-1 block">
-                Maksimal pemain tanpa paspor Uni Eropa yang boleh terdaftar
+                {t('rulesEditor.maxNonEuHint')}
               </span>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Catatan Aturan Tambahan
+              {t('rulesEditor.notesLabel')}
             </label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Contoh: Pemain U21 tidak perlu didaftarkan, jendela transfer dibuka Januari."
+              placeholder={t('rulesEditor.notesPlaceholder')}
               className={APP_TEXTAREA_CLS}
             />
           </div>

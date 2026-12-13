@@ -19,6 +19,7 @@ import {
   normalizeEuropeanRegistrationData,
 } from '../utils/europeanRegistration';
 import { formatFirestoreError } from '../lib/firebase';
+import { useT } from '../context/LanguageContext';
 import {
   CheckCircle2,
   AlertOctagon,
@@ -68,38 +69,6 @@ import {
   useColumnVisibility,
   useTableDensity,
 } from './ui/DesignSystem';
-
-const DOMESTIC_COLUMNS: ColumnDef[] = [
-  { id: 'check', label: 'Daftar', locked: true },
-  { id: 'name', label: 'Nama Pemain', locked: true },
-  { id: 'position', label: 'Posisi' },
-  { id: 'category', label: 'Kategori' },
-  { id: 'nationality', label: 'Kebangsaan' },
-  { id: 'age', label: 'Usia' },
-  { id: 'status', label: 'Status' },
-  { id: 'dualStatus', label: 'Status Registrasi' },
-];
-
-const EURO_A_COLUMNS: ColumnDef[] = [
-  { id: 'check', label: 'Daftar A', locked: true },
-  { id: 'name', label: 'Nama Pemain', locked: true },
-  { id: 'position', label: 'Posisi' },
-  { id: 'category', label: 'Kategori' },
-  { id: 'nationality', label: 'Kebangsaan' },
-  { id: 'age', label: 'Usia' },
-  { id: 'status', label: 'Status' },
-  { id: 'dualStatus', label: 'Status Registrasi' },
-];
-
-const EURO_B_COLUMNS: ColumnDef[] = [
-  { id: 'name', label: 'Nama Pemain', locked: true },
-  { id: 'position', label: 'Posisi' },
-  { id: 'category', label: 'Kategori' },
-  { id: 'age', label: 'Usia' },
-  { id: 'joinedSeason', label: 'Musim Gabung' },
-  { id: 'tenure', label: 'Masa di Klub' },
-  { id: 'dualStatus', label: 'Status Registrasi' },
-];
 
 interface RegistrationViewProps {
   season: Season;
@@ -159,6 +128,51 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   >(readFallbackRegistrationPath);
 
   const registrationPath = controlledRegistrationPath ?? internalRegistrationPath;
+  const t = useT();
+
+  const competitionLabel = (comp: EuropeanCompetitionId) =>
+    t(`european.competitions.${comp.toLowerCase()}`);
+
+  const domesticColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'check', label: t('registration.columns.list'), locked: true },
+      { id: 'name', label: t('squad.columns.name'), locked: true },
+      { id: 'position', label: t('squad.columns.position') },
+      { id: 'category', label: t('squad.columns.category') },
+      { id: 'nationality', label: t('squad.columns.nationality') },
+      { id: 'age', label: t('squad.columns.age') },
+      { id: 'status', label: t('squad.columns.status') },
+      { id: 'dualStatus', label: t('registration.columns.registrationStatus') },
+    ],
+    [t]
+  );
+
+  const euroAColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'check', label: t('registration.columns.listA'), locked: true },
+      { id: 'name', label: t('squad.columns.name'), locked: true },
+      { id: 'position', label: t('squad.columns.position') },
+      { id: 'category', label: t('squad.columns.category') },
+      { id: 'nationality', label: t('squad.columns.nationality') },
+      { id: 'age', label: t('squad.columns.age') },
+      { id: 'status', label: t('squad.columns.status') },
+      { id: 'dualStatus', label: t('registration.columns.registrationStatus') },
+    ],
+    [t]
+  );
+
+  const euroBColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'name', label: t('squad.columns.name'), locked: true },
+      { id: 'position', label: t('squad.columns.position') },
+      { id: 'category', label: t('squad.columns.category') },
+      { id: 'age', label: t('squad.columns.age') },
+      { id: 'joinedSeason', label: t('squad.columns.joinedSeason') },
+      { id: 'tenure', label: t('registration.columns.tenure') },
+      { id: 'dualStatus', label: t('registration.columns.registrationStatus') },
+    ],
+    [t]
+  );
 
   const handleSelectRegistrationPath = (nextPath: 'DOMESTIC' | 'EUROPEAN') => {
     setInternalRegistrationPath(nextPath);
@@ -205,9 +219,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const [isEuroRulesModalOpen, setIsEuroRulesModalOpen] = useState(false);
   const [isUnlockConfirmOpen, setIsUnlockConfirmOpen] = useState(false);
 
-  const domesticCols = useColumnVisibility('reg_domestic', DOMESTIC_COLUMNS);
-  const euroACols = useColumnVisibility('reg_euro_a', EURO_A_COLUMNS);
-  const euroBCols = useColumnVisibility('reg_euro_b', EURO_B_COLUMNS);
+  const domesticCols = useColumnVisibility('reg_domestic', domesticColumns);
+  const euroACols = useColumnVisibility('reg_euro_a', euroAColumns);
+  const euroBCols = useColumnVisibility('reg_euro_b', euroBColumns);
   const domesticDensity = useTableDensity('reg_domestic');
   const euroADensity = useTableDensity('reg_euro_a');
   const euroBDensity = useTableDensity('reg_euro_b');
@@ -252,46 +266,57 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
 
     if (rules.maxSquad !== null && totalRegistered > rules.maxSquad) {
       list.push(
-        `Total pemain terdaftar (${totalRegistered}) melebihi kuota maksimum liga (${rules.maxSquad}). Kelebihan ${
-          totalRegistered - rules.maxSquad
-        } pemain.`
+        t('registration.violationMaxSquad', {
+          total: totalRegistered,
+          max: rules.maxSquad,
+          excess: totalRegistered - rules.maxSquad,
+        })
       );
     }
 
     if (rules.minSquad !== null && totalRegistered < rules.minSquad) {
       list.push(
-        `Total pemain terdaftar (${totalRegistered}) masih di bawah batas minimum liga (${rules.minSquad}). Kurang ${
-          rules.minSquad - totalRegistered
-        } pemain.`
+        t('registration.violationMinSquad', {
+          total: totalRegistered,
+          min: rules.minSquad,
+          shortfall: rules.minSquad - totalRegistered,
+        })
       );
     }
 
     if (rules.minHgn !== null && hgnTotalCount < rules.minHgn) {
       list.push(
-        `Kekurangan kuota Homegrown Nation (HGN): butuh minimal ${rules.minHgn}, saat ini terdaftar ${hgnTotalCount} pemain (termasuk ${hgcCount} HGC). Kurang ${
-          rules.minHgn - hgnTotalCount
-        } pemain.`
+        t('registration.violationMinHgn', {
+          min: rules.minHgn,
+          count: hgnTotalCount,
+          hgc: hgcCount,
+          shortfall: rules.minHgn - hgnTotalCount,
+        })
       );
     }
 
     if (rules.minHgc !== null && hgcCount < rules.minHgc) {
       list.push(
-        `Kekurangan kuota Club-Trained (HGC): butuh minimal ${rules.minHgc}, saat ini terdaftar ${hgcCount} binaan klub. Kurang ${
-          rules.minHgc - hgcCount
-        } pemain.`
+        t('registration.violationMinHgc', {
+          min: rules.minHgc,
+          count: hgcCount,
+          shortfall: rules.minHgc - hgcCount,
+        })
       );
     }
 
     if (rules.maxNonEu !== null && nonEuCount > rules.maxNonEu) {
       list.push(
-        `Jumlah pemain Non-EU terdaftar (${nonEuCount}) melebihi batas kuota liga (${rules.maxNonEu}). Kelebihan ${
-          nonEuCount - rules.maxNonEu
-        } pemain non-EU.`
+        t('registration.violationMaxNonEu', {
+          count: nonEuCount,
+          max: rules.maxNonEu,
+          excess: nonEuCount - rules.maxNonEu,
+        })
       );
     }
 
     return list;
-  }, [rules, totalRegistered, hgnTotalCount, hgcCount, nonEuCount]);
+  }, [rules, totalRegistered, hgnTotalCount, hgcCount, nonEuCount, t]);
 
   const hasViolations = violations.length > 0;
 
@@ -401,8 +426,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
         allSeasons: seasons,
         ageReferenceDate,
         euroData,
+        t,
       }),
-    [players, season, seasons, ageReferenceDate, euroData]
+    [players, season, seasons, ageReferenceDate, euroData, t]
   );
 
   const listBPlayerIdSet = useMemo(
@@ -605,13 +631,13 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
   const getStatusBadge = (status: PlayerStatus) => {
     switch (status) {
       case 'HGC':
-        return <Badge tone="success">HGC</Badge>;
+        return <Badge tone="success">{t('squad.statusHgc')}</Badge>;
       case 'HGN':
-        return <Badge tone="facilities">HGN</Badge>;
+        return <Badge tone="facilities">{t('squad.statusHgn')}</Badge>;
       case 'EU':
-        return <Badge tone="info">EU</Badge>;
+        return <Badge tone="info">{t('squad.statusEu')}</Badge>;
       case 'NON_EU':
-        return <Badge tone="events">Non-EU</Badge>;
+        return <Badge tone="events">{t('squad.statusNonEu')}</Badge>;
     }
   };
 
@@ -627,23 +653,23 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
         <span
           title={
             isLiga
-              ? 'Terdaftar di Liga Domestik'
-              : 'Belum terdaftar di Liga Domestik'
+              ? t('registration.registeredDomesticTitle')
+              : t('registration.unregisteredDomesticTitle')
           }
         >
           <Badge tone={isLiga ? 'success' : 'neutral'} pill>
-            Liga
+            {t('registration.leagueBadge')}
           </Badge>
         </span>
         <span
           title={
             isEropa
-              ? 'Terdaftar di Daftar A Kompetisi Eropa'
-              : 'Belum terdaftar di Daftar A Kompetisi Eropa'
+              ? t('registration.registeredEuroTitle')
+              : t('registration.unregisteredEuroTitle')
           }
         >
           <Badge tone={isEropa ? 'info' : 'neutral'} pill>
-            Eropa
+            {t('registration.europeBadge')}
           </Badge>
         </span>
       </div>
@@ -658,43 +684,52 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
     if (resolved.source === 'BIRTH_DATE' && resolved.birthDate) {
       return (
         <span
-          title={`Tanggal lahir: ${formatBirthDateDisplay(resolved.birthDate)} (${resolved.birthDate})`}
+          title={t('squad.birthDateTitle', {
+            date: formatBirthDateDisplay(resolved.birthDate),
+            iso: resolved.birthDate,
+          })}
           onClick={(e) => e.stopPropagation()}
           className="cursor-help border-b border-dotted border-[var(--app-border-strong)] tabular-nums"
         >
-          {resolved.age} th
+          {t('squad.ageValue', { age: resolved.age })}
         </span>
       );
     }
     return (
       <div className="inline-flex items-center gap-1 flex-wrap tabular-nums">
-        <span>{resolved.age} th</span>
-        <span className="text-[11px] text-[var(--app-text-muted)]">(manual)</span>
+        <span>{t('squad.ageValue', { age: resolved.age })}</span>
+        <span className="text-[11px] text-[var(--app-text-muted)]">
+          {t('squad.manual')}
+        </span>
       </div>
     );
   };
 
   const getCategoryLabel = (cat: Player['category']) =>
-    cat === 'FIRST_TEAM' ? 'Skuad Utama' : cat === 'U21' ? 'U21' : 'Akademi';
+    cat === 'FIRST_TEAM'
+      ? t('squad.categoryFirstTeam')
+      : cat === 'U21'
+      ? t('squad.categoryU21')
+      : t('squad.categoryAcademy');
 
   return (
     <div className="space-y-[var(--space-16)]">
       {/* Compact PageHero */}
       <PageHero
         breadcrumbs={[
-          { label: 'Skuad' },
-          { label: 'Registrasi' },
-          { label: `Musim ${season.seasonYear}` },
+          { label: t('squad.breadcrumbRoot') },
+          { label: t('navShort.registration') },
+          { label: t('header.seasonLabel', { season: season.seasonYear }) },
         ]}
         moduleGroup="squad"
         icon={<Shield className="w-5 h-5" />}
-        eyebrow={`Skuad · Musim ${season.seasonYear}`}
-        title="Registrasi Skuad"
-        subtitle="Kelola pendaftaran Liga Domestik dan Daftar A / Daftar B Kompetisi Eropa secara terpisah."
+        eyebrow={t('squad.eyebrow', { season: season.seasonYear })}
+        title={t('registration.title')}
+        subtitle={t('registration.subtitle')}
       />
 
-      {/* Ringkasan KPI Registrasi */}
-      <section aria-label="Ringkasan kuota registrasi">
+      {/* Registration KPI summary */}
+      <section aria-label={t('registration.kpiSectionAria')}>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--space-12)]">
           <StaggerItem index={0}>
             <KpiCard
@@ -703,12 +738,12 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   ? 'danger'
                   : 'squad'
               }
-              label="Terdaftar Liga"
+              label={t('registration.kpiRegisteredLeague')}
               numericValue={totalRegistered}
               hint={
                 rules.maxSquad !== null
-                  ? `Batas maks ${rules.maxSquad} pemain`
-                  : 'Belum ada batas maks'
+                  ? t('registration.kpiMaxHint', { count: rules.maxSquad })
+                  : t('registration.kpiNoMax')
               }
               icon={<Shield className="w-4 h-4" />}
               iconCategory={
@@ -722,13 +757,18 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
           <StaggerItem index={1}>
             <KpiCard
               accentCategory="club"
-              label="Daftar A Eropa"
-              value={euroData.enabled ? undefined : 'Nonaktif'}
+              label={t('registration.kpiEuroListA')}
+              value={euroData.enabled ? undefined : t('common.inactive')}
               numericValue={euroData.enabled ? euroEval.totalListA : undefined}
               hint={
                 euroData.enabled
-                  ? `${EUROPEAN_COMPETITION_LABELS[euroEval.competition]} · ${euroEval.listBPlayers.length} Daftar B`
-                  : 'Opsional per musim'
+                  ? t('registration.kpiEuroHint', {
+                      competition: t(
+                        `european.competitions.${euroEval.competition.toLowerCase()}`
+                      ),
+                      count: euroEval.listBPlayers.length,
+                    })
+                  : t('registration.kpiEuroOptional')
               }
               icon={<Trophy className="w-4 h-4" />}
               iconCategory="club"
@@ -738,9 +778,12 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
           <StaggerItem index={2}>
             <KpiCard
               accentCategory={hasViolations ? 'objectives' : 'success'}
-              label="HGN / HGC Liga"
+              label={t('registration.kpiHgnHgc')}
               value={`${hgnTotalCount} / ${hgcCount}`}
-              hint={`HGN min ${rules.minHgn ?? '—'} · HGC min ${rules.minHgc ?? '—'}`}
+              hint={t('registration.kpiHgnHgcHint', {
+                hgn: rules.minHgn ?? '—',
+                hgc: rules.minHgc ?? '—',
+              })}
               icon={<Users className="w-4 h-4" />}
               iconCategory={hasViolations ? 'objectives' : 'success'}
             />
@@ -767,7 +810,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             }`}
           >
             <Shield className="w-4 h-4 shrink-0" />
-            <span>Liga Domestik</span>
+            <span>{t('registration.pathDomestic')}</span>
             <span
               className={`px-[var(--space-8)] py-[2px] rounded-[var(--pill)] text-[11px] leading-none tabular-nums ${
                 registrationPath === 'DOMESTIC'
@@ -792,7 +835,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             }`}
           >
             <Trophy className="w-4 h-4 shrink-0" />
-            <span>Kompetisi Eropa</span>
+            <span>{t('registration.pathEuropean')}</span>
             <span
               className={`px-[var(--space-8)] py-[2px] rounded-[var(--pill)] text-[11px] leading-none tabular-nums ${
                 registrationPath === 'EUROPEAN'
@@ -800,13 +843,14 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   : 'bg-[var(--bg-level-2)] text-[var(--app-text-muted)]'
               }`}
             >
-              {euroData.enabled ? euroEval.totalListA : 'Nonaktif'}
+              {euroData.enabled ? euroEval.totalListA : t('common.inactive')}
             </span>
           </button>
         </div>
 
         <div className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)] px-[var(--space-8)] tabular-nums">
-          Musim aktif: <strong className="text-[var(--app-text)]">{season.seasonYear}</strong>
+          {t('registration.activeSeasonLabel')}{' '}
+          <strong className="text-[var(--app-text)]">{season.seasonYear}</strong>
         </div>
       </Card>
 
@@ -820,7 +864,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             <AppAlert
               tone="warning"
               icon={<AlertTriangle className="w-5 h-5" />}
-              title="Cek aturan di sumber resmi liga untuk musim ini."
+              title={t('registration.checkRulesTitle')}
               action={
                 <Button
                   type="button"
@@ -828,11 +872,11 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   size="sm"
                   onClick={onOpenRulesEditor}
                 >
-                  Atur Aturan Liga
+                  {t('registration.setRules')}
                 </Button>
               }
             >
-              Aturan registrasi liga musim {season.seasonYear} belum diisi. Atur batas kuota sekarang agar perhitungan otomatis dapat memvalidasi skuad Anda.
+              {t('registration.rulesEmptyBody', { season: season.seasonYear })}
             </AppAlert>
           )}
 
@@ -841,7 +885,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             <AppAlert
               tone="danger"
               icon={<AlertOctagon className="w-5 h-5" />}
-              title={`Peringatan: Skuad Melanggar Aturan Registrasi Liga (${violations.length} Pelanggaran)`}
+              title={t('registration.violationsTitle', {
+                count: violations.length,
+              })}
             >
               <ul className="mt-[var(--space-4)] space-y-[var(--space-4)] text-[length:var(--fs-xs)] sm:text-[length:var(--fs-sm)] list-disc pl-[var(--space-16)]">
                 {violations.map((v, i) => (
@@ -860,7 +906,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               icon={<CheckCircle2 className="w-5 h-5" />}
             >
               <span className="font-semibold">
-                Skuad memenuhi seluruh syarat registrasi liga musim {season.seasonYear}.
+                {t('registration.compliantDomestic', {
+                  season: season.seasonYear,
+                })}
               </span>
             </AppAlert>
           )}
@@ -871,7 +919,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               accentCategory={
                 rules.maxSquad && totalRegistered > rules.maxSquad ? 'danger' : 'squad'
               }
-              label="Total Terdaftar"
+              label={t('registration.kpiTotalRegistered')}
               numericValue={totalRegistered}
               suffix={`/ ${rules.maxSquad !== null ? rules.maxSquad : '—'}`}
               progress={
@@ -885,7 +933,11 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               }
               footer={
                 <span className="flex items-center justify-between gap-[var(--space-8)] w-full tabular-nums">
-                  <span>Min: {rules.minSquad !== null ? rules.minSquad : '—'}</span>
+                  <span>
+                    {t('registration.kpiMin', {
+                      value: rules.minSquad !== null ? rules.minSquad : '—',
+                    })}
+                  </span>
                   {rules.maxSquad && (
                     <span
                       style={{
@@ -896,7 +948,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       }}
                       className="font-semibold"
                     >
-                      Sisa slot: {Math.max(0, rules.maxSquad - totalRegistered)}
+                      {t('registration.kpiRemainingSlots', {
+                        count: Math.max(0, rules.maxSquad - totalRegistered),
+                      })}
                     </span>
                   )}
                 </span>
@@ -907,9 +961,11 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               accentCategory={
                 rules.minHgn && hgnTotalCount < rules.minHgn ? 'objectives' : 'success'
               }
-              label="Homegrown (HGN)"
+              label={t('registration.kpiHgn')}
               numericValue={hgnTotalCount}
-              suffix={`/ min ${rules.minHgn !== null ? rules.minHgn : '—'}`}
+              suffix={t('registration.suffixMin', {
+                value: rules.minHgn !== null ? rules.minHgn : '—',
+              })}
               progress={
                 rules.minHgn !== null && rules.minHgn > 0
                   ? {
@@ -919,16 +975,18 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                     }
                   : undefined
               }
-              footer={`Termasuk ${hgcCount} binaan klub (HGC)`}
+              footer={t('registration.kpiHgnFooter', { count: hgcCount })}
             />
 
             <KpiCard
               accentCategory={
                 rules.minHgc && hgcCount < rules.minHgc ? 'objectives' : 'success'
               }
-              label="Club-Trained (HGC)"
+              label={t('registration.kpiHgc')}
               numericValue={hgcCount}
-              suffix={`/ min ${rules.minHgc !== null ? rules.minHgc : '—'}`}
+              suffix={t('registration.suffixMin', {
+                value: rules.minHgc !== null ? rules.minHgc : '—',
+              })}
               progress={
                 rules.minHgc !== null && rules.minHgc > 0
                   ? {
@@ -938,16 +996,21 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                     }
                   : undefined
               }
-              footer="Binaan akademi klub sendiri"
+              footer={t('registration.kpiHgcFooter')}
             />
 
             <KpiCard
               accentCategory={
                 rules.maxNonEu && nonEuCount > rules.maxNonEu ? 'danger' : 'info'
               }
-              label="Pemain Non-EU"
+              label={t('registration.kpiNonEu')}
               numericValue={nonEuCount}
-              suffix={`/ maks ${rules.maxNonEu !== null ? rules.maxNonEu : 'Bebas'}`}
+              suffix={t('registration.suffixMax', {
+                value:
+                  rules.maxNonEu !== null
+                    ? rules.maxNonEu
+                    : t('registration.free'),
+              })}
               progress={
                 rules.maxNonEu !== null && rules.maxNonEu > 0
                   ? {
@@ -959,8 +1022,10 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               }
               footer={
                 rules.maxNonEu !== null
-                  ? `Sisa kuota: ${Math.max(0, rules.maxNonEu - nonEuCount)}`
-                  : 'Tidak dibatasi'
+                  ? t('registration.kpiRemainingQuota', {
+                      count: Math.max(0, rules.maxNonEu - nonEuCount),
+                    })
+                  : t('registration.unlimited')
               }
             />
           </div>
@@ -977,7 +1042,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   disabled={batchLoading}
                   onClick={handleRegisterAllFirstTeam}
                 >
-                  Daftarkan Semua Skuad Utama
+                  {t('registration.registerAllFirstTeam')}
                 </Button>
                 <Button
                   type="button"
@@ -986,7 +1051,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   disabled={batchLoading}
                   onClick={handleResetRegistration}
                 >
-                  Reset Semua Centang
+                  {t('registration.resetAllChecks')}
                 </Button>
               </div>
 
@@ -1000,7 +1065,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 className="text-[var(--club-accent-text)] font-bold self-start sm:self-auto"
               >
                 <Settings className="w-3.5 h-3.5" />
-                <span>Edit Aturan Liga Musim Ini</span>
+                <span>{t('registration.editLeagueRules')}</span>
               </Button>
             </div>
 
@@ -1018,17 +1083,19 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               >
                 <span className="text-[var(--app-text-muted)] flex items-center gap-[var(--space-4)] font-medium">
                   <Filter className="w-3.5 h-3.5" />
-                  Tampilkan:
+                  {t('registration.showLabel')}
                 </span>
 
                 {/* Status Reg Filter */}
                 <div className="flex flex-wrap bg-[var(--bg-level-3)] p-[var(--space-4)] rounded-[var(--r)] border border-[var(--app-border)] gap-[var(--space-4)] w-full md:w-auto">
                   {[
-                    { id: 'ALL', label: `Semua (${players.length})` },
-                    { id: 'REGISTERED', label: `Terdaftar (${totalRegistered})` },
+                    { id: 'ALL', label: t('registration.filterAllCount', { count: players.length }) },
+                    { id: 'REGISTERED', label: t('registration.filterRegisteredCount', { count: totalRegistered }) },
                     {
                       id: 'UNREGISTERED',
-                      label: `Belum (${players.length - totalRegistered})`,
+                      label: t('registration.filterUnregisteredCount', {
+                        count: players.length - totalRegistered,
+                      }),
                     },
                   ].map((opt) => (
                     <button
@@ -1060,15 +1127,15 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   }}
                   className={`${APP_SELECT_CLS} w-full md:w-auto`}
                 >
-                  <option value="ALL">Semua Kategori</option>
-                  <option value="FIRST_TEAM">Skuad Utama</option>
+                  <option value="ALL">{t('registration.allCategories')}</option>
+                  <option value="FIRST_TEAM">{t('squad.categoryFirstTeam')}</option>
                   <option value="U21">U21</option>
-                  <option value="ACADEMY">Akademi</option>
+                  <option value="ACADEMY">{t('squad.categoryAcademy')}</option>
                 </select>
 
                 {/* Age Range Filter */}
                 <div className="min-h-[44px] sm:min-h-[40px] flex items-center gap-[var(--space-8)] bg-[var(--bg-level-3)] border border-[var(--app-border)] rounded-[var(--r)] px-[var(--space-12)] py-[var(--space-4)] w-full md:w-auto">
-                  <span className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)]">Usia:</span>
+                  <span className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)]">{t('registration.ageLabel')}</span>
                   <Input
                     type="number"
                     inputMode="numeric"
@@ -1080,7 +1147,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       setMinAgeFilter(e.target.value);
                       setDomesticVisibleCount(30);
                     }}
-                    placeholder="Min"
+                    placeholder={t('registration.minPlaceholder')}
                     containerClassName="w-16"
                     className="!min-h-[32px] !bg-[var(--bg-level-2)] text-center tabular-nums"
                   />
@@ -1096,7 +1163,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       setMaxAgeFilter(e.target.value);
                       setDomesticVisibleCount(30);
                     }}
-                    placeholder="Maks"
+                    placeholder={t('registration.maxPlaceholder')}
                     containerClassName="w-16"
                     className="!min-h-[32px] !bg-[var(--bg-level-2)] text-center tabular-nums"
                   />
@@ -1112,7 +1179,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       }}
                       className="!min-h-[32px] !px-[var(--space-8)] text-[var(--club-accent-text)] font-semibold"
                     >
-                      Reset
+                      {t('common.reset')}
                     </Button>
                   )}
                 </div>
@@ -1124,7 +1191,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   onChange={domesticDensity.setDensity}
                 />
                 <ColumnVisibilityControl
-                  columns={DOMESTIC_COLUMNS}
+                  columns={domesticColumns}
                   isVisible={domesticCols.isVisible}
                   onToggle={domesticCols.toggleColumn}
                   onReset={domesticCols.resetColumns}
@@ -1142,8 +1209,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   variant="inline"
                   tone="neutral"
                   icon={<Users className="w-6 h-6" />}
-                  title="Tidak ada pemain"
-                  description="Tidak ada pemain yang sesuai dengan filter registrasi."
+                  title={t('registration.noPlayersTitle')}
+                  description={t('registration.noPlayersDomesticDesc')}
                 />
               </div>
             ) : (
@@ -1153,20 +1220,20 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   <table className="w-full text-left text-[length:var(--fs-sm)]">
                     <thead className="bg-[var(--bg-level-3)] text-[var(--app-text-muted)] border-b border-[var(--app-border)] uppercase tracking-wider text-[length:var(--fs-xs)]">
                       <tr>
-                        <th className="py-[var(--space-12)] px-[var(--space-16)] w-14 text-center font-semibold">Daftar</th>
-                        <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Nama Pemain</th>
-                        {domesticCols.isVisible('position') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Posisi</th>}
-                        {domesticCols.isVisible('category') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Kategori</th>}
-                        {domesticCols.isVisible('nationality') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Kebangsaan</th>}
+                        <th className="py-[var(--space-12)] px-[var(--space-16)] w-14 text-center font-semibold">{t('registration.columns.list')}</th>
+                        <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.name')}</th>
+                        {domesticCols.isVisible('position') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.position')}</th>}
+                        {domesticCols.isVisible('category') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.category')}</th>}
+                        {domesticCols.isVisible('nationality') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.nationality')}</th>}
                         {domesticCols.isVisible('age') && (
                           <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">
                             <button
                               type="button"
                               onClick={handleToggleAgeSort}
-                              title="Urutkan berdasarkan usia"
+                              title={t('registration.sortByAge')}
                               className="inline-flex items-center gap-[var(--space-4)] uppercase tracking-wider hover:text-[var(--app-text)] transition-colors duration-[var(--dur-fast)] cursor-pointer"
                             >
-                              <span>Usia</span>
+                              <span>{t('squad.columns.age')}</span>
                               {ageSort === 'ASC' ? (
                                 <ArrowUp className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
                               ) : ageSort === 'DESC' ? (
@@ -1177,9 +1244,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                             </button>
                           </th>
                         )}
-                        {domesticCols.isVisible('status') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Status</th>}
+                        {domesticCols.isVisible('status') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.status')}</th>}
                         {domesticCols.isVisible('dualStatus') && (
-                          <th className="py-[var(--space-12)] px-[var(--space-16)] text-right font-semibold">Status Registrasi</th>
+                          <th className="py-[var(--space-12)] px-[var(--space-16)] text-right font-semibold">{t('registration.columns.registrationStatus')}</th>
                         )}
                       </tr>
                     </thead>
@@ -1201,8 +1268,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                                 type="button"
                                 aria-label={
                                   player.isRegistered
-                                    ? `Batalkan pendaftaran ${player.name}`
-                                    : `Daftarkan ${player.name}`
+                                    ? t('registration.unregisterAria', { name: player.name })
+                                    : t('registration.registerAria', { name: player.name })
                                 }
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -1289,8 +1356,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                           type="button"
                           aria-label={
                             player.isRegistered
-                              ? `Batalkan pendaftaran ${player.name}`
-                              : `Daftarkan ${player.name}`
+                              ? t('registration.unregisterAria', { name: player.name })
+                              : t('registration.registerAria', { name: player.name })
                           }
                           onClick={(e) => {
                             e.stopPropagation();
@@ -1353,7 +1420,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   visibleCount={domesticVisibleCount}
                   step={30}
                   onLoadMore={setDomesticVisibleCount}
-                  itemLabel="pemain"
+                  itemLabel={t('squad.itemLabelPlayers')}
                 />
               </>
             )}
@@ -1366,7 +1433,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             >
               <Info className="w-4 h-4 text-[var(--club-accent-text)] shrink-0 mt-0.5" />
               <div>
-                <span className="font-semibold text-[var(--app-text)]">Catatan Liga: </span>
+                <span className="font-semibold text-[var(--app-text)]">{t('registration.leagueNotesLabel')} </span>
                 <span>{rules.notes}</span>
               </div>
             </Card>
@@ -1381,7 +1448,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             <AppAlert
               tone="danger"
               icon={<AlertCircle className="w-4 h-4" />}
-              title="Gagal Menyimpan Data Registrasi Eropa:"
+              title={t('registration.euroSaveErrorTitle')}
             >
               <span className="font-mono text-[length:var(--fs-xs)] break-words block">
                 {euroError}
@@ -1393,8 +1460,10 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             /* Disabled state: brief explanation + turn-on button */
             <EmptyState
               icon={<Trophy className="w-6 h-6" />}
-              title="Registrasi Kompetisi Eropa Nonaktif"
-              description={`Registrasi Eropa bersifat opsional per musim. Aktifkan fitur ini jika tim Anda berlaga di UEFA Champions League, UEFA Europa League, atau UEFA Conference League pada musim ${season.seasonYear} untuk mencatat Daftar A, Daftar B otomatis, dan jendela tambahan fase gugur.`}
+              title={t('registration.euroDisabledTitle')}
+              description={t('registration.euroDisabledDescription', {
+                season: season.seasonYear,
+              })}
               className="max-w-2xl mx-auto my-[var(--space-16)]"
               action={
                 <Button
@@ -1404,7 +1473,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   onClick={() => handleToggleEuroEnabled(true)}
                 >
                   <Trophy className="w-4 h-4" />
-                  <span>Tim ini berlaga di kompetisi Eropa musim ini</span>
+                  <span>{t('registration.euroToggleLabel')}</span>
                 </Button>
               }
             />
@@ -1415,7 +1484,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
               <AppAlert
                 tone="warning"
                 icon={<AlertTriangle className="w-5 h-5" />}
-                title="Cek regulasi UEFA kompetisi dan musim ini"
+                title={t('registration.euroCheckRulesTitle')}
                 action={
                   <Button
                     type="button"
@@ -1423,11 +1492,11 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                     size="sm"
                     onClick={() => setIsEuroRulesModalOpen(true)}
                   >
-                    Edit Aturan Kompetisi
+                    {t('registration.editCompetitionRules')}
                   </Button>
                 }
               >
-                Aplikasi hanya mencatat dan menghitung berdasarkan aturan kompetisi yang tersimpan. Anda dapat mengganti kompetisi kapan saja tanpa menghapus centang pemain.
+                {t('registration.euroRulesBody')}
               </AppAlert>
 
               {/* Toggle & Competition Selector Card */}
@@ -1439,8 +1508,10 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   checked={euroData.enabled}
                   disabled={euroBusy}
                   onChange={(next) => handleToggleEuroEnabled(next)}
-                  label="Tim ini berlaga di kompetisi Eropa musim ini"
-                  description={`Status tersimpan khusus untuk Musim ${season.seasonYear}`}
+                  label={t('registration.euroToggleLabel')}
+                  description={t('registration.euroToggleDescription', {
+                    season: season.seasonYear,
+                  })}
                 />
 
                 <div className="flex flex-wrap items-center gap-[var(--space-4)] bg-[var(--bg-level-3)] p-[var(--space-4)] rounded-[var(--r)] border border-[var(--app-border)]">
@@ -1456,7 +1527,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                           : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                       }`}
                     >
-                      {EUROPEAN_COMPETITION_LABELS[comp]}
+                      {competitionLabel(comp)}
                     </button>
                   ))}
                 </div>
@@ -1467,7 +1538,10 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 <AppAlert
                   tone="danger"
                   icon={<AlertOctagon className="w-5 h-5" />}
-                  title={`Peringatan: Skuad Eropa Melanggar Aturan ${EUROPEAN_COMPETITION_LABELS[euroEval.competition]} (${euroEval.violations.length} Pelanggaran)`}
+                  title={t('registration.euroViolationsTitle', {
+                    competition: competitionLabel(euroEval.competition),
+                    count: euroEval.violations.length,
+                  })}
                 >
                   <ul className="mt-[var(--space-4)] space-y-[var(--space-4)] text-[length:var(--fs-xs)] sm:text-[length:var(--fs-sm)] list-disc pl-[var(--space-16)]">
                     {euroEval.violations.map((v, i) => (
@@ -1486,7 +1560,10 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   icon={<CheckCircle2 className="w-5 h-5" />}
                 >
                   <span className="font-semibold">
-                    Skuad memenuhi seluruh syarat registrasi {EUROPEAN_COMPETITION_LABELS[euroEval.competition]} musim {season.seasonYear}.
+                    {t('registration.euroCompliant', {
+                      competition: competitionLabel(euroEval.competition),
+                      season: season.seasonYear,
+                    })}
                   </span>
                 </AppAlert>
               )}
@@ -1510,15 +1587,23 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       ? 'danger'
                       : 'club'
                   }
-                  label="Daftar A Terdaftar"
+                  label={t('registration.kpiListARegistered')}
                   numericValue={euroEval.totalListA}
                   suffix={`/ ${euroEval.effectiveMaxListA !== null ? euroEval.effectiveMaxListA : '—'}`}
                   footer={
                     euroEval.effectiveMaxListA !== null ? (
                       <span className="tabular-nums">
-                        Sisa slot: {Math.max(0, euroEval.effectiveMaxListA - euroEval.totalListA)}
+                        {t('registration.kpiRemainingSlots', {
+                          count: Math.max(
+                            0,
+                            euroEval.effectiveMaxListA - euroEval.totalListA
+                          ),
+                        })}
                         {euroEval.reductionNote && euroEval.baseMaxListA !== null
-                          ? ` · Awal ${euroEval.baseMaxListA} (−${euroEval.localShortfall})`
+                          ? t('registration.kpiInitialMax', {
+                              base: euroEval.baseMaxListA,
+                              shortfall: euroEval.localShortfall,
+                            })
                           : ''}
                       </span>
                     ) : undefined
@@ -1534,10 +1619,18 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                         : 'danger'
                       : 'success'
                   }
-                  label="Pemain Lokal"
+                  label={t('registration.kpiLocalPlayers')}
                   numericValue={euroEval.localCount}
-                  suffix={`/ min ${euroEval.rules.minLocal !== null ? euroEval.rules.minLocal : '—'}`}
-                  footer={`HGN + HGC (${euroEval.hgnOnlyCount} HGN, ${euroEval.hgcCount} HGC)`}
+                  suffix={t('registration.suffixMin', {
+                    value:
+                      euroEval.rules.minLocal !== null
+                        ? euroEval.rules.minLocal
+                        : '—',
+                  })}
+                  footer={t('registration.kpiLocalFooter', {
+                    hgn: euroEval.hgnOnlyCount,
+                    hgc: euroEval.hgcCount,
+                  })}
                 />
 
                 <KpiCard
@@ -1547,10 +1640,15 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       ? 'danger'
                       : 'success'
                   }
-                  label="Club-Trained (HGC)"
+                  label={t('registration.kpiHgc')}
                   numericValue={euroEval.hgcCount}
-                  suffix={`/ min ${euroEval.rules.minClubTrained !== null ? euroEval.rules.minClubTrained : '—'}`}
-                  footer="Binaan klub di Daftar A"
+                  suffix={t('registration.suffixMin', {
+                    value:
+                      euroEval.rules.minClubTrained !== null
+                        ? euroEval.rules.minClubTrained
+                        : '—',
+                  })}
+                  footer={t('registration.kpiHgcListAFooter')}
                 />
 
                 <KpiCard
@@ -1560,10 +1658,16 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       ? 'danger'
                       : 'info'
                   }
-                  label="Kiper (A / A+B)"
+                  label={t('registration.kpiGk')}
                   numericValue={euroEval.gkListA}
-                  suffix={`/ min ${euroEval.rules.minGkListA ?? '—'} (A)`}
-                  footer={`Total A+B: ${euroEval.gkTotal} / min ${euroEval.rules.minGkTotal ?? '—'} (${euroEval.gkListB} B)`}
+                  suffix={t('registration.suffixGkA', {
+                    value: euroEval.rules.minGkListA ?? '—',
+                  })}
+                  footer={t('registration.kpiGkFooter', {
+                    total: euroEval.gkTotal,
+                    min: euroEval.rules.minGkTotal ?? '—',
+                    listB: euroEval.gkListB,
+                  })}
                 />
 
                 <KpiCard
@@ -1573,13 +1677,23 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       ? 'danger'
                       : 'neutral'
                   }
-                  label="Non-EU (Daftar A)"
+                  label={t('registration.kpiNonEuListA')}
                   numericValue={euroEval.nonEuCount}
-                  suffix={`/ maks ${euroEval.rules.maxNonEu !== null ? euroEval.rules.maxNonEu : 'Bebas'}`}
+                  suffix={t('registration.suffixMax', {
+                    value:
+                      euroEval.rules.maxNonEu !== null
+                        ? euroEval.rules.maxNonEu
+                        : t('registration.free'),
+                  })}
                   footer={
                     euroEval.rules.maxNonEu !== null
-                      ? `Sisa kuota: ${Math.max(0, euroEval.rules.maxNonEu - euroEval.nonEuCount)}`
-                      : 'Tidak dibatasi'
+                      ? t('registration.kpiRemainingQuota', {
+                          count: Math.max(
+                            0,
+                            euroEval.rules.maxNonEu - euroEval.nonEuCount
+                          ),
+                        })
+                      : t('registration.unlimited')
                   }
                   className="sm:col-span-2 lg:col-span-1"
                 />
@@ -1622,7 +1736,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   <div>
                     <div className="flex items-center gap-[var(--space-8)] flex-wrap">
                       <h3 className="text-[length:var(--fs-sm)] font-bold text-[var(--app-text)]">
-                        Jendela Tambahan Fase Gugur
+                        {t('registration.knockoutTitle')}
                       </h3>
                       {euroEval.isInitialListLocked && (
                         <Badge
@@ -1633,35 +1747,46 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                           }
                           pill
                         >
-                          Pemain Tambahan: {euroEval.addedCount} / {euroEval.rules.maxKnockoutAdditions}
+                          {t('registration.knockoutBadge', {
+                            added: euroEval.addedCount,
+                            max: euroEval.rules.maxKnockoutAdditions,
+                          })}
                         </Badge>
                       )}
                     </div>
                     {!euroEval.isInitialListLocked ? (
                       <p className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)] mt-[var(--space-4)] leading-relaxed tabular-nums">
-                        Kunci Daftar Awal ({euroEval.totalListA} pemain) setelah fase liga/grup selesai untuk memantau batas {euroEval.rules.maxKnockoutAdditions} pemain tambahan di fase gugur.
+                        {t('registration.knockoutLockHint', {
+                          total: euroEval.totalListA,
+                          max: euroEval.rules.maxKnockoutAdditions,
+                        })}
                       </p>
                     ) : (
                       <p className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)] mt-[var(--space-4)] leading-relaxed tabular-nums">
-                        Daftar awal terkunci ({euroData.initialListAPlayerIds.length} pemain).{' '}
+                        {t('registration.knockoutLocked', {
+                          count: euroData.initialListAPlayerIds.length,
+                        })}{' '}
                         {euroEval.addedCount > euroEval.rules.maxKnockoutAdditions ? (
                           <span
                             style={{ color: CATEGORY_TONE_VARS.danger.text }}
                             className="font-semibold"
                           >
-                            Melebihi batas maksimal tambahan sebanyak{' '}
-                            {euroEval.addedCount - euroEval.rules.maxKnockoutAdditions} pemain.
+                            {t('registration.knockoutExceeds', {
+                              count:
+                                euroEval.addedCount -
+                                euroEval.rules.maxKnockoutAdditions,
+                            })}
                           </span>
                         ) : (
                           <span>
-                            Sisa kuota tambahan:{' '}
+                            {t('registration.knockoutRemainingPrefix')}{' '}
                             <strong className="text-[var(--club-secondary-text)]">
                               {Math.max(
                                 0,
                                 euroEval.rules.maxKnockoutAdditions - euroEval.addedCount
                               )}
                             </strong>{' '}
-                            pemain baru.
+                            {t('registration.knockoutRemainingSuffix')}
                           </span>
                         )}
                       </p>
@@ -1679,7 +1804,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       onClick={handleLockInitialList}
                     >
                       <Lock className="w-3.5 h-3.5" />
-                      <span>Kunci Daftar Awal</span>
+                      <span>{t('registration.lockInitialList')}</span>
                     </Button>
                   ) : (
                     <Button
@@ -1693,13 +1818,13 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                         className="w-3.5 h-3.5"
                         style={{ color: CATEGORY_TONE_VARS.warning.text }}
                       />
-                      <span>Buka Kunci</span>
+                      <span>{t('registration.unlockList')}</span>
                     </Button>
                   )}
                 </div>
               </Card>
 
-              {/* Batch Actions & Filters for Daftar A */}
+              {/* Batch Actions & Filters for List A */}
               <Card padding="md" className="space-y-[var(--space-12)]">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--space-12)]">
                   <div className="flex flex-wrap items-center gap-[var(--space-8)]">
@@ -1711,7 +1836,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       onClick={handleCopyFromLeague}
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      <span>Salin dari registrasi liga</span>
+                      <span>{t('registration.copyFromLeague')}</span>
                     </Button>
                     <Button
                       type="button"
@@ -1720,7 +1845,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       disabled={euroBusy}
                       onClick={handleRegisterAllFirstTeamEuro}
                     >
-                      Daftarkan semua skuad utama
+                      {t('registration.registerAllFirstTeamEuro')}
                     </Button>
                     <Button
                       type="button"
@@ -1729,7 +1854,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       disabled={euroBusy}
                       onClick={handleResetEuroRegistration}
                     >
-                      Reset centang
+                      {t('registration.resetChecks')}
                     </Button>
                   </div>
 
@@ -1743,7 +1868,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                   >
                     <Settings className="w-3.5 h-3.5" />
                     <span>
-                      Edit Aturan {EUROPEAN_COMPETITION_LABELS[euroEval.competition]}
+                      {t('registration.editRulesForCompetition', {
+                        competition: competitionLabel(euroEval.competition),
+                      })}
                     </span>
                   </Button>
                 </div>
@@ -1767,15 +1894,19 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
 
                     <div className="flex flex-wrap bg-[var(--bg-level-3)] p-[var(--space-4)] rounded-[var(--r)] border border-[var(--app-border)] gap-[var(--space-4)] w-full md:w-auto">
                       {[
-                        { id: 'ALL', label: `Semua (${players.length})` },
-                        { id: 'LIST_A', label: `Daftar A (${euroEval.totalListA})` },
+                        { id: 'ALL', label: t('registration.filterAllCount', { count: players.length }) },
+                        { id: 'LIST_A', label: t('registration.filterListACount', { count: euroEval.totalListA }) },
                         {
                           id: 'NOT_LIST_A',
-                          label: `Belum Daftar A (${players.length - euroEval.totalListA})`,
+                          label: t('registration.filterNotListACount', {
+                            count: players.length - euroEval.totalListA,
+                          }),
                         },
                         {
                           id: 'LIST_B',
-                          label: `Daftar B (${euroEval.listBPlayers.length})`,
+                          label: t('registration.filterListBCount', {
+                            count: euroEval.listBPlayers.length,
+                          }),
                         },
                       ].map((opt) => (
                         <button
@@ -1806,14 +1937,14 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       }}
                       className={`${APP_SELECT_CLS} w-full md:w-auto`}
                     >
-                      <option value="ALL">Semua Kategori</option>
-                      <option value="FIRST_TEAM">Skuad Utama</option>
+                      <option value="ALL">{t('registration.allCategories')}</option>
+                      <option value="FIRST_TEAM">{t('squad.categoryFirstTeam')}</option>
                       <option value="U21">U21</option>
-                      <option value="ACADEMY">Akademi</option>
+                      <option value="ACADEMY">{t('squad.categoryAcademy')}</option>
                     </select>
 
                     <div className="min-h-[44px] sm:min-h-[40px] flex items-center gap-[var(--space-8)] bg-[var(--bg-level-3)] border border-[var(--app-border)] rounded-[var(--r)] px-[var(--space-12)] py-[var(--space-4)] w-full md:w-auto">
-                      <span className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)]">Usia:</span>
+                      <span className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)]">{t('registration.ageLabel')}</span>
                       <Input
                         type="number"
                         inputMode="numeric"
@@ -1825,7 +1956,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                           setEuroMinAge(e.target.value);
                           setEuroVisibleCount(30);
                         }}
-                        placeholder="Min"
+                        placeholder={t('registration.minPlaceholder')}
                         containerClassName="w-16"
                         className="!min-h-[32px] !bg-[var(--bg-level-2)] text-center tabular-nums"
                       />
@@ -1841,7 +1972,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                           setEuroMaxAge(e.target.value);
                           setEuroVisibleCount(30);
                         }}
-                        placeholder="Maks"
+                        placeholder={t('registration.maxPlaceholder')}
                         containerClassName="w-16"
                         className="!min-h-[32px] !bg-[var(--bg-level-2)] text-center tabular-nums"
                       />
@@ -1857,7 +1988,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                           }}
                           className="!min-h-[32px] !px-[var(--space-8)] text-[var(--club-secondary-text)] font-semibold"
                         >
-                          Reset
+                          {t('common.reset')}
                         </Button>
                       )}
                     </div>
@@ -1869,7 +2000,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       onChange={euroADensity.setDensity}
                     />
                     <ColumnVisibilityControl
-                      columns={EURO_A_COLUMNS}
+                      columns={euroAColumns}
                       isVisible={euroACols.isVisible}
                       onToggle={euroACols.toggleColumn}
                       onReset={euroACols.resetColumns}
@@ -1879,12 +2010,14 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                 </div>
               </Card>
 
-              {/* Interactive Daftar A Registration Table (Desktop) + Card List (Mobile) */}
+              {/* Interactive List A Registration Table (Desktop) + Card List (Mobile) */}
               <Card padding="none" className="overflow-hidden">
                 <div className="px-[var(--space-16)] py-[var(--space-12)] border-b border-[var(--app-border)] bg-[var(--bg-level-3)]">
                   <SectionHeader
-                    title={`Daftar A — ${EUROPEAN_COMPETITION_LABELS[euroEval.competition]}`}
-                    subtitle="Centang pemain untuk mendaftarkan ke Daftar A Eropa"
+                    title={t('registration.listASectionTitle', {
+                      competition: competitionLabel(euroEval.competition),
+                    })}
+                    subtitle={t('registration.listASectionSubtitle')}
                   />
                 </div>
 
@@ -1894,8 +2027,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       variant="inline"
                       tone="neutral"
                       icon={<Users className="w-6 h-6" />}
-                      title="Tidak ada pemain"
-                      description="Tidak ada pemain yang sesuai dengan filter registrasi Eropa."
+                      title={t('registration.noPlayersTitle')}
+                      description={t('registration.noPlayersEuroDesc')}
                     />
                   </div>
                 ) : (
@@ -1905,20 +2038,20 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       <table className="w-full text-left text-[length:var(--fs-sm)]">
                         <thead className="bg-[var(--bg-level-3)] text-[var(--app-text-muted)] border-b border-[var(--app-border)] uppercase tracking-wider text-[length:var(--fs-xs)]">
                           <tr>
-                            <th className="py-[var(--space-12)] px-[var(--space-16)] w-16 text-center font-semibold">Daftar A</th>
-                            <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Nama Pemain</th>
-                            {euroACols.isVisible('position') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Posisi</th>}
-                            {euroACols.isVisible('category') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Kategori</th>}
-                            {euroACols.isVisible('nationality') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Kebangsaan</th>}
+                            <th className="py-[var(--space-12)] px-[var(--space-16)] w-16 text-center font-semibold">{t('registration.columns.listA')}</th>
+                            <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.name')}</th>
+                            {euroACols.isVisible('position') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.position')}</th>}
+                            {euroACols.isVisible('category') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.category')}</th>}
+                            {euroACols.isVisible('nationality') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.nationality')}</th>}
                             {euroACols.isVisible('age') && (
                               <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">
                                 <button
                                   type="button"
                                   onClick={handleToggleEuroAgeSort}
-                                  title="Urutkan berdasarkan usia"
+                                  title={t('registration.sortByAge')}
                                   className="inline-flex items-center gap-[var(--space-4)] uppercase tracking-wider hover:text-[var(--app-text)] transition-colors duration-[var(--dur-fast)] cursor-pointer"
                                 >
-                                  <span>Usia</span>
+                                  <span>{t('squad.columns.age')}</span>
                                   {euroAgeSort === 'ASC' ? (
                                     <ArrowUp className="w-3.5 h-3.5 text-[var(--club-secondary-text)]" />
                                   ) : euroAgeSort === 'DESC' ? (
@@ -1929,9 +2062,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                                 </button>
                               </th>
                             )}
-                            {euroACols.isVisible('status') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Status</th>}
+                            {euroACols.isVisible('status') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.status')}</th>}
                             {euroACols.isVisible('dualStatus') && (
-                              <th className="py-[var(--space-12)] px-[var(--space-16)] text-right font-semibold">Status Registrasi</th>
+                              <th className="py-[var(--space-12)] px-[var(--space-16)] text-right font-semibold">{t('registration.columns.registrationStatus')}</th>
                             )}
                           </tr>
                         </thead>
@@ -1961,8 +2094,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                                     disabled={euroBusy}
                                     aria-label={
                                       isChecked
-                                        ? `Hapus ${player.name} dari Daftar A`
-                                        : `Masukkan ${player.name} ke Daftar A`
+                                        ? t('registration.removeFromListAAria', { name: player.name })
+                                        : t('registration.addToListAAria', { name: player.name })
                                     }
                                     onClick={(e) => {
                                       e.stopPropagation();
@@ -1993,18 +2126,18 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                                       allSeasons={seasons}
                                     />
                                     {isAdded && (
-                                      <span title="Ditambahkan setelah Daftar Awal dikunci (jendela fase gugur)">
-                                        <Badge tone="warning">Tambahan</Badge>
+                                      <span title={t('registration.addedBadgeTitle')}>
+                                        <Badge tone="warning">{t('registration.addedBadge')}</Badge>
                                       </span>
                                     )}
                                     {isListB && (
-                                      <span title="Memenuhi syarat otomatis Daftar B">
-                                        <Badge tone="facilities">Daftar B</Badge>
+                                      <span title={t('registration.listBBadgeTitle')}>
+                                        <Badge tone="facilities">{t('registration.listBBadge')}</Badge>
                                       </span>
                                     )}
                                     {missingFields && (
-                                      <span title={`Perlu data untuk evaluasi Daftar B: ${missingFields.join(', ')}`}>
-                                        <Badge tone="warning">Perlu data</Badge>
+                                      <span title={t('registration.needsDataBadgeTitle', { fields: missingFields.join(', ') })}>
+                                        <Badge tone="warning">{t('registration.needsDataBadge')}</Badge>
                                       </span>
                                     )}
                                   </div>
@@ -2075,8 +2208,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                                 disabled={euroBusy}
                                 aria-label={
                                   isChecked
-                                    ? `Hapus ${player.name} dari Daftar A`
-                                    : `Masukkan ${player.name} ke Daftar A`
+                                    ? t('registration.removeFromListAAria', { name: player.name })
+                                    : t('registration.addToListAAria', { name: player.name })
                                 }
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -2114,9 +2247,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                                     currentSeason={season}
                                     allSeasons={seasons}
                                   />
-                                  {isAdded && <Badge tone="warning">Tambahan</Badge>}
-                                  {isListB && <Badge tone="facilities">Daftar B</Badge>}
-                                  {missingFields && <Badge tone="warning">Perlu data</Badge>}
+                                  {isAdded && <Badge tone="warning">{t('registration.addedBadge')}</Badge>}
+                                  {isListB && <Badge tone="facilities">{t('registration.listBBadge')}</Badge>}
+                                  {missingFields && <Badge tone="warning">{t('registration.needsDataBadge')}</Badge>}
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-x-[var(--space-8)] gap-y-[2px] text-[length:var(--fs-xs)] text-[var(--app-text-muted)] tabular-nums">
@@ -2145,40 +2278,52 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       visibleCount={euroVisibleCount}
                       step={30}
                       onLoadMore={setEuroVisibleCount}
-                      itemLabel="pemain"
+                      itemLabel={t('squad.itemLabelPlayers')}
                     />
                   </>
                 )}
               </Card>
 
-              {/* Section: Memenuhi syarat Daftar B */}
+              {/* Section: Eligible for List B */}
               <Card padding="none" className="overflow-hidden">
                 <div className="p-[var(--space-16)] border-b border-[var(--app-border)] bg-[var(--bg-level-3)] flex flex-col sm:flex-row sm:items-start justify-between gap-[var(--space-12)]">
                   <div className="space-y-[var(--space-8)] min-w-0 flex-1">
                     <SectionHeader
-                      title="Memenuhi syarat Daftar B"
+                      title={t('registration.listBSectionTitle')}
                       icon={<Users className="w-4 h-4" />}
                       category="facilities"
                       badge={
                         <div className="flex items-center gap-[var(--space-4)] flex-wrap">
                           <Badge tone="facilities" pill>
-                            {euroEval.listBPlayers.length} Pemain
+                            {t('registration.listBPlayerCount', {
+                              count: euroEval.listBPlayers.length,
+                            })}
                           </Badge>
                           {euroEval.gkListB > 0 && (
                             <Badge tone="warning" pill>
-                              {euroEval.gkListB} Kiper
+                              {t('registration.listBGkCount', {
+                                count: euroEval.gkListB,
+                              })}
                             </Badge>
                           )}
                         </div>
                       }
                     />
                     <p className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)] leading-relaxed tabular-nums break-words">
-                      Otomatis untuk pemain yang belum dicentang di Daftar A, usia ≤{' '}
-                      <strong className="text-[var(--app-text)]">{euroEval.rules.listBMaxAge} th</strong>, dan sudah{' '}
+                      {t('registration.listBDescriptionPrefix')}{' '}
                       <strong className="text-[var(--app-text)]">
-                        ≥ {euroEval.rules.listBMinClubSeasons} musim penuh
+                        {t('squad.ageValue', { age: euroEval.rules.listBMaxAge })}
+                      </strong>
+                      , {t('registration.listBDescriptionAnd')}{' '}
+                      <strong className="text-[var(--app-text)]">
+                        ≥{' '}
+                        {t('registration.seasonsFull', {
+                          count: euroEval.rules.listBMinClubSeasons,
+                        })}
                       </strong>{' '}
-                      di klub sebelum musim {season.seasonYear}. Jumlah Daftar B tidak terbatas dan kiper di sini ikut dihitung untuk minimal kiper total Daftar A &amp; B.
+                      {t('registration.listBDescriptionSuffix', {
+                        season: season.seasonYear,
+                      })}
                     </p>
                   </div>
 
@@ -2188,7 +2333,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       onChange={euroBDensity.setDensity}
                     />
                     <ColumnVisibilityControl
-                      columns={EURO_B_COLUMNS}
+                      columns={euroBColumns}
                       isVisible={euroBCols.isVisible}
                       onToggle={euroBCols.toggleColumn}
                       onReset={euroBCols.resetColumns}
@@ -2203,8 +2348,8 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       variant="inline"
                       tone="neutral"
                       icon={<Users className="w-6 h-6" />}
-                      title="Belum ada pemain Daftar B"
-                      description="Belum ada pemain yang memenuhi seluruh syarat otomatis Daftar B."
+                      title={t('registration.listBEmptyTitle')}
+                      description={t('registration.listBEmptyDesc')}
                     />
                   </div>
                 ) : (
@@ -2214,14 +2359,14 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                       <table className="w-full text-left text-[length:var(--fs-sm)]">
                         <thead className="bg-[var(--bg-level-3)] text-[var(--app-text-muted)] border-b border-[var(--app-border)] uppercase tracking-wider text-[length:var(--fs-xs)]">
                           <tr>
-                            <th className="py-[var(--space-8)] px-[var(--space-16)] font-semibold">Nama Pemain</th>
-                            {euroBCols.isVisible('position') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">Posisi</th>}
-                            {euroBCols.isVisible('category') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">Kategori</th>}
-                            {euroBCols.isVisible('age') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">Usia</th>}
-                            {euroBCols.isVisible('joinedSeason') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">Musim Gabung</th>}
-                            {euroBCols.isVisible('tenure') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">Masa di Klub</th>}
+                            <th className="py-[var(--space-8)] px-[var(--space-16)] font-semibold">{t('squad.columns.name')}</th>
+                            {euroBCols.isVisible('position') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">{t('squad.columns.position')}</th>}
+                            {euroBCols.isVisible('category') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">{t('squad.columns.category')}</th>}
+                            {euroBCols.isVisible('age') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">{t('squad.columns.age')}</th>}
+                            {euroBCols.isVisible('joinedSeason') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">{t('squad.columns.joinedSeason')}</th>}
+                            {euroBCols.isVisible('tenure') && <th className="py-[var(--space-8)] px-[var(--space-12)] font-semibold">{t('registration.columns.tenure')}</th>}
                             {euroBCols.isVisible('dualStatus') && (
-                              <th className="py-[var(--space-8)] px-[var(--space-16)] text-right font-semibold">Status Registrasi</th>
+                              <th className="py-[var(--space-8)] px-[var(--space-16)] text-right font-semibold">{t('registration.columns.registrationStatus')}</th>
                             )}
                           </tr>
                         </thead>
@@ -2256,7 +2401,7 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                                 )}
                                 {euroBCols.isVisible('age') && (
                                   <td className={`${rowPadCls} px-[var(--space-12)] text-[var(--app-text)] font-medium tabular-nums`}>
-                                    {item.age} th
+                                    {t('squad.ageValue', { age: item.age })}
                                   </td>
                                 )}
                                 {euroBCols.isVisible('joinedSeason') && (
@@ -2269,7 +2414,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                                     style={{ color: CATEGORY_TONE_VARS.facilities.text }}
                                     className={`${rowPadCls} px-[var(--space-12)] font-semibold text-[length:var(--fs-xs)] tabular-nums`}
                                   >
-                                    {item.fullSeasonsBefore} musim penuh
+                                    {t('registration.seasonsFull', {
+                                      count: item.fullSeasonsBefore,
+                                    })}
                                   </td>
                                 )}
                                 {euroBCols.isVisible('dualStatus') && (
@@ -2304,15 +2451,21 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                           <div className="flex flex-wrap items-center gap-x-[var(--space-8)] gap-y-[2px] text-[length:var(--fs-xs)] text-[var(--app-text-muted)] tabular-nums">
                             <span>{getCategoryLabel(item.player.category)}</span>
                             <span aria-hidden="true">·</span>
-                            <span>{item.age} th</span>
+                            <span>{t('squad.ageValue', { age: item.age })}</span>
                             <span aria-hidden="true">·</span>
-                            <span>Gabung {item.joinedClean}</span>
+                            <span>
+                              {t('registration.joinedShort', {
+                                joined: item.joinedClean,
+                              })}
+                            </span>
                             <span aria-hidden="true">·</span>
                             <span
                               style={{ color: CATEGORY_TONE_VARS.facilities.text }}
                               className="font-semibold"
                             >
-                              {item.fullSeasonsBefore} musim penuh
+                              {t('registration.seasonsFull', {
+                                count: item.fullSeasonsBefore,
+                              })}
                             </span>
                           </div>
                           <div className="pt-[var(--space-4)] flex justify-end">
@@ -2339,11 +2492,13 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                     >
                       <AlertTriangle className="w-4 h-4 shrink-0" />
                       <span className="tabular-nums">
-                        Perlu data ({euroEval.needsDataPlayers.length} pemain belum dapat dievaluasi untuk Daftar B)
+                        {t('registration.needsDataTitle', {
+                          count: euroEval.needsDataPlayers.length,
+                        })}
                       </span>
                     </div>
                     <p className="text-[length:var(--fs-xs)] text-[var(--app-text-secondary)] leading-relaxed">
-                      Pemain berikut belum dicentang di Daftar A tetapi data usia atau musim bergabungnya masih kosong / belum terbaca. Lengkapi di tab Skuad agar sistem dapat menentukan kelayakan Daftar B:
+                      {t('registration.needsDataDescription')}
                     </p>
                     <div className="flex flex-wrap gap-[var(--space-8)] pt-[var(--space-4)]">
                       {euroEval.needsDataPlayers.map((item) => (
@@ -2359,7 +2514,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
                             ({item.player.position})
                           </span>
                           <Badge tone="warning">
-                            Perlu data: {item.missingFields.join(' & ')}
+                            {t('registration.needsDataBadgeWithFields', {
+                              fields: item.missingFields.join(' & '),
+                            })}
                           </Badge>
                         </div>
                       ))}
@@ -2384,9 +2541,9 @@ export const RegistrationView: React.FC<RegistrationViewProps> = ({
             isOpen={isUnlockConfirmOpen}
             onClose={() => setIsUnlockConfirmOpen(false)}
             onConfirm={handleConfirmUnlockInitialList}
-            title="Buka Kunci Daftar Awal Eropa"
-            message="Membuka kunci akan menghapus daftar pemain awal fase gugur yang tersimpan sehingga hitungan jendela tambahan direset. Lanjutkan?"
-            confirmLabel="Buka Kunci"
+            title={t('registration.unlockConfirmTitle')}
+            message={t('registration.unlockConfirmMessage')}
+            confirmLabel={t('registration.unlockList')}
             isDestructive={true}
           />
         </div>
