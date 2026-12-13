@@ -1,0 +1,41 @@
+# Translation Progress (ID | EN)
+
+- [x] `src/i18n/id.ts`, `src/i18n/en.ts`, `src/context/LanguageContext.tsx` (i18n foundation)
+- [x] `src/components/AuthScreen.tsx`
+- [x] `src/components/Header.tsx`
+- [x] `src/components/SidebarNav.tsx`
+- [x] `src/components/SettingsDrawer.tsx`
+- [x] `src/components/BerandaView.tsx`
+- [x] `src/components/SaveSelectorView.tsx`
+- [x] `src/components/NewSaveModal.tsx`
+- [x] `src/components/NewSeasonModal.tsx`
+- [x] `src/components/EmptySavesView.tsx`
+- [x] `src/components/ConfirmModal.tsx`
+- [x] `src/components/DatePicker.tsx`
+- [x] `src/components/SquadView.tsx`
+- [x] `src/components/RegistrationView.tsx`
+- [x] `src/components/PlayerModal.tsx`
+- [x] `src/components/PlayerNameBadges.tsx`
+- [x] `src/components/CsvImportModal.tsx`
+- [x] `src/components/RulesEditorModal.tsx`
+- [x] `src/components/EuropeanRulesModal.tsx`
+- [ ] `src/components/ClubThemePopover.tsx`
+- [ ] `src/components/ClubHistoryView.tsx`
+- [ ] `src/components/ClubFinanceSection.tsx`
+- [ ] `src/components/YouthCategoryView.tsx`
+- [ ] `src/components/AffiliateClubView.tsx`
+- [ ] `src/components/AffiliateFormModal.tsx`
+- [ ] `src/components/AffiliateSettingsPanel.tsx`
+- [ ] `src/components/AffiliateTransactionModal.tsx`
+- [ ] `src/components/NutritionistView.tsx`
+- [ ] `src/components/TrainingCenterView.tsx`
+- [ ] `src/components/MedicalCenterView.tsx`
+- [ ] `src/components/WorldTourView.tsx`
+- [ ] `src/components/OwnerObjectivesView.tsx`
+- [ ] `src/components/AssistantObjectivesView.tsx`
+- [ ] `src/components/AssistantObjectiveFormModal.tsx`
+- [ ] `src/components/AssistantMatchModal.tsx`
+- [ ] `src/components/EventInboxView.tsx`
+- [ ] `src/components/UnexpectedEventsView.tsx`
+- [ ] `src/components/UnexpectedEventPopupModal.tsx`
+- [ ] `src/components/LinimasaView.tsx`

@@ -1,0 +1,185 @@
+import React from 'react';
+import {
+  Home,
+  CalendarDays,
+  Layers,
+  Shield,
+  Users,
+  GraduationCap,
+  Trophy,
+  Building2,
+  HeartPulse,
+  Dumbbell,
+  Stethoscope,
+  Target,
+  ClipboardList,
+  Inbox,
+  ClipboardCheck,
+  Globe,
+} from 'lucide-react';
+
+export type MainTabId =
+  | 'HOME'
+  | 'TIMELINE'
+  | 'SQUAD'
+  | 'REGISTRATION'
+  | 'U21'
+  | 'ACADEMY'
+  | 'AFFILIATE'
+  | 'NUTRITIONIST'
+  | 'TRAINING_CENTER'
+  | 'MEDICAL_CENTER'
+  | 'OWNER_OBJECTIVES'
+  | 'ASSISTANT_OBJECTIVES'
+  | 'INBOX'
+  | 'UNEXPECTED_EVENTS'
+  | 'HISTORY'
+  | 'WORLD_TOUR';
+
+export type ModuleGroupId =
+  | 'squad'
+  | 'club'
+  | 'facilities'
+  | 'objectives'
+  | 'events'
+  | 'world-tour';
+
+export interface ModuleAccentConfig {
+  id: ModuleGroupId;
+  color: string;
+  soft: string;
+  border: string;
+  textClass: string;
+  dotColor: string;
+  gradientTop: string;
+}
+
+export const MODULE_GROUP_ACCENTS: Record<ModuleGroupId, ModuleAccentConfig> = {
+  squad: {
+    id: 'squad',
+    color: 'var(--club-primary)',
+    soft: 'var(--club-primary-soft)',
+    border: 'var(--club-primary-border)',
+    textClass: 'text-[var(--club-accent-text)]',
+    dotColor: 'var(--club-primary)',
+    gradientTop: 'var(--club-primary-soft)',
+  },
+  club: {
+    id: 'club',
+    color: '#3b82f6',
+    soft: 'rgba(59, 130, 246, 0.14)',
+    border: 'rgba(59, 130, 246, 0.34)',
+    textClass: 'text-blue-600 dark:text-blue-400',
+    dotColor: '#3b82f6',
+    gradientTop: 'rgba(59, 130, 246, 0.14)',
+  },
+  facilities: {
+    id: 'facilities',
+    color: '#14b8a6',
+    soft: 'rgba(20, 184, 166, 0.14)',
+    border: 'rgba(20, 184, 166, 0.34)',
+    textClass: 'text-teal-600 dark:text-teal-400',
+    dotColor: '#14b8a6',
+    gradientTop: 'rgba(20, 184, 166, 0.14)',
+  },
+  objectives: {
+    id: 'objectives',
+    color: '#f59e0b',
+    soft: 'rgba(245, 158, 11, 0.14)',
+    border: 'rgba(245, 158, 11, 0.34)',
+    textClass: 'text-amber-600 dark:text-amber-400',
+    dotColor: '#f59e0b',
+    gradientTop: 'rgba(245, 158, 11, 0.14)',
+  },
+  events: {
+    id: 'events',
+    color: '#8b5cf6',
+    soft: 'rgba(139, 92, 246, 0.15)',
+    border: 'rgba(139, 92, 246, 0.36)',
+    textClass: 'text-violet-600 dark:text-violet-400',
+    dotColor: '#8b5cf6',
+    gradientTop: 'rgba(139, 92, 246, 0.15)',
+  },
+  'world-tour': {
+    id: 'world-tour',
+    color: '#10b981',
+    soft: 'rgba(16, 185, 129, 0.14)',
+    border: 'rgba(16, 185, 129, 0.34)',
+    textClass: 'text-emerald-600 dark:text-emerald-400',
+    dotColor: '#10b981',
+    gradientTop: 'rgba(16, 185, 129, 0.14)',
+  },
+};
+
+export interface NavItemConfig {
+  id: MainTabId;
+  label: string;
+  shortLabel?: string;
+  Icon: React.FC<{ className?: string }>;
+}
+
+export interface NavGroupConfig {
+  id: ModuleGroupId;
+  title: string;
+  items: NavItemConfig[];
+}
+
+export const NAV_GROUPS: NavGroupConfig[] = [
+  {
+    id: 'squad',
+    title: 'Skuad',
+    items: [
+      { id: 'HOME', label: 'Beranda', shortLabel: 'Beranda', Icon: Home },
+      { id: 'TIMELINE', label: 'Linimasa', shortLabel: 'Linimasa', Icon: CalendarDays },
+      { id: 'SQUAD', label: 'Halaman Skuad', shortLabel: 'Skuad', Icon: Layers },
+      { id: 'REGISTRATION', label: 'Registrasi', shortLabel: 'Registrasi', Icon: Shield },
+      { id: 'U21', label: 'U21', Icon: Users },
+      { id: 'ACADEMY', label: 'Akademi', Icon: GraduationCap },
+    ],
+  },
+  {
+    id: 'club',
+    title: 'Klub',
+    items: [
+      { id: 'HISTORY', label: 'Profil Klub', Icon: Trophy },
+      { id: 'AFFILIATE', label: 'Klub Afiliasi', Icon: Building2 },
+    ],
+  },
+  {
+    id: 'facilities',
+    title: 'Fasilitas',
+    items: [
+      { id: 'NUTRITIONIST', label: 'Nutritionist', Icon: HeartPulse },
+      { id: 'TRAINING_CENTER', label: 'Training Center', Icon: Dumbbell },
+      { id: 'MEDICAL_CENTER', label: 'Medical Center', Icon: Stethoscope },
+    ],
+  },
+  {
+    id: 'objectives',
+    title: 'Objektif',
+    items: [
+      { id: 'OWNER_OBJECTIVES', label: 'Objektif Owner', Icon: Target },
+      { id: 'ASSISTANT_OBJECTIVES', label: 'Objektif Asisten Manager', Icon: ClipboardList },
+    ],
+  },
+  {
+    id: 'events',
+    title: 'Kejadian',
+    items: [
+      { id: 'INBOX', label: 'Kotak Masuk', Icon: Inbox },
+      { id: 'UNEXPECTED_EVENTS', label: 'Tugas Kejadian', shortLabel: 'Tugas', Icon: ClipboardCheck },
+    ],
+  },
+  {
+    id: 'world-tour',
+    title: 'World Tour',
+    items: [{ id: 'WORLD_TOUR', label: 'World Tour', Icon: Globe }],
+  },
+];
+
+export const ALL_NAV_ITEMS: NavItemConfig[] = NAV_GROUPS.flatMap((g) => g.items);
+
+export function getModuleGroupForTab(tabId: MainTabId): ModuleGroupId {
+  const found = NAV_GROUPS.find((g) => g.items.some((item) => item.id === tabId));
+  return found?.id ?? 'squad';
+}

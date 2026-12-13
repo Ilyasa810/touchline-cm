@@ -1,0 +1,746 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile document",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "User email address"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp string of creation"
+        }
+      },
+      "required": ["email"]
+    },
+    "Save": {
+      "title": "Save",
+      "description": "A career mode save game",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "ID of owner user"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the career save"
+        },
+        "gameEdition": {
+          "type": "string",
+          "description": "Game edition e.g. FC27"
+        },
+        "league": {
+          "type": "string",
+          "description": "Selected league name in plain text"
+        },
+        "club": {
+          "type": "string",
+          "description": "Selected club name in plain text"
+        },
+        "currentSeasonId": {
+          "type": "string",
+          "description": "Active season identifier"
+        },
+        "u21AgeLimit": {
+          "type": "number",
+          "description": "Age limit for U21 view filtering (default 21)"
+        },
+        "academyMinPromotionAge": {
+          "type": "number",
+          "description": "Minimum age required to promote an academy player to first team (default 15)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["userId", "name", "gameEdition", "league", "club"]
+    },
+    "Season": {
+      "title": "Season",
+      "description": "A season within a career save",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "saveId": {
+          "type": "string",
+          "description": "Parent save ID"
+        },
+        "seasonYear": {
+          "type": "string",
+          "description": "Season year label like 26/27"
+        },
+        "order": {
+          "type": "number",
+          "description": "Chronological order"
+        },
+        "ageReferenceDate": {
+          "type": "string",
+          "description": "Reference date (YYYY-MM-DD) for calculating player ages in this season"
+        },
+        "rules": {
+          "type": "object",
+          "description": "League registration rules for this season"
+        },
+        "affiliateClub": {
+          "type": "object",
+          "description": "Affiliate club details and seasons table for this season"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["userId", "saveId", "seasonYear", "order"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "A player in a squad for a specific season",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "saveId": {
+          "type": "string",
+          "description": "Parent save ID"
+        },
+        "seasonId": {
+          "type": "string",
+          "description": "Parent season ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Player name"
+        },
+        "position": {
+          "type": "string",
+          "description": "Player primary position"
+        },
+        "nationality": {
+          "type": "string",
+          "description": "Primary nationality"
+        },
+        "secondaryNationality": {
+          "type": "string",
+          "description": "Optional secondary nationality"
+        },
+        "status": {
+          "type": "string",
+          "description": "EU, NON_EU, HGN, or HGC"
+        },
+        "statusPromotionDate": {
+          "type": "string",
+          "description": "Date when status promotes (YYYY-MM-DD)"
+        },
+        "targetStatusOnPromotion": {
+          "type": "string",
+          "description": "Target status when promotion date arrives: HGN or HGC"
+        },
+        "category": {
+          "type": "string",
+          "description": "FIRST_TEAM, U21, ACADEMY, AFFILIATE"
+        },
+        "birthDate": {
+          "type": "string",
+          "description": "Player birth date (YYYY-MM-DD) or empty string"
+        },
+        "age": {
+          "type": "number",
+          "description": "Legacy manual age (used only when birthDate is empty)"
+        },
+        "joinedSeason": {
+          "type": "string",
+          "description": "Season label when player joined the club e.g. 26/27"
+        },
+        "previousClub": {
+          "type": "string",
+          "description": "Optional previous club name"
+        },
+        "isAcademyGraduate": {
+          "type": "boolean",
+          "description": "Whether player was promoted from club academy"
+        },
+        "academyPromotedSeason": {
+          "type": "string",
+          "description": "Season label when player was promoted from academy e.g. 26/27"
+        },
+        "isRegistered": {
+          "type": "boolean",
+          "description": "Whether registered in league squad for this season"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional player notes"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["userId", "saveId", "seasonId", "name", "position", "nationality", "status", "category"]
+    },
+    "CustomClub": {
+      "title": "CustomClub",
+      "description": "User-added custom club for a league",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "league": {
+          "type": "string",
+          "description": "League name"
+        },
+        "clubName": {
+          "type": "string",
+          "description": "Custom club name"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        }
+      },
+      "required": ["userId", "league", "clubName"]
+    },
+    "WorldTour": {
+      "title": "WorldTour",
+      "description": "Pre-season World Tour settings, schedule, and match records for a save",
+      "type": "object",
+      "properties": {
+        "saveId": {
+          "type": "string",
+          "description": "Parent save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "Whether World Tour has been ended and locked"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Points and potential conversion settings"
+        },
+        "days": {
+          "type": "array",
+          "description": "Schedule days with opponent clubs"
+        },
+        "matches": {
+          "type": "array",
+          "description": "Recorded matches and player performance stats"
+        },
+        "storeItems": {
+          "type": "array",
+          "description": "Token store catalog items"
+        },
+        "redemptions": {
+          "type": "array",
+          "description": "Token redemption transaction history"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["saveId", "userId", "isCompleted", "settings"]
+    },
+    "Nutritionist": {
+      "title": "Nutritionist",
+      "description": "Nutritionist slots, unlock history, and seasonal application checklist for a save",
+      "type": "object",
+      "properties": {
+        "saveId": {
+          "type": "string",
+          "description": "Parent save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "slots": {
+          "type": "array",
+          "description": "Nutritionist age-group slots and bonuses"
+        },
+        "unlockHistory": {
+          "type": "array",
+          "description": "Slot unlock transaction history"
+        },
+        "appliedBySeason": {
+          "type": "object",
+          "description": "Map of seasonId to applied player IDs"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["saveId", "userId", "slots", "unlockHistory"]
+    },
+    "TrainingCenter": {
+      "title": "TrainingCenter",
+      "description": "Training Center (Training Camp) settings, attribute catalog, levels, unlock history, slot assignments, and history for a save",
+      "type": "object",
+      "properties": {
+        "saveId": {
+          "type": "string",
+          "description": "Parent save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Current game date, currency, one-player-per-slot toggle, and optional attribute cap"
+        },
+        "attributeCatalog": {
+          "type": "array",
+          "description": "Editable training attribute catalog with +1 per N months rate"
+        },
+        "levels": {
+          "type": "array",
+          "description": "Training Camp levels with slot counts and unlock costs"
+        },
+        "levelUnlockHistory": {
+          "type": "array",
+          "description": "Level unlock transaction records"
+        },
+        "assignments": {
+          "type": "array",
+          "description": "Active player slot assignments"
+        },
+        "slotHistory": {
+          "type": "array",
+          "description": "Historical slot training records after player removal"
+        },
+        "gym": {
+          "type": "object",
+          "description": "Gym facility attribute catalog, levels, unlock history, slot assignments, and history"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["saveId", "userId", "settings", "levels"]
+    },
+    "MedicalCenter": {
+      "title": "MedicalCenter",
+      "description": "Medical Center facility levels, unlock history, realism settings, and injury reduction records for a save",
+      "type": "object",
+      "properties": {
+        "saveId": {
+          "type": "string",
+          "description": "Parent save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "levels": {
+          "type": "array",
+          "description": "Fixed 4 Medical Center levels (Basic, Intermediate, Advanced, Elite) with editable costs and percentages"
+        },
+        "unlockHistory": {
+          "type": "array",
+          "description": "Sequential level unlock history (build or reward)"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Realism rules: injury type effectiveness, minimum threshold days, max days saved cap, and adaptation note"
+        },
+        "injuryRecords": {
+          "type": "array",
+          "description": "Recorded player injuries with calculated recovery durations"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["saveId", "userId", "levels", "unlockHistory", "settings"]
+    },
+    "OwnerObjectives": {
+      "title": "OwnerObjectives",
+      "description": "Owner objectives, rewards, penalties, trust meter, and history belonging to a save across seasons",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID (data)"
+        },
+        "saveId": {
+          "type": "string",
+          "description": "Parent save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "trustValue": {
+          "type": "number",
+          "description": "Current owner trust meter value"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Max active objectives, trust min/max/default, default trust effects, reward/penalty item catalog, achievement phrase catalog, direction keywords, scope table, auto-AI setting, and achievement balance rules"
+        },
+        "objectives": {
+          "type": "array",
+          "description": "List of owner objectives with deadlines, progress, rewards, penalties, and trust effects"
+        },
+        "trustHistory": {
+          "type": "array",
+          "description": "History of owner trust meter changes including objective status, manual corrections, and reported achievements"
+        },
+        "statusHistory": {
+          "type": "array",
+          "description": "History of objective status transitions"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["id", "saveId", "userId", "trustValue", "settings", "objectives", "trustHistory", "statusHistory"]
+    },
+    "AssistantObjectives": {
+      "title": "AssistantObjectives",
+      "description": "Assistant Manager player and group objectives, metric catalog, match logs, random templates, and status history belonging to a save across seasons",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID (data)"
+        },
+        "saveId": {
+          "type": "string",
+          "description": "Parent save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Max active objectives, one-player-one-objective toggle, tier reward mode, metric catalog, optional sponsors list, random sponsor source, sponsor word bank, and random templates"
+        },
+        "objectives": {
+          "type": "array",
+          "description": "List of individual and group assistant manager objectives with rules, tiers, claims, and penalties"
+        },
+        "matches": {
+          "type": "array",
+          "description": "Recorded match statistics used to compute objective progress"
+        },
+        "statusHistory": {
+          "type": "array",
+          "description": "History of objective status transitions"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["id", "saveId", "userId", "settings", "objectives", "matches", "statusHistory"]
+    },
+    "AffiliateClubs": {
+      "title": "AffiliateClubs",
+      "description": "Save-scoped affiliate club partnerships, settings, relationship history, and loan/transfer transactions",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID (data)"
+        },
+        "saveId": {
+          "type": "string",
+          "description": "Parent save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "migratedFromLegacy": {
+          "type": "boolean",
+          "description": "Whether legacy per-season affiliate data has been migrated"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Max slots, owner trust threshold, relationship threshold/events, level table, rights/obligations catalog, random offer bounds, and legacy formula"
+        },
+        "affiliates": {
+          "type": "array",
+          "description": "List of affiliate club partnerships belonging to this save"
+        },
+        "relationshipHistory": {
+          "type": "array",
+          "description": "Log of relationship meter events and changes"
+        },
+        "transactions": {
+          "type": "array",
+          "description": "Per-club loan and transfer transactions"
+        },
+        "approvalHistory": {
+          "type": "array",
+          "description": "Owner approval evaluation breakdowns, lottery rolls, conditions, and manual approval logs"
+        },
+        "pendingOffers": {
+          "type": "array",
+          "description": "Pending random or auto-generated affiliate partnership offers awaiting user decision"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["id", "saveId", "userId", "migratedFromLegacy", "settings", "affiliates", "relationshipHistory", "transactions"]
+    },
+    "EventInbox": {
+      "title": "EventInbox",
+      "description": "Save-scoped automatic Event Engine settings and Event Inbox notifications",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID (fixed 'data')"
+        },
+        "saveId": {
+          "type": "string",
+          "description": "Parent career save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "lastProcessedGameDate": {
+          "type": "string",
+          "description": "Latest YYYY-MM-DD date already processed by Event Engine"
+        },
+        "remainderDays": {
+          "type": "number",
+          "description": "Carried-over elapsed days (< 7) toward next 7-day lottery slice"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Uncertainty level, frequency, minTaskDeadlineDays, maxEventsPerJump, allowCancelAutoObjectives, per-type chances, and editable event banks"
+        },
+        "events": {
+          "type": "array",
+          "description": "Generated inbox events with draw details and read/unread status"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["id", "saveId", "userId", "lastProcessedGameDate", "settings", "events"]
+    },
+    "UnexpectedEvents": {
+      "title": "UnexpectedEvents",
+      "description": "Save-scoped Unexpected Events settings, editable 11-action catalog, 12-template bank, triggered event history, and actionable task tracker",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID (fixed 'data')"
+        },
+        "saveId": {
+          "type": "string",
+          "description": "Parent career save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "cooldownMonthsRemaining": {
+          "type": "number",
+          "description": "Approximate remaining cooldown months after a Heavy or Brutal unexpected event"
+        },
+        "cooldownSlicesRemaining": {
+          "type": "number",
+          "description": "Remaining 7-day cooldown slices after a Heavy or Brutal unexpected event"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Intensity, maxSeverity, maxPendingTasks, minTaskDeadlineDays, enabled toggle, baseChancePercent, actionCatalog, and templates"
+        },
+        "events": {
+          "type": "array",
+          "description": "Generated unexpected event instances with draw details and popup acknowledgment state"
+        },
+        "tasks": {
+          "type": "array",
+          "description": "Concrete tasks created by unexpected events with deadlines and completion/missed status"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["id", "saveId", "userId", "cooldownMonthsRemaining", "settings", "events", "tasks"]
+    },
+    "ClubFinance": {
+      "title": "ClubFinance",
+      "description": "Save-scoped Transfer Budget ledger, editable change types, and multi-season financial history",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID (fixed 'data')"
+        },
+        "saveId": {
+          "type": "string",
+          "description": "Parent career save ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID"
+        },
+        "hasInitialBalance": {
+          "type": "boolean",
+          "description": "Whether initial transfer budget has been initialized"
+        },
+        "changeTypes": {
+          "type": "array",
+          "description": "Editable list of transfer budget change type labels"
+        },
+        "entries": {
+          "type": "array",
+          "description": "Chronological transfer budget ledger entries across seasons"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["id", "saveId", "userId", "hasInitialBalance", "changeTypes", "entries"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile"
+    },
+    "/users/{userId}/customClubs/{clubId}": {
+      "schema": "CustomClub",
+      "description": "Custom clubs added by user"
+    },
+    "/saves/{saveId}": {
+      "schema": "Save",
+      "description": "Career mode saves owned by user"
+    },
+    "/saves/{saveId}/worldTour/{docId}": {
+      "schema": "WorldTour",
+      "description": "World Tour data belonging to a save"
+    },
+    "/saves/{saveId}/nutritionist/{docId}": {
+      "schema": "Nutritionist",
+      "description": "Nutritionist data belonging to a save"
+    },
+    "/saves/{saveId}/trainingCenter/{docId}": {
+      "schema": "TrainingCenter",
+      "description": "Training Center data belonging to a save"
+    },
+    "/saves/{saveId}/medicalCenter/{docId}": {
+      "schema": "MedicalCenter",
+      "description": "Medical Center data belonging to a save"
+    },
+    "/saves/{saveId}/ownerObjectives/{docId}": {
+      "schema": "OwnerObjectives",
+      "description": "Owner objectives and trust meter data belonging to a save"
+    },
+    "/saves/{saveId}/assistantObjectives/{docId}": {
+      "schema": "AssistantObjectives",
+      "description": "Assistant Manager objectives, match stats, and templates belonging to a save"
+    },
+    "/saves/{saveId}/affiliateClubs/{docId}": {
+      "schema": "AffiliateClubs",
+      "description": "Save-scoped affiliate club partnerships, relationship history, and transactions"
+    },
+    "/saves/{saveId}/eventInbox/{docId}": {
+      "schema": "EventInbox",
+      "description": "Save-scoped Event Engine settings and Event Inbox log"
+    },
+    "/saves/{saveId}/unexpectedEvents/{docId}": {
+      "schema": "UnexpectedEvents",
+      "description": "Save-scoped Unexpected Events settings, catalog, templates, and task tracker"
+    },
+    "/saves/{saveId}/clubFinance/{docId}": {
+      "schema": "ClubFinance",
+      "description": "Save-scoped Transfer Budget ledger and financial history"
+    },
+    "/saves/{saveId}/seasons/{seasonId}": {
+      "schema": "Season",
+      "description": "Seasons belonging to a save"
+    },
+    "/saves/{saveId}/seasons/{seasonId}/players/{playerId}": {
+      "schema": "Player",
+      "description": "Players in a squad for a season"
+    }
+  }
+}

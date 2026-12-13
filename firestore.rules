@@ -1,0 +1,351 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Health check connection doc
+    match /test/connection {
+      allow read: if true;
+    }
+
+    // Users collection & subcollections (e.g. customClubs)
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      match /{allSubcollections=**} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Koleksi klub (Sejarah & Prestasi)
+    match /klub/{clubId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Saves collection
+    match /saves/{saveId} {
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      // Subcollection: Seasons
+      match /seasons/{seasonId} {
+        allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+        // Subcollection: Players
+        match /players/{playerId} {
+          allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+          allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+          allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+          allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+        }
+      }
+
+      // Subcollection: World Tour (milik save, bukan per musim)
+      match /worldTour/{docId} {
+        allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      }
+
+      // Subcollection: Nutritionist (milik save, bukan per musim)
+      match /nutritionist/{docId} {
+        allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      }
+
+      // Subcollection: Training Center (milik save, bukan per musim)
+      match /trainingCenter/{docId} {
+        allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      }
+
+      // Subcollection: Medical Center (milik save, bukan per musim)
+      match /medicalCenter/{docId} {
+        allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update: if isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid;
+        allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      }
+
+      // Subcollection: Owner Objectives (milik save, bukan per musim)
+      match /ownerObjectives/{docId} {
+        allow get: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && (
+            (resource == null && get(/databases/$(database)/documents/saves/$(saveId)).data.userId == request.auth.uid) ||
+            (resource != null && resource.data.userId == request.auth.uid)
+          );
+        allow list: if isSignedIn()
+          && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.saveId == saveId
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'trustValue', 'settings', 'objectives', 'trustHistory', 'statusHistory'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'trustValue', 'settings', 'objectives', 'trustHistory', 'statusHistory', 'createdAt', 'updatedAt'])
+          && request.resource.data.trustValue is number
+          && request.resource.data.settings is map
+          && request.resource.data.objectives is list
+          && request.resource.data.trustHistory is list
+          && request.resource.data.statusHistory is list;
+        allow update: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.saveId == resource.data.saveId
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'trustValue', 'settings', 'objectives', 'trustHistory', 'statusHistory'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'trustValue', 'settings', 'objectives', 'trustHistory', 'statusHistory', 'createdAt', 'updatedAt'])
+          && request.resource.data.trustValue is number
+          && request.resource.data.settings is map
+          && request.resource.data.objectives is list
+          && request.resource.data.trustHistory is list
+          && request.resource.data.statusHistory is list;
+        allow delete: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid;
+      }
+
+      // Subcollection: Assistant Objectives (milik save, bukan per musim)
+      match /assistantObjectives/{docId} {
+        allow get: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && (
+            (resource == null && get(/databases/$(database)/documents/saves/$(saveId)).data.userId == request.auth.uid) ||
+            (resource != null && resource.data.userId == request.auth.uid)
+          );
+        allow list: if isSignedIn()
+          && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.saveId == saveId
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'settings', 'objectives', 'matches', 'statusHistory'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'settings', 'objectives', 'matches', 'statusHistory', 'createdAt', 'updatedAt'])
+          && request.resource.data.settings is map
+          && request.resource.data.objectives is list
+          && request.resource.data.matches is list
+          && request.resource.data.statusHistory is list;
+        allow update: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.saveId == resource.data.saveId
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'settings', 'objectives', 'matches', 'statusHistory'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'settings', 'objectives', 'matches', 'statusHistory', 'createdAt', 'updatedAt'])
+          && request.resource.data.settings is map
+          && request.resource.data.objectives is list
+          && request.resource.data.matches is list
+          && request.resource.data.statusHistory is list;
+        allow delete: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid;
+      }
+
+      // Subcollection: Affiliate Clubs (milik save, bukan per musim)
+      match /affiliateClubs/{docId} {
+        allow get: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && (
+            (resource == null && get(/databases/$(database)/documents/saves/$(saveId)).data.userId == request.auth.uid) ||
+            (resource != null && resource.data.userId == request.auth.uid)
+          );
+        allow list: if isSignedIn()
+          && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.saveId == saveId
+          && request.resource.data.id == docId
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'migratedFromLegacy', 'settings', 'affiliates', 'relationshipHistory', 'transactions'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'migratedFromLegacy', 'settings', 'affiliates', 'relationshipHistory', 'transactions', 'approvalHistory', 'pendingOffers', 'createdAt', 'updatedAt'])
+          && request.resource.data.migratedFromLegacy is bool
+          && request.resource.data.settings is map
+          && request.resource.data.affiliates is list
+          && request.resource.data.affiliates.size() <= 200
+          && request.resource.data.relationshipHistory is list
+          && request.resource.data.relationshipHistory.size() <= 2000
+          && request.resource.data.transactions is list
+          && request.resource.data.transactions.size() <= 2000
+          && (!('approvalHistory' in request.resource.data) || (request.resource.data.approvalHistory is list && request.resource.data.approvalHistory.size() <= 2000))
+          && (!('pendingOffers' in request.resource.data) || (request.resource.data.pendingOffers is list && request.resource.data.pendingOffers.size() <= 100));
+        allow update: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.saveId == resource.data.saveId
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'migratedFromLegacy', 'settings', 'affiliates', 'relationshipHistory', 'transactions'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'migratedFromLegacy', 'settings', 'affiliates', 'relationshipHistory', 'transactions', 'approvalHistory', 'pendingOffers', 'createdAt', 'updatedAt'])
+          && request.resource.data.migratedFromLegacy is bool
+          && request.resource.data.settings is map
+          && request.resource.data.affiliates is list
+          && request.resource.data.affiliates.size() <= 200
+          && request.resource.data.relationshipHistory is list
+          && request.resource.data.relationshipHistory.size() <= 2000
+          && request.resource.data.transactions is list
+          && request.resource.data.transactions.size() <= 2000
+          && (!('approvalHistory' in request.resource.data) || (request.resource.data.approvalHistory is list && request.resource.data.approvalHistory.size() <= 2000))
+          && (!('pendingOffers' in request.resource.data) || (request.resource.data.pendingOffers is list && request.resource.data.pendingOffers.size() <= 100));
+        allow delete: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid;
+      }
+
+      // Subcollection: Event Engine & Event Inbox (milik save, bukan per musim)
+      match /eventInbox/{docId} {
+        allow get: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && (
+            (resource == null && get(/databases/$(database)/documents/saves/$(saveId)).data.userId == request.auth.uid) ||
+            (resource != null && resource.data.userId == request.auth.uid)
+          );
+        allow list: if isSignedIn()
+          && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.saveId == saveId
+          && request.resource.data.id == docId
+          && get(/databases/$(database)/documents/saves/$(saveId)).data.userId == request.auth.uid
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'lastProcessedGameDate', 'settings', 'events'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'lastProcessedGameDate', 'remainderDays', 'settings', 'events', 'createdAt', 'updatedAt'])
+          && request.resource.data.lastProcessedGameDate is string
+          && (!('remainderDays' in request.resource.data) || (request.resource.data.remainderDays is number && request.resource.data.remainderDays >= 0 && request.resource.data.remainderDays < 7))
+          && request.resource.data.settings is map
+          && request.resource.data.events is list
+          && request.resource.data.events.size() <= 2000;
+        allow update: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.saveId == resource.data.saveId
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'lastProcessedGameDate', 'settings', 'events'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'lastProcessedGameDate', 'remainderDays', 'settings', 'events', 'createdAt', 'updatedAt'])
+          && request.resource.data.lastProcessedGameDate is string
+          && (!('remainderDays' in request.resource.data) || (request.resource.data.remainderDays is number && request.resource.data.remainderDays >= 0 && request.resource.data.remainderDays < 7))
+          && request.resource.data.settings is map
+          && request.resource.data.events is list
+          && request.resource.data.events.size() <= 2000;
+        allow delete: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid;
+      }
+
+      // Subcollection: Unexpected Events & Task Tracker (milik save, bukan per musim)
+      match /unexpectedEvents/{docId} {
+        allow get: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && (
+            (resource == null && get(/databases/$(database)/documents/saves/$(saveId)).data.userId == request.auth.uid) ||
+            (resource != null && resource.data.userId == request.auth.uid)
+          );
+        allow list: if isSignedIn()
+          && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.saveId == saveId
+          && request.resource.data.id == docId
+          && get(/databases/$(database)/documents/saves/$(saveId)).data.userId == request.auth.uid
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'cooldownMonthsRemaining', 'settings', 'events', 'tasks'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'cooldownMonthsRemaining', 'cooldownSlicesRemaining', 'settings', 'events', 'tasks', 'createdAt', 'updatedAt'])
+          && request.resource.data.cooldownMonthsRemaining is number
+          && (!('cooldownSlicesRemaining' in request.resource.data) || (request.resource.data.cooldownSlicesRemaining is number && request.resource.data.cooldownSlicesRemaining >= 0))
+          && request.resource.data.settings is map
+          && request.resource.data.events is list
+          && request.resource.data.events.size() <= 1500
+          && request.resource.data.tasks is list
+          && request.resource.data.tasks.size() <= 1500;
+        allow update: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.saveId == resource.data.saveId
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'cooldownMonthsRemaining', 'settings', 'events', 'tasks'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'cooldownMonthsRemaining', 'cooldownSlicesRemaining', 'settings', 'events', 'tasks', 'createdAt', 'updatedAt'])
+          && request.resource.data.cooldownMonthsRemaining is number
+          && (!('cooldownSlicesRemaining' in request.resource.data) || (request.resource.data.cooldownSlicesRemaining is number && request.resource.data.cooldownSlicesRemaining >= 0))
+          && request.resource.data.settings is map
+          && request.resource.data.events is list
+          && request.resource.data.events.size() <= 1500
+          && request.resource.data.tasks is list
+          && request.resource.data.tasks.size() <= 1500;
+        allow delete: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid;
+      }
+
+      // Subcollection: Club Finance / Transfer Budget Ledger (milik save, lintas musim)
+      match /clubFinance/{docId} {
+        allow get: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && (
+            (resource == null && get(/databases/$(database)/documents/saves/$(saveId)).data.userId == request.auth.uid) ||
+            (resource != null && resource.data.userId == request.auth.uid)
+          );
+        allow list: if isSignedIn()
+          && resource.data.userId == request.auth.uid;
+        allow create: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.saveId == saveId
+          && request.resource.data.id == docId
+          && get(/databases/$(database)/documents/saves/$(saveId)).data.userId == request.auth.uid
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'hasInitialBalance', 'changeTypes', 'entries'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'hasInitialBalance', 'changeTypes', 'entries', 'createdAt', 'updatedAt'])
+          && request.resource.data.id is string && request.resource.data.id.size() <= 128
+          && request.resource.data.saveId is string && request.resource.data.saveId.size() <= 128
+          && request.resource.data.userId is string && request.resource.data.userId.size() <= 128
+          && request.resource.data.hasInitialBalance is bool
+          && request.resource.data.changeTypes is list
+          && request.resource.data.changeTypes.size() <= 100
+          && request.resource.data.entries is list
+          && request.resource.data.entries.size() <= 3000;
+        allow update: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.saveId == resource.data.saveId
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.keys().hasAll(['id', 'saveId', 'userId', 'hasInitialBalance', 'changeTypes', 'entries'])
+          && request.resource.data.keys().hasOnly(['id', 'saveId', 'userId', 'hasInitialBalance', 'changeTypes', 'entries', 'createdAt', 'updatedAt'])
+          && request.resource.data.id is string && request.resource.data.id.size() <= 128
+          && request.resource.data.saveId is string && request.resource.data.saveId.size() <= 128
+          && request.resource.data.userId is string && request.resource.data.userId.size() <= 128
+          && request.resource.data.hasInitialBalance is bool
+          && request.resource.data.changeTypes is list
+          && request.resource.data.changeTypes.size() <= 100
+          && request.resource.data.entries is list
+          && request.resource.data.entries.size() <= 3000;
+        allow delete: if isSignedIn()
+          && docId.matches('^[a-zA-Z0-9_\\-]+$')
+          && resource.data.userId == request.auth.uid;
+      }
+    }
+  }
+}

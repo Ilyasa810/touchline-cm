@@ -1,0 +1,6 @@
+{
+  "name": "EA FC Career Companion",
+  "description": "Aplikasi pendukung Career Mode EA FC: manajemen skuad, pemantauan aturan liga, dan pelacakan status homegrown antarmusim.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
