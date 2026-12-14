@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { Player, PlayerPosition, PlayerCategory, PlayerStatus } from '../types';
 import { batchImportPlayers } from '../services/db';
 import { formatFirestoreError } from '../lib/firebase';
@@ -22,17 +22,7 @@ import {
   ResponsiveModal,
   useColumnVisibility,
 } from './ui/DesignSystem';
-
-const CSV_PREVIEW_COLS: ColumnDef[] = [
-  { id: 'pos', label: 'Posisi' },
-  { id: 'category', label: 'Kategori' },
-  { id: 'age', label: 'Tgl Lahir / Usia' },
-  { id: 'joined', label: 'Musim Gabung', defaultVisible: false },
-  { id: 'prevClub', label: 'Klub Asal', defaultVisible: false },
-  { id: 'status', label: 'Status' },
-  { id: 'promoDate', label: 'Tanggal Naik', defaultVisible: false },
-  { id: 'validation', label: 'Validasi', locked: true },
-];
+import { useT } from '../context/LanguageContext';
 
 interface CsvImportModalProps {
   isOpen: boolean;
@@ -99,6 +89,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
   ageReferenceDate,
   onImportComplete,
 }) => {
+  const t = useT();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [csvContent, setCsvContent] = useState('');
   const [parsedRows, setParsedRows] = useState<ParsedRow[]>([]);
@@ -113,14 +104,35 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
     errorMsg?: string;
   } | null>(null);
 
+  const csvPreviewCols = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'pos', label: t('csvImport.colPosition') },
+      { id: 'category', label: t('csvImport.colCategory') },
+      { id: 'age', label: t('csvImport.colAge') },
+      { id: 'joined', label: t('csvImport.colJoined'), defaultVisible: false },
+      { id: 'prevClub', label: t('csvImport.colPrevClub'), defaultVisible: false },
+      { id: 'status', label: t('squad.columns.status') },
+      { id: 'promoDate', label: t('csvImport.colPromoDate'), defaultVisible: false },
+      { id: 'validation', label: t('csvImport.colValidation'), locked: true },
+    ],
+    [t]
+  );
+
   const {
     isVisible: isCsvColVisible,
     toggleColumn: toggleCsvCol,
     resetColumns: resetCsvCols,
     hiddenCount: csvHiddenColsCount,
-  } = useColumnVisibility('csv_preview', CSV_PREVIEW_COLS);
+  } = useColumnVisibility('csv_preview', csvPreviewCols);
 
   if (!isOpen) return null;
+
+  const categoryLabel = (cat: PlayerCategory) =>
+    cat === 'FIRST_TEAM'
+      ? t('squad.categoryFirstTeam')
+      : cat === 'U21'
+      ? t('squad.categoryU21')
+      : t('squad.categoryAcademy');
 
   // 1. Download CSV template
   const handleDownloadTemplate = () => {
@@ -222,15 +234,15 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
 
       const name = (rowObj['nama'] || rowObj['name'] || '').trim();
       if (!name) {
-        errors.push('Nama pemain kosong.');
+        errors.push(t('csvImport.errorNameEmpty'));
       }
 
       const posRaw = (rowObj['posisi'] || rowObj['position'] || '').toUpperCase().trim();
       let position: PlayerPosition = 'CM';
       if (!posRaw) {
-        errors.push('Posisi wajib diisi.');
+        errors.push(t('csvImport.errorPositionRequired'));
       } else if (!VALID_POSITIONS.includes(posRaw as PlayerPosition)) {
-        errors.push(`Posisi "${posRaw}" tidak valid.`);
+        errors.push(t('csvImport.errorPositionInvalid', { value: posRaw }));
       } else {
         position = posRaw as PlayerPosition;
       }
@@ -246,7 +258,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       } else if (catRaw.includes('akademi') || catRaw.includes('academy') || catRaw.includes('youth')) {
         category = 'ACADEMY';
       } else {
-        errors.push(`Kategori "${catRaw}" tidak valid (pilih Skuad Utama, U21, atau Akademi).`);
+        errors.push(t('csvImport.errorCategoryInvalid', { value: catRaw }));
       }
 
       const nationality = (rowObj['kebangsaan'] || rowObj['nationality'] || 'Inggris').trim();
@@ -275,7 +287,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       ) {
         status = 'NON_EU';
       } else {
-        errors.push(`Status "${statusRaw}" tidak valid (pilih HGC, HGN, EU, atau Non-EU).`);
+        errors.push(t('csvImport.errorStatusInvalid', { value: statusRaw }));
       }
 
       const promoDate = (
@@ -287,7 +299,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       if (promoDate) {
         const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
         if (!dateRegex.test(promoDate) || isNaN(Date.parse(promoDate))) {
-          errors.push(`Format tanggal "${promoDate}" tidak valid (gunakan YYYY-MM-DD).`);
+          errors.push(t('csvImport.errorPromoDateInvalid', { value: promoDate }));
         }
       }
 
@@ -316,12 +328,15 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       if (birthDateRaw) {
         const parsedBirth = parseBirthDateInput(birthDateRaw);
         if (parsedBirth.error || !parsedBirth.isoDate) {
-          errors.push(parsedBirth.error || `Tanggal lahir "${birthDateRaw}" tidak valid.`);
+          errors.push(
+            parsedBirth.error ||
+              t('csvImport.errorBirthDateInvalid', { value: birthDateRaw })
+          );
         } else {
           birthDate = parsedBirth.isoDate;
           calculatedAge = calculateAgeOnDate(birthDate, ageReferenceDate);
           if (calculatedAge !== null && (calculatedAge < 14 || calculatedAge > 50)) {
-            ageWarning = `Usia ${calculatedAge} th di luar rentang 14–50 th`;
+            ageWarning = t('csvImport.ageWarning', { age: calculatedAge });
           }
         }
       } else if (ageRaw) {
@@ -330,10 +345,10 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
           age = n;
           calculatedAge = n;
           if (n < 14 || n > 50) {
-            ageWarning = `Usia manual ${n} th di luar rentang 14–50 th`;
+            ageWarning = t('csvImport.manualAgeWarning', { age: n });
           }
         } else {
-          errors.push(`Usia "${ageRaw}" tidak valid.`);
+          errors.push(t('csvImport.errorAgeInvalid', { value: ageRaw }));
         }
       }
 
@@ -471,8 +486,8 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       onClose={onClose}
       closeDisabled={importing}
       maxWidthClass="md:max-w-3xl"
-      title="Impor Skuad dari CSV"
-      subtitle="Unggah daftar pemain secara massal dengan format koma atau titik koma"
+      title={t('csvImport.title')}
+      subtitle={t('csvImport.subtitle')}
       icon={
         <div className="w-9 h-9 rounded-xl bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[var(--club-accent-text)] flex items-center justify-center shrink-0">
           <FileSpreadsheet className="w-4 h-4" />
@@ -487,7 +502,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               onClick={onClose}
               className="w-full sm:w-auto"
             >
-              Selesai &amp; Tutup
+              {t('csvImport.doneAndClose')}
             </AppButton>
           </div>
         ) : (
@@ -499,7 +514,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               disabled={importing}
               className="w-full sm:w-auto"
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -509,8 +524,8 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               className="w-full sm:w-auto"
             >
               {importing
-                ? 'Menyimpan ke Musim...'
-                : `Simpan ${validRowCount} Pemain Valid`}
+                ? t('csvImport.savingToSeason')
+                : t('csvImport.saveValidPlayers', { count: validRowCount })}
             </AppButton>
           </div>
         )
@@ -526,7 +541,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 <CheckCircle2 className="w-5 h-5 text-emerald-500" />
               )}
               <h3 className="text-sm font-bold text-[var(--app-text)]">
-                {importResult.errorMsg ? 'Penyimpanan Gagal' : 'Ringkasan Hasil Impor'}
+                {importResult.errorMsg
+                  ? t('csvImport.saveFailedTitle')
+                  : t('csvImport.resultTitle')}
               </h3>
             </div>
 
@@ -540,19 +557,19 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   <div className="text-emerald-600 dark:text-emerald-400 font-extrabold text-xl tabular-nums">
                     {importResult.success}
                   </div>
-                  <div className="text-[var(--app-text-muted)] text-xs mt-0.5">Berhasil Disimpan</div>
+                  <div className="text-[var(--app-text-muted)] text-xs mt-0.5">{t('csvImport.resultSuccess')}</div>
                 </div>
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
                   <div className="text-amber-600 dark:text-amber-400 font-extrabold text-xl tabular-nums">
                     {importResult.skipped}
                   </div>
-                  <div className="text-[var(--app-text-muted)] text-xs mt-0.5">Dilewati (Duplikat)</div>
+                  <div className="text-[var(--app-text-muted)] text-xs mt-0.5">{t('csvImport.resultSkipped')}</div>
                 </div>
                 <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
                   <div className="text-rose-600 dark:text-rose-400 font-extrabold text-xl tabular-nums">
                     {importResult.failed}
                   </div>
-                  <div className="text-[var(--app-text-muted)] text-xs mt-0.5">Gagal (Tidak Valid)</div>
+                  <div className="text-[var(--app-text-muted)] text-xs mt-0.5">{t('csvImport.resultFailed')}</div>
                 </div>
               </div>
             )}
@@ -570,7 +587,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 onClick={handleDownloadTemplate}
               >
                 <Download className="w-4 h-4 text-[var(--club-accent-text)]" />
-                <span>Unduh Template CSV</span>
+                <span>{t('csvImport.downloadTemplate')}</span>
               </AppButton>
 
               <div className="flex items-center gap-2">
@@ -588,7 +605,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   className="w-full sm:w-auto"
                 >
                   <Upload className="w-4 h-4" />
-                  <span>Pilih File CSV</span>
+                  <span>{t('csvImport.chooseFile')}</span>
                 </AppButton>
               </div>
             </div>
@@ -596,7 +613,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
             {/* Paste fallback */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Atau Tempel (Paste) Konten CSV:
+                {t('csvImport.pasteLabel')}
               </label>
               <textarea
                 rows={3}
@@ -605,7 +622,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                   setCsvContent(e.target.value);
                   parseCsvText(e.target.value);
                 }}
-                placeholder="nama,posisi,kategori,kebangsaan,kebangsaan_2,status,tanggal_naik_status,status_baru,tanggal_lahir,musim_bergabung,klub_asal,catatan&#10;Bukayo Saka,RW,Skuad Utama,Inggris,Nigeria,HGC,,,2001-09-05,25/26,,Pemain kunci"
+                placeholder={t('csvImport.pastePlaceholder')}
                 className={`${APP_TEXTAREA_CLS} font-mono text-xs`}
               />
             </div>
@@ -615,7 +632,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="font-semibold text-[var(--app-text-secondary)]">
-                    Pemain Duplikat di Musim Ini:
+                    {t('csvImport.duplicatesTitle')}
                   </span>
                   <div className="flex items-center gap-3">
                     <label className="flex items-center gap-1.5 min-h-[36px] cursor-pointer">
@@ -626,7 +643,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                         onChange={() => setDuplicateAction('SKIP')}
                         className="accent-[var(--club-primary)] cursor-pointer"
                       />
-                      <span className="text-[var(--app-text)] font-medium">Lewati</span>
+                      <span className="text-[var(--app-text)] font-medium">{t('csvImport.skip')}</span>
                     </label>
                     <label className="flex items-center gap-1.5 min-h-[36px] cursor-pointer">
                       <input
@@ -636,24 +653,26 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                         onChange={() => setDuplicateAction('OVERWRITE')}
                         className="accent-[var(--club-primary)] cursor-pointer"
                       />
-                      <span className="text-[var(--app-text)] font-medium">Timpa (Perbarui)</span>
+                      <span className="text-[var(--app-text)] font-medium">{t('csvImport.overwrite')}</span>
                     </label>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
                   <span className="text-[var(--app-text-secondary)] font-medium">
-                    Total: {parsedRows.length}
+                    {t('csvImport.totalCount', { count: parsedRows.length })}
                   </span>
                   <span aria-hidden="true" className="text-[var(--app-border-strong)]">·</span>
                   <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                    Valid: {parsedRows.filter((r) => r.isValid).length}
+                    {t('csvImport.validCount', { count: parsedRows.filter((r) => r.isValid).length })}
                   </span>
                   {parsedRows.some((r) => !r.isValid) && (
                     <>
                       <span aria-hidden="true" className="text-[var(--app-border-strong)]">·</span>
                       <span className="text-rose-600 dark:text-rose-400 font-semibold">
-                        Bermasalah: {parsedRows.filter((r) => !r.isValid).length}
+                        {t('csvImport.invalidCount', {
+                          count: parsedRows.filter((r) => !r.isValid).length,
+                        })}
                       </span>
                     </>
                   )}
@@ -661,7 +680,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     <>
                       <span aria-hidden="true" className="text-[var(--app-border-strong)]">·</span>
                       <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                        Duplikat: {parsedRows.filter((r) => r.isDuplicate).length}
+                        {t('csvImport.duplicateCount', {
+                          count: parsedRows.filter((r) => r.isDuplicate).length,
+                        })}
                       </span>
                     </>
                   )}
@@ -674,10 +695,10 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
-                    Pratinjau Data ({parsedRows.length} baris)
+                    {t('csvImport.previewTitle', { count: parsedRows.length })}
                   </span>
                   <ColumnVisibilityControl
-                    columns={CSV_PREVIEW_COLS}
+                    columns={csvPreviewCols}
                     isVisible={isCsvColVisible}
                     onToggle={toggleCsvCol}
                     onReset={resetCsvCols}
@@ -700,7 +721,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-[var(--app-text)] truncate" title={row.data.name}>
-                          #{row.index} {row.data.name || '<Kosong>'}
+                          #{row.index} {row.data.name || t('csvImport.emptyName')}
                         </span>
                         <span className="font-bold text-[var(--club-accent-text)] shrink-0">
                           {row.data.position} · {row.data.status}
@@ -708,18 +729,16 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--app-text-muted)] tabular-nums">
                         <span>
-                          {row.data.category === 'FIRST_TEAM'
-                            ? 'Skuad Utama'
-                            : row.data.category === 'U21'
-                            ? 'U21'
-                            : 'Akademi'}
+                          {categoryLabel(row.data.category)}
                         </span>
                         <span>
-                          {row.calculatedAge !== null ? `${row.calculatedAge} th` : '-'}
+                          {row.calculatedAge !== null
+                            ? t('squad.ageValue', { age: row.calculatedAge })
+                            : '-'}
                         </span>
                         {row.isDuplicate && (
                           <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
-                            Duplikat
+                            {t('csvImport.duplicateBadge')}
                           </span>
                         )}
                       </div>
@@ -732,17 +751,17 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                         ) : row.isDuplicate ? (
                           <span className="text-amber-600 dark:text-amber-400">
                             {duplicateAction === 'SKIP'
-                              ? 'Akan dilewati'
-                              : 'Akan menimpa pemain eksisting'}
+                              ? t('csvImport.willSkip')
+                              : t('csvImport.willOverwrite')}
                           </span>
                         ) : row.ageWarning ? (
                           <span className="text-amber-600 dark:text-amber-300">
-                            Siap disimpan ({row.ageWarning})
+                            {t('csvImport.readyWithWarning', { warning: row.ageWarning })}
                           </span>
                         ) : (
                           <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                            Siap disimpan
+                            {t('csvImport.ready')}
                           </span>
                         )}
                       </div>
@@ -756,15 +775,15 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                     <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] sticky top-0 uppercase tracking-wider text-[11px] border-b border-[var(--app-border)]">
                       <tr>
                         <th className="py-2.5 px-3">#</th>
-                        <th className="py-2.5 px-3">Nama</th>
-                        {isCsvColVisible('pos') && <th className="py-2.5 px-2">Pos</th>}
-                        {isCsvColVisible('category') && <th className="py-2.5 px-2">Kat</th>}
-                        {isCsvColVisible('age') && <th className="py-2.5 px-2">Tgl Lahir / Usia</th>}
-                        {isCsvColVisible('joined') && <th className="py-2.5 px-2">Gabung</th>}
-                        {isCsvColVisible('prevClub') && <th className="py-2.5 px-2">Klub Asal</th>}
-                        {isCsvColVisible('status') && <th className="py-2.5 px-3">Status</th>}
-                        {isCsvColVisible('promoDate') && <th className="py-2.5 px-3">Tanggal Naik</th>}
-                        <th className="py-2.5 px-3">Keterangan / Validasi</th>
+                        <th className="py-2.5 px-3">{t('csvImport.colName')}</th>
+                        {isCsvColVisible('pos') && <th className="py-2.5 px-2">{t('csvImport.colPosShort')}</th>}
+                        {isCsvColVisible('category') && <th className="py-2.5 px-2">{t('csvImport.colCatShort')}</th>}
+                        {isCsvColVisible('age') && <th className="py-2.5 px-2">{t('csvImport.colAge')}</th>}
+                        {isCsvColVisible('joined') && <th className="py-2.5 px-2">{t('csvImport.colJoinedShort')}</th>}
+                        {isCsvColVisible('prevClub') && <th className="py-2.5 px-2">{t('csvImport.colPrevClub')}</th>}
+                        {isCsvColVisible('status') && <th className="py-2.5 px-3">{t('squad.columns.status')}</th>}
+                        {isCsvColVisible('promoDate') && <th className="py-2.5 px-3">{t('csvImport.colPromoDate')}</th>}
+                        <th className="py-2.5 px-3">{t('csvImport.colValidationLong')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--app-border)]">
@@ -785,11 +804,11 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                           <td className="py-2 px-3 font-semibold text-[var(--app-text)]">
                             <div className="flex items-center gap-1.5">
                               <span className="truncate max-w-[160px]" title={row.data.name}>
-                                {row.data.name || '<Kosong>'}
+                                {row.data.name || t('csvImport.emptyName')}
                               </span>
                               {row.isDuplicate && (
                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold border border-amber-500/30">
-                                  Duplikat
+                                  {t('csvImport.duplicateBadge')}
                                 </span>
                               )}
                             </div>
@@ -799,22 +818,23 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                           )}
                           {isCsvColVisible('category') && (
                             <td className="py-2 px-2 text-[var(--app-text-muted)]">
-                              {row.data.category === 'FIRST_TEAM'
-                                ? 'Skuad Utama'
-                                : row.data.category === 'U21'
-                                ? 'U21'
-                                : 'Akademi'}
+                              {categoryLabel(row.data.category)}
                             </td>
                           )}
                           {isCsvColVisible('age') && (
                             <td className="py-2 px-2 text-[var(--app-text-secondary)] tabular-nums">
                               {row.data.birthDate ? (
                                 <div
-                                  title={`Tanggal lahir: ${formatBirthDateDisplay(row.data.birthDate)} (${row.data.birthDate})`}
+                                  title={t('squad.birthDateTitle', {
+                                    date: formatBirthDateDisplay(row.data.birthDate),
+                                    iso: row.data.birthDate,
+                                  })}
                                   className="flex flex-col"
                                 >
                                   <span className="font-semibold text-[var(--app-text)]">
-                                    {row.calculatedAge !== null ? `${row.calculatedAge} th` : '-'}
+                                    {row.calculatedAge !== null
+                                      ? t('squad.ageValue', { age: row.calculatedAge })
+                                      : '-'}
                                   </span>
                                   <span className="text-[10px] text-[var(--app-text-muted)] font-mono">
                                     {row.data.birthDate}
@@ -822,8 +842,10 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                                 </div>
                               ) : row.data.age !== null ? (
                                 <div className="flex flex-col">
-                                  <span>{row.data.age} th</span>
-                                  <span className="text-[10px] text-[var(--app-text-muted)]">usia manual</span>
+                                  <span>{t('squad.ageValue', { age: row.data.age })}</span>
+                                  <span className="text-[10px] text-[var(--app-text-muted)]">
+                                    {t('csvImport.manualAge')}
+                                  </span>
                                 </div>
                               ) : (
                                 <span className="text-[var(--app-text-muted)]">-</span>
@@ -857,17 +879,17 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                             ) : row.isDuplicate ? (
                               <span className="text-amber-600 dark:text-amber-400 text-xs">
                                 {duplicateAction === 'SKIP'
-                                  ? 'Akan dilewati'
-                                  : 'Akan menimpa pemain eksisting'}
+                                  ? t('csvImport.willSkip')
+                                  : t('csvImport.willOverwrite')}
                               </span>
                             ) : row.ageWarning ? (
                               <span className="text-amber-600 dark:text-amber-300 text-xs">
-                                Siap disimpan ({row.ageWarning})
+                                {t('csvImport.readyWithWarning', { warning: row.ageWarning })}
                               </span>
                             ) : (
                               <span className="text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-1 font-medium">
                                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                Siap disimpan
+                                {t('csvImport.ready')}
                               </span>
                             )}
                           </td>

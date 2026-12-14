@@ -19,9 +19,11 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirm,
   title,
   message,
-  confirmLabel = 'Konfirmasi',
+  confirmLabel,
   isDestructive = true,
 }) => {
+  const t = useT();
+  const resolvedConfirmLabel = confirmLabel ?? t('common.confirm');
   return (
     <ResponsiveModal
       isOpen={isOpen}
@@ -45,7 +47,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onClick={onClose}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('common.cancel')}
           </AppButton>
           <AppButton
             type="button"
@@ -57,7 +59,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             }}
             className="w-full sm:w-auto"
           >
-            {confirmLabel}
+            {resolvedConfirmLabel}
           </AppButton>
         </div>
       }

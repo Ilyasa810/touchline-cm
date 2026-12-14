@@ -22,6 +22,7 @@
 - [x] `src/components/EuropeanRulesModal.tsx`
 - [x] `src/utils/europeanRegistration.ts`
 - [x] `src/components/ClubThemePopover.tsx`
+- [x] `src/components/ui/DesignSystem.tsx`
 - [x] `src/components/ClubHistoryView.tsx`
 - [x] `src/components/ClubFinanceSection.tsx`
 - [x] `src/components/YouthCategoryView.tsx`

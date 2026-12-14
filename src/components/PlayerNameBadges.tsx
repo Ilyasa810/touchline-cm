@@ -20,6 +20,7 @@ export const PlayerNameBadges: React.FC<PlayerNameBadgesProps> = ({
   allSeasons,
   showAcademyGraduate = true,
 }) => {
+  const t = useT();
   const { seasonNumber, joinedClean } = getClubTenureInfo(
     player.joinedSeason,
     currentSeason,
@@ -27,8 +28,10 @@ export const PlayerNameBadges: React.FC<PlayerNameBadgesProps> = ({
   );
 
   const graduateTooltip = player.academyPromotedSeason
-    ? `Lulusan akademi, dipromosikan musim ${player.academyPromotedSeason}`
-    : 'Lulusan akademi';
+    ? t('playerBadges.graduateWithSeason', {
+        season: player.academyPromotedSeason,
+      })
+    : t('playerBadges.graduate');
 
   return (
     <span className="inline-flex items-center gap-1.5 flex-wrap">
@@ -44,7 +47,7 @@ export const PlayerNameBadges: React.FC<PlayerNameBadgesProps> = ({
 
       {!joinedClean ? (
         <span
-          title="Isi musim bergabung"
+          title={t('playerBadges.joinedHint')}
           onClick={(e) => e.stopPropagation()}
           className="text-[11px] font-medium text-[var(--app-text-muted)] cursor-help shrink-0"
         >
@@ -52,15 +55,15 @@ export const PlayerNameBadges: React.FC<PlayerNameBadgesProps> = ({
         </span>
       ) : seasonNumber !== null ? (
         <span
-          title={`Sudah ${seasonNumber} musim di klub`}
+          title={t('playerBadges.tenureHint', { count: seasonNumber })}
           onClick={(e) => e.stopPropagation()}
           className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-medium bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] border border-[var(--app-border)] cursor-help shrink-0 tabular-nums"
         >
-          Musim ke-{seasonNumber}
+          {t('playerBadges.seasonNumber', { count: seasonNumber })}
         </span>
       ) : (
         <span
-          title={`Musim bergabung (${joinedClean}) di luar rentang musim ini`}
+          title={t('playerBadges.joinedOutOfRange', { season: joinedClean })}
           onClick={(e) => e.stopPropagation()}
           className="text-[11px] font-medium text-[var(--app-text-muted)] cursor-help shrink-0"
         >

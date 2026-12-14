@@ -2,23 +2,37 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight, X, AlertCircle } from 'lucide-react';
 import { getTodayIsoDate, isValidIsoDate } from '../utils/age';
+import { useT } from '../context/LanguageContext';
 
-const MONTHS_ID = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
+type TranslateFn = (
+  key: string,
+  params?: Record<string, string | number>
+) => string;
+
+const MONTH_KEYS = [
+  'datePicker.months.january',
+  'datePicker.months.february',
+  'datePicker.months.march',
+  'datePicker.months.april',
+  'datePicker.months.may',
+  'datePicker.months.june',
+  'datePicker.months.july',
+  'datePicker.months.august',
+  'datePicker.months.september',
+  'datePicker.months.october',
+  'datePicker.months.november',
+  'datePicker.months.december',
 ];
 
-const WEEKDAYS_MON_FIRST = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const WEEKDAY_KEYS = [
+  'datePicker.weekdays.mon',
+  'datePicker.weekdays.tue',
+  'datePicker.weekdays.wed',
+  'datePicker.weekdays.thu',
+  'datePicker.weekdays.fri',
+  'datePicker.weekdays.sat',
+  'datePicker.weekdays.sun',
+];
 
 const MIN_YEAR = 1970;
 const MAX_YEAR = 2060;
@@ -41,8 +55,9 @@ function addDaysIso(iso: string, deltaDays: number): string {
 
 function parseUserDateText(
   raw: string,
-  minDate?: string,
-  maxDate?: string
+  minDate: string | undefined,
+  maxDate: string | undefined,
+  t: TranslateFn
 ): { iso: string; error: string | null } {
   const trimmed = (raw || '').trim();
   if (!trimmed) {
@@ -66,14 +81,14 @@ function parseUserDateText(
   } else {
     return {
       iso: '',
-      error: 'Format harus DD/MM/YYYY (contoh: 15/07/2026).',
+      error: t('datePicker.errorFormat'),
     };
   }
 
   if (!isValidIsoDate(normalized)) {
     return {
       iso: '',
-      error: `Tanggal "${trimmed}" tidak valid di kalender.`,
+      error: t('datePicker.invalidDate', { value: trimmed }),
     };
   }
 
@@ -83,15 +98,19 @@ function parseUserDateText(
       iso: '',
       error:
         maxDate === todayIso
-          ? 'Tanggal tidak boleh di masa depan.'
-          : `Tanggal tidak boleh melebihi ${formatIsoToDisplay(maxDate)}.`,
+          ? t('datePicker.futureDateNotAllowed')
+          : t('datePicker.maxDateExceeded', {
+              maxDate: formatIsoToDisplay(maxDate),
+            }),
     };
   }
 
   if (minDate && normalized < minDate) {
     return {
       iso: '',
-      error: `Tanggal minimal ${formatIsoToDisplay(minDate)}.`,
+      error: t('datePicker.minDateRequired', {
+        minDate: formatIsoToDisplay(minDate),
+      }),
     };
   }
 
@@ -160,6 +179,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   ariaLabel,
   label,
 }) => {
+  const t = useT();
   const todayIso = getTodayIsoDate();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -368,14 +388,14 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         setInlineError(null);
         onChange('');
       } else {
-        setInlineError('Tanggal wajib diisi.');
+        setInlineError(t('datePicker.required'));
       }
       return;
     }
 
     // Jika sudah panjang DD/MM/YYYY (atau D/M/YYYY lengkap dengan 4 digit tahun) atau YYYY-MM-DD, coba validasi langsung
     if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(trimmed) || /^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-      const parsed = parseUserDateText(trimmed, minDate, maxDate);
+      const parsed = parseUserDateText(trimmed, minDate, maxDate, t);
       if (parsed.error) {
         setInlineError(parsed.error);
       } else if (parsed.iso) {
@@ -398,12 +418,12 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         setInlineError(null);
         if (value) onChange('');
       } else {
-        setInlineError('Tanggal wajib diisi.');
+        setInlineError(t('datePicker.required'));
       }
       return;
     }
 
-    const parsed = parseUserDateText(trimmed, minDate, maxDate);
+    const parsed = parseUserDateText(trimmed, minDate, maxDate, t);
     if (parsed.error) {
       setInlineError(parsed.error);
     } else if (parsed.iso) {
@@ -430,7 +450,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       return;
     }
     if (e.key === 'Enter' && textDraft.trim()) {
-      const parsed = parseUserDateText(textDraft.trim(), minDate, maxDate);
+      const parsed = parseUserDateText(textDraft.trim(), minDate, maxDate, t);
       if (parsed.error) {
         e.preventDefault();
         setInlineError(parsed.error);
@@ -536,7 +556,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       ref={popupRef}
       role="dialog"
       aria-modal={isMobile ? 'true' : undefined}
-      aria-label="Kalender pemilih tanggal"
+      aria-label={t('datePicker.calendarAriaLabel')}
       onKeyDown={handlePopupKeyDown}
       className={
         isMobile
@@ -562,13 +582,13 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           <div className="flex items-center gap-2">
             <Calendar className={`w-4 h-4 ${iconCls}`} />
             <span className="text-sm font-bold text-[var(--app-text)]">
-              {label || 'Pilih Tanggal'}
+              {label || t('datePicker.selectDate')}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            aria-label="Tutup kalender"
+            aria-label={t('datePicker.closeCalendar')}
             className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -581,7 +601,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         <button
           type="button"
           onClick={handlePrevMonth}
-          aria-label="Bulan sebelumnya"
+          aria-label={t('datePicker.previousMonth')}
           className={`shrink-0 flex items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-hover)] cursor-pointer transition-colors ${
             isMobile ? 'min-h-[44px] min-w-[44px]' : 'w-8 h-8'
           }`}
@@ -591,7 +611,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
 
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
           <select
-            aria-label="Pilih bulan"
+            aria-label={t('datePicker.selectMonth')}
             value={viewMonth}
             onChange={(e) => {
               setShouldFocusDayCell(false);
@@ -601,15 +621,15 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               isMobile ? 'min-h-[44px]' : 'h-8'
             }`}
           >
-            {MONTHS_ID.map((mName, idx) => (
-              <option key={mName} value={idx}>
-                {mName}
+            {MONTH_KEYS.map((mKey, idx) => (
+              <option key={mKey} value={idx}>
+                {t(mKey)}
               </option>
             ))}
           </select>
 
           <select
-            aria-label="Pilih tahun"
+            aria-label={t('datePicker.selectYear')}
             value={viewYear}
             onChange={(e) => {
               setShouldFocusDayCell(false);
@@ -630,7 +650,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         <button
           type="button"
           onClick={handleNextMonth}
-          aria-label="Bulan berikutnya"
+          aria-label={t('datePicker.nextMonth')}
           className={`shrink-0 flex items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-hover)] cursor-pointer transition-colors ${
             isMobile ? 'min-h-[44px] min-w-[44px]' : 'w-8 h-8'
           }`}
@@ -641,17 +661,17 @@ export const DatePicker: React.FC<DatePickerProps> = ({
 
       {/* Nama Hari (Senin - Minggu) */}
       <div className="grid grid-cols-7 gap-1 mb-1">
-        {WEEKDAYS_MON_FIRST.map((dayName) => (
+        {WEEKDAY_KEYS.map((dayKey) => (
           <div
-            key={dayName}
+            key={dayKey}
             className="text-center text-xs font-semibold text-[var(--app-text-muted)] py-1 select-none"
           >
-            {dayName}
+            {t(dayKey)}
           </div>
         ))}
       </div>
 
-      {/* Grid Tanggal */}
+      {/* Date Grid */}
       <div className="grid grid-cols-7 gap-1" role="grid">
         {calendarCells.map((cell) => {
           const isSelected = Boolean(value && cell.iso === value.trim());
@@ -692,7 +712,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         })}
       </div>
 
-      {/* Footer: Hari ini & Hapus */}
+      {/* Footer: Today & Delete */}
       <div className="mt-3 pt-2.5 border-t border-[var(--app-border)] flex items-center justify-between gap-2">
         <button
           type="button"
@@ -702,7 +722,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             isMobile ? 'min-h-[44px] px-3' : 'py-2 px-3'
           }`}
         >
-          Hari ini
+          {t('datePicker.today')}
         </button>
 
         {clearable && (
@@ -714,7 +734,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               isMobile ? 'min-h-[44px] px-4' : 'py-2 px-3'
             }`}
           >
-            Hapus
+            {t('common.delete')}
           </button>
         )}
       </div>
@@ -747,7 +767,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           onKeyDown={handleInputKeyDown}
           placeholder={placeholder}
           disabled={disabled}
-          aria-label={ariaLabel || label || 'Pemilih tanggal'}
+          aria-label={ariaLabel || label || t('datePicker.defaultAriaLabel')}
           aria-expanded={isOpen}
           aria-haspopup="dialog"
           autoComplete="off"
@@ -758,7 +778,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
           type="button"
           disabled={disabled}
           tabIndex={-1}
-          aria-label="Buka kalender"
+          aria-label={t('datePicker.openCalendar')}
           onClick={(e) => {
             e.stopPropagation();
             if (disabled) return;

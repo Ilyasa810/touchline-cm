@@ -72,6 +72,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
   ageReferenceDate,
   onSave,
 }) => {
+  const t = useT();
   const isAcademyLocked = lockCategoryToAcademy || initialCategory === 'ACADEMY' || playerToEdit?.category === 'ACADEMY';
 
   const [name, setName] = useState('');
@@ -145,11 +146,11 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setError('Nama pemain wajib diisi.');
+      setError(t('playerModal.errorNameRequired'));
       return;
     }
     if (!nationality.trim()) {
-      setError('Kebangsaan utama wajib diisi.');
+      setError(t('playerModal.errorNationalityRequired'));
       return;
     }
 
@@ -157,7 +158,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
     if (birthDate.trim()) {
       const check = parseBirthDateInput(birthDate.trim());
       if (check.error || !check.isoDate) {
-        setError(check.error || 'Tanggal lahir tidak valid.');
+        setError(check.error || t('playerModal.errorBirthDateInvalid'));
         return;
       }
       cleanBirthDate = check.isoDate;
@@ -205,8 +206,8 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
       onClose={onClose}
       closeDisabled={saving}
       maxWidthClass="md:max-w-lg"
-      title={playerToEdit ? 'Edit Data Pemain' : 'Tambah Pemain Baru'}
-      subtitle="Lengkapi profil posisi, kebangsaan, dan status kuota liga"
+      title={playerToEdit ? t('playerModal.titleEdit') : t('playerModal.titleAdd')}
+      subtitle={t('playerModal.subtitle')}
       icon={
         <div className="w-9 h-9 rounded-xl bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[var(--club-accent-text)] flex items-center justify-center shrink-0">
           <User className="w-4 h-4" />
@@ -221,7 +222,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('common.cancel')}
           </AppButton>
           <AppButton
             type="submit"
@@ -231,10 +232,10 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
             className="w-full sm:w-auto"
           >
             {saving
-              ? 'Menyimpan...'
+              ? t('common.saving')
               : playerToEdit
-              ? 'Perbarui Pemain'
-              : 'Simpan Pemain'}
+              ? t('playerModal.submitEdit')
+              : t('playerModal.submitAdd')}
           </AppButton>
         </div>
       }
@@ -243,7 +244,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
         <AppAlert
           tone="danger"
           icon={<AlertCircle className="w-4 h-4 text-rose-500" />}
-          title="Gagal Menyimpan Data Pemain:"
+          title={t('playerModal.errorTitle')}
         >
           <span className="font-mono text-xs break-words block leading-relaxed">
             {error}
@@ -252,26 +253,26 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
       )}
 
       <form id="player-modal-form" onSubmit={handleSubmit} className="space-y-4">
-          {/* Nama Pemain */}
+          {/* Player Name */}
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Nama Pemain
+              {t('playerModal.nameLabel')}
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: Bukayo Saka, William Saliba"
+              placeholder={t('playerModal.namePlaceholder')}
               className={APP_INPUT_CLS}
               required
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Posisi */}
+            {/* Position */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Posisi Utama
+                {t('playerModal.positionLabel')}
               </label>
               <select
                 value={position}
@@ -286,14 +287,14 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
               </select>
             </div>
 
-            {/* Kategori Skuad */}
+            {/* Squad Category */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Kategori Skuad
+                {t('playerModal.categoryLabel')}
               </label>
               {isAcademyLocked ? (
                 <div className="w-full min-h-[44px] sm:min-h-[40px] flex items-center bg-amber-500/10 border border-amber-500/35 rounded-xl px-3.5 text-sm text-amber-700 dark:text-amber-300 font-semibold">
-                  Akademi
+                  {t('squad.categoryAcademy')}
                 </div>
               ) : (
                 <select
@@ -301,29 +302,29 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
                   onChange={(e) => setCategory(e.target.value as PlayerCategory)}
                   className={`w-full ${APP_SELECT_CLS}`}
                 >
-                  <option value="FIRST_TEAM">Skuad Utama</option>
+                  <option value="FIRST_TEAM">{t('squad.categoryFirstTeam')}</option>
                   <option value="U21">U21</option>
                 </select>
               )}
             </div>
 
-            {/* Tanggal Lahir (Opsional) */}
+            {/* Birth Date (Optional) */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Tanggal Lahir (Opsional)
+                {t('playerModal.birthDateOptional')}
               </label>
               <DatePicker
                 value={birthDate}
                 onChange={(iso) => setBirthDate(iso)}
                 maxDate={todayIso}
                 clearable={true}
-                label="Tanggal Lahir"
-                ariaLabel="Tanggal Lahir"
+                label={t('playerModal.birthDateLabel')}
+                ariaLabel={t('playerModal.birthDateLabel')}
               />
             </div>
           </div>
 
-          {/* Info / Peringatan Tanggal Lahir */}
+          {/* Birth Date Info / Warning */}
           {parsedBirthCheck?.error && (
             <AppAlert
               tone="danger"
@@ -349,12 +350,17 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
               )}
               <div>
                 <span className="tabular-nums">
-                  Usia terhitung: <strong className="text-[var(--app-text)]">{calculatedPreviewAge} th</strong> (acuan{' '}
-                  {formatBirthDateDisplay(ageReferenceDate)})
+                  {t('playerModal.ageComputedPrefix')}{' '}
+                  <strong className="text-[var(--app-text)]">
+                    {t('playerModal.ageValue', { age: calculatedPreviewAge })}
+                  </strong>{' '}
+                  {t('playerModal.ageReference', {
+                    date: formatBirthDateDisplay(ageReferenceDate),
+                  })}
                 </span>
                 {hasOutOfRangeAgeWarning && (
                   <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
-                    Peringatan: Usia pemain di bawah 14 atau di atas 50 tahun (data tetap boleh disimpan).
+                    {t('playerModal.ageWarning')}
                   </p>
                 )}
               </div>
@@ -366,51 +372,55 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
             playerToEdit.age !== null &&
             playerToEdit.age !== undefined && (
               <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text-muted)]">
-                Data lama saat ini memakai <strong className="text-[var(--app-text)]">usia manual ({playerToEdit.age} th)</strong>. Isi tanggal lahir di atas untuk beralih ke perhitungan usia otomatis.
+                {t('playerModal.legacyAgePrefix')}{' '}
+                <strong className="text-[var(--app-text)]">
+                  {t('playerModal.legacyAgeManual', { age: playerToEdit.age })}
+                </strong>
+                {t('playerModal.legacyAgeSuffix')}
               </div>
             )}
 
-          {/* Musim Bergabung & Klub Asal (Opsional) */}
+          {/* Joined Season & Previous Club (Optional) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Musim Bergabung (Opsional)
+                {t('playerModal.joinedSeasonOptional')}
               </label>
               <input
                 type="text"
                 value={joinedSeason}
                 onChange={(e) => setJoinedSeason(e.target.value)}
-                placeholder="Contoh: 26/27"
+                placeholder={t('playerModal.joinedSeasonPlaceholder')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Klub Asal (Opsional)
+                {t('playerModal.previousClubOptional')}
               </label>
               <input
                 type="text"
                 value={previousClub}
                 onChange={(e) => setPreviousClub(e.target.value)}
-                placeholder="Contoh: Ajax, Sporting CP"
+                placeholder={t('playerModal.previousClubPlaceholder')}
                 className={APP_INPUT_CLS}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {/* Kebangsaan */}
+            {/* Nationality */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Kebangsaan Utama
+                {t('playerModal.nationalityLabel')}
               </label>
               <input
                 type="text"
                 list="nationalities-list"
                 value={nationality}
                 onChange={(e) => setNationality(e.target.value)}
-                placeholder="Contoh: Inggris"
+                placeholder={t('playerModal.nationalityPlaceholder')}
                 className={APP_INPUT_CLS}
                 required
               />
@@ -421,33 +431,33 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
               </datalist>
             </div>
 
-            {/* Kebangsaan Kedua */}
+            {/* Second Nationality */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Kebangsaan Ke-2 (Opsional)
+                {t('playerModal.secondaryNationalityLabel')}
               </label>
               <input
                 type="text"
                 list="nationalities-list"
                 value={secondaryNationality}
                 onChange={(e) => setSecondaryNationality(e.target.value)}
-                placeholder="Misal: Prancis, Nigeria"
+                placeholder={t('playerModal.secondaryNationalityPlaceholder')}
                 className={APP_INPUT_CLS}
               />
             </div>
           </div>
 
-          {/* Status Pemain */}
+          {/* Player Status */}
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Status Homegrown / EU
+              {t('playerModal.statusLabel')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                { val: 'HGC', label: 'HGC', desc: 'Club-Trained' },
-                { val: 'HGN', label: 'HGN', desc: 'Nation-Trained' },
-                { val: 'EU', label: 'EU', desc: 'Paspor Eropa' },
-                { val: 'NON_EU', label: 'Non-EU', desc: 'Luar Eropa' },
+                { val: 'HGC', label: 'HGC', desc: t('playerModal.statusDescHgc') },
+                { val: 'HGN', label: 'HGN', desc: t('playerModal.statusDescHgn') },
+                { val: 'EU', label: 'EU', desc: t('playerModal.statusDescEu') },
+                { val: 'NON_EU', label: 'Non-EU', desc: t('playerModal.statusDescNonEu') },
               ].map((item) => {
                 const isSelected = status === item.val;
                 return (
@@ -469,59 +479,59 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
             </div>
           </div>
 
-          {/* Tanggal Naik Status HGN/HGC */}
+          {/* HGN/HGC Status Promotion Date */}
           <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-3">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-[var(--club-accent-text)]" />
               <label className="text-xs font-semibold text-[var(--app-text)] uppercase tracking-wider">
-                Jadwal Naik Status Homegrown (Opsional)
+                {t('playerModal.promotionSection')}
               </label>
             </div>
             <p className="text-xs text-[var(--app-text-muted)]">
-              Digunakan untuk pemain muda yang sedang menyelesaikan 3 tahun binaan sebelum usia 21 tahun.
+              {t('playerModal.promotionHint')}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <span className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                  Tanggal Target Naik Status:
+                  {t('playerModal.promotionDateLabel')}:
                 </span>
                 <DatePicker
                   value={statusPromotionDate}
                   onChange={(iso) => setStatusPromotionDate(iso)}
                   clearable={true}
                   size="sm"
-                  label="Tanggal Target Naik Status"
-                  ariaLabel="Tanggal Target Naik Status"
+                  label={t('playerModal.promotionDateLabel')}
+                  ariaLabel={t('playerModal.promotionDateLabel')}
                 />
               </div>
 
               <div>
                 <span className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                  Status Baru Saat Tanggal Tercapai:
+                  {t('playerModal.promotionStatusLabel')}:
                 </span>
                 <select
                   value={targetStatusOnPromotion}
                   onChange={(e) => setTargetStatusOnPromotion(e.target.value as 'HGN' | 'HGC')}
                   className={`w-full ${APP_SELECT_CLS} bg-[var(--app-surface)]`}
                 >
-                  <option value="HGC">HGC (Homegrown Club)</option>
-                  <option value="HGN">HGN (Homegrown Nation)</option>
+                  <option value="HGC">{t('playerModal.promotionOptionHgc')}</option>
+                  <option value="HGN">{t('playerModal.promotionOptionHgn')}</option>
                 </select>
               </div>
             </div>
           </div>
 
-          {/* Catatan Pemain */}
+          {/* Player Notes */}
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Catatan Pemain (Opsional)
+              {t('playerModal.notesOptional')}
             </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Misal: Dalam masa pinjaman, klausul rilis, potensi tinggi"
+              placeholder={t('playerModal.notesPlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>

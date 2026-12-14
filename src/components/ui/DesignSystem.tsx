@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { MODULE_GROUP_ACCENTS, type ModuleGroupId } from '../../types/navigation';
 import type { ClubHeroPattern, ClubIdentity } from '../../types';
+import { useT } from '../../context/LanguageContext';
 
 export type CategoryTone =
   | 'club'
@@ -811,8 +812,10 @@ export const AppSkeleton: React.FC<{ className?: string }> = ({
 
 export const Skeleton = AppSkeleton;
 
-export const WorkspaceSkeleton: React.FC<{ label?: string }> = ({ label }) => (
-  <div className="space-y-[var(--space-24)]" aria-busy="true" aria-label={label || 'Memuat data'}>
+export const WorkspaceSkeleton: React.FC<{ label?: string }> = ({ label }) => {
+  const t = useT();
+  return (
+  <div className="space-y-[var(--space-24)]" aria-busy="true" aria-label={label || t('skeleton.loadingData')}>
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--space-12)]">
       <div className="space-y-[var(--space-8)]">
         <AppSkeleton className="h-7 w-44 sm:w-52" />
@@ -839,16 +842,19 @@ export const WorkspaceSkeleton: React.FC<{ label?: string }> = ({ label }) => (
       <AppSkeleton className="h-14 w-full" />
     </div>
   </div>
-);
+  );
+};
 
 export const ListSkeleton: React.FC<{ rows?: number; label?: string }> = ({
   rows = 5,
-  label = 'Memuat daftar',
-}) => (
+  label,
+}) => {
+  const t = useT();
+  return (
   <div
     className={`${APP_CARD_CLS} p-[var(--space-16)] space-y-[var(--space-12)]`}
     aria-busy="true"
-    aria-label={label}
+    aria-label={label || t('skeleton.loadingList')}
   >
     {Array.from({ length: rows }).map((_, i) => (
       <div key={i} className="flex items-center justify-between gap-[var(--space-12)] py-[var(--space-4)]">
@@ -860,7 +866,8 @@ export const ListSkeleton: React.FC<{ rows?: number; label?: string }> = ({
       </div>
     ))}
   </div>
-);
+  );
+};
 
 /* ==========================================================================
    Consolidated Core Primitives: Card, KpiCard, SectionHeader, Input, Toggle,
@@ -1489,6 +1496,7 @@ export const ColumnVisibilityControl: React.FC<ColumnVisibilityControlProps> = (
   onReset,
   hiddenCount = 0,
 }) => {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -1535,7 +1543,7 @@ export const ColumnVisibilityControl: React.FC<ColumnVisibilityControlProps> = (
         }`}
       >
         <Columns3 className="w-3.5 h-3.5 shrink-0" />
-        <span>Kolom</span>
+        <span>{t('tableControls.columns')}</span>
         {hiddenCount > 0 && (
           <span className="text-[11px] opacity-85 tabular-nums">
             ({toggleable.length - hiddenCount}/{toggleable.length})
@@ -1551,7 +1559,7 @@ export const ColumnVisibilityControl: React.FC<ColumnVisibilityControlProps> = (
         >
           <div className="flex items-center justify-between px-2 py-1.5 border-b border-[var(--app-border)] mb-1">
             <span className="text-xs font-bold text-[var(--app-text)]">
-              Tampilkan Kolom
+              {t('tableControls.showColumns')}
             </span>
             {hiddenCount > 0 && (
               <button
@@ -1560,7 +1568,7 @@ export const ColumnVisibilityControl: React.FC<ColumnVisibilityControlProps> = (
                 className="text-xs font-semibold text-[var(--club-accent-text)] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Reset</span>
+                <span>{t('common.reset')}</span>
               </button>
             )}
           </div>
@@ -1605,7 +1613,9 @@ export interface ActionMenuItem {
 export const ResponsiveActionMenu: React.FC<{
   items: ActionMenuItem[];
   ariaLabel?: string;
-}> = ({ items, ariaLabel = 'Menu aksi' }) => {
+}> = ({ items, ariaLabel }) => {
+  const t = useT();
+  const resolvedAriaLabel = ariaLabel ?? t('tableControls.actionMenu');
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -1645,7 +1655,7 @@ export const ResponsiveActionMenu: React.FC<{
           e.stopPropagation();
           setOpen((p) => !p);
         }}
-        aria-label={ariaLabel}
+        aria-label={resolvedAriaLabel}
         aria-expanded={open}
         aria-haspopup="menu"
         className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl bg-[var(--app-surface-2)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] transition-colors cursor-pointer"
@@ -1705,18 +1715,21 @@ export const LoadMoreControls: React.FC<LoadMoreControlsProps> = ({
   visibleCount,
   step = 20,
   onLoadMore,
-  itemLabel = 'entri',
+  itemLabel,
 }) => {
+  const t = useT();
   if (totalCount <= visibleCount) return null;
   const shown = Math.min(visibleCount, totalCount);
   const remaining = totalCount - shown;
   const nextBatch = Math.min(step, remaining);
+  const resolvedItemLabel = itemLabel ?? t('tableControls.entryLabel');
 
   return (
     <div className="px-4 py-3 border-t border-[var(--app-border)] bg-[var(--app-surface-2)]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
-        Menampilkan <strong className="text-[var(--app-text)]">{shown}</strong> dari{' '}
-        <strong className="text-[var(--app-text)]">{totalCount}</strong> {itemLabel}
+        {t('tableControls.showing')} <strong className="text-[var(--app-text)]">{shown}</strong>{' '}
+        {t('tableControls.of')}{' '}
+        <strong className="text-[var(--app-text)]">{totalCount}</strong> {resolvedItemLabel}
       </span>
       <div className="flex items-center gap-2">
         <AppButton
@@ -1727,7 +1740,7 @@ export const LoadMoreControls: React.FC<LoadMoreControlsProps> = ({
           className="w-full sm:w-auto"
         >
           <ChevronDown className="w-3.5 h-3.5" />
-          <span>Muat lagi (+{nextBatch})</span>
+          <span>{t('tableControls.loadMore', { count: nextBatch })}</span>
         </AppButton>
         {remaining > step && (
           <AppButton
@@ -1736,7 +1749,9 @@ export const LoadMoreControls: React.FC<LoadMoreControlsProps> = ({
             size="sm"
             onClick={() => onLoadMore(totalCount)}
           >
-            <span>Semua ({totalCount})</span>
+            <span>
+              {t('common.all')} ({totalCount})
+            </span>
           </AppButton>
         )}
       </div>
@@ -1760,6 +1775,7 @@ export const ResponsiveFilterControls: React.FC<ResponsiveFilterDrawerProps> = (
   children,
   className = '',
 }) => {
+  const t = useT();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -1785,7 +1801,7 @@ export const ResponsiveFilterControls: React.FC<ResponsiveFilterDrawerProps> = (
           }`}
         >
           <SlidersHorizontal className="w-4 h-4 shrink-0" />
-          <span>Filter</span>
+          <span>{t('tableControls.filter')}</span>
           {activeFilterCount > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-[var(--club-primary)] text-[var(--club-primary-fg)] text-[10px] font-extrabold leading-none tabular-nums">
               {activeFilterCount}
@@ -1798,7 +1814,7 @@ export const ResponsiveFilterControls: React.FC<ResponsiveFilterDrawerProps> = (
             onClick={onResetFilters}
             className="min-h-[44px] px-2.5 text-xs font-semibold text-[var(--club-accent-text)] cursor-pointer"
           >
-            Reset
+            {t('common.reset')}
           </button>
         )}
       </div>
@@ -1816,7 +1832,7 @@ export const ResponsiveFilterControls: React.FC<ResponsiveFilterDrawerProps> = (
             className="app-backdrop-in fixed inset-0 z-50 md:hidden bg-black/60 backdrop-blur-xs flex items-end justify-center"
             role="dialog"
             aria-modal="true"
-            aria-label="Filter Daftar"
+            aria-label={t('tableControls.filterList')}
             onClick={(e) => {
               if (e.target === e.currentTarget) setMobileOpen(false);
             }}
@@ -1826,13 +1842,13 @@ export const ResponsiveFilterControls: React.FC<ResponsiveFilterDrawerProps> = (
                 <div className="flex items-center gap-2">
                   <SlidersHorizontal className="w-4 h-4 text-[var(--club-accent-text)]" />
                   <h3 className="text-sm font-bold text-[var(--app-text)]">
-                    Filter &amp; Urutan
+                    {t('tableControls.filterAndSort')}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}
-                  aria-label="Tutup filter"
+                  aria-label={t('tableControls.closeFilter')}
                   className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -1851,7 +1867,7 @@ export const ResponsiveFilterControls: React.FC<ResponsiveFilterDrawerProps> = (
                       setMobileOpen(false);
                     }}
                   >
-                    Reset
+                    {t('common.reset')}
                   </AppButton>
                 ) : (
                   <div />
@@ -1861,7 +1877,7 @@ export const ResponsiveFilterControls: React.FC<ResponsiveFilterDrawerProps> = (
                   variant="primary"
                   onClick={() => setMobileOpen(false)}
                 >
-                  Terapkan
+                  {t('tableControls.apply')}
                 </AppButton>
               </div>
             </div>
@@ -1997,16 +2013,18 @@ export const TableDensityControl: React.FC<TableDensityControlProps> = ({
   density,
   onChange,
   className = '',
-}) => (
+}) => {
+  const t = useT();
+  return (
   <div
     role="group"
-    aria-label="Kerapatan baris tabel"
+    aria-label={t('tableControls.rowDensity')}
     className={`hidden md:inline-flex items-center p-0.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] shrink-0 ${className}`}
   >
     {(
       [
-        { id: 'comfortable' as TableDensity, label: 'Nyaman' },
-        { id: 'compact' as TableDensity, label: 'Padat' },
+        { id: 'comfortable' as TableDensity, label: t('tableControls.comfortable') },
+        { id: 'compact' as TableDensity, label: t('tableControls.compact') },
       ]
     ).map((opt) => {
       const active = density === opt.id;
@@ -2027,7 +2045,8 @@ export const TableDensityControl: React.FC<TableDensityControlProps> = ({
       );
     })}
   </div>
-);
+  );
+};
 
 /**
  * Compact Hero Band for Operational Pages (Module Accent, Icon, Title, Subtitle, Actions, 3 Key Numbers)
@@ -2100,6 +2119,7 @@ export const PageHero: React.FC<PageHeroProps> = ({
   footer,
   className = '',
 }) => {
+  const t = useT();
   const accent = MODULE_GROUP_ACCENTS[moduleGroup] ?? MODULE_GROUP_ACCENTS.squad;
   const patternStyle = getHeroPatternStyle(identity?.heroPattern);
 
@@ -2149,7 +2169,7 @@ export const PageHero: React.FC<PageHeroProps> = ({
         <div className="space-y-[var(--space-8)] min-w-0">
           {breadcrumbs && breadcrumbs.length > 0 && (
             <nav
-              aria-label="Breadcrumb"
+              aria-label={t('common.breadcrumb')}
               className="flex flex-wrap items-center gap-[var(--space-4)] text-[length:var(--fs-xs)] font-semibold text-[var(--app-text-muted)]"
             >
               {breadcrumbs.map((crumb, idx) => {
@@ -2193,7 +2213,7 @@ export const PageHero: React.FC<PageHeroProps> = ({
               <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-[var(--r2)] bg-[var(--bg-level-3)] border border-[var(--app-border)] flex items-center justify-center shrink-0 overflow-hidden p-1 shadow-[var(--shadow-sm)]">
                 <img
                   src={identity.logoDataUrl}
-                  alt={clubName ? `Logo ${clubName}` : 'Logo klub'}
+                  alt={clubName ? `${t('common.clubLogo')} ${clubName}` : t('common.clubLogo')}
                   className="w-full h-full object-contain"
                 />
               </div>
@@ -2457,6 +2477,7 @@ export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
   children,
   closeDisabled = false,
 }) => {
+  const t = useT();
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -2508,7 +2529,7 @@ export const ResponsiveModal: React.FC<ResponsiveModalProps> = ({
             type="button"
             disabled={closeDisabled}
             onClick={onClose}
-            aria-label="Tutup dialog"
+            aria-label={t('tableControls.closeDialog')}
             className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer shrink-0 disabled:opacity-40"
           >
             <X className="w-5 h-5" />
@@ -2557,6 +2578,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   footer,
   children,
 }) => {
+  const t = useT();
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -2607,7 +2629,7 @@ export const Drawer: React.FC<DrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup panel"
+            aria-label={t('tableControls.closePanel')}
             className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-[var(--r)] text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--bg-level-3)] transition-colors duration-[var(--dur-fast)] cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
