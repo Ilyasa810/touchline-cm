@@ -25,6 +25,7 @@ import {
   Check,
   AlertCircle,
 } from 'lucide-react';
+import { useT } from '../context/LanguageContext';
 import {
   APP_SELECT_CLS,
   ActionMenuItem,
@@ -87,6 +88,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
   onDeletePlayer,
   onPromotePlayer,
 }) => {
+  const t = useT();
   const [searchQuery, setSearchQuery] = useState('');
   const [positionFilter, setPositionFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -95,29 +97,29 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
 
   const columns: ColumnDef[] = useMemo(() => {
     const base: ColumnDef[] = [
-      { id: 'name', label: 'Nama Pemain', locked: true },
-      { id: 'position', label: 'Posisi' },
+      { id: 'name', label: t('squad.columns.name'), locked: true },
+      { id: 'position', label: t('squad.columns.position') },
     ];
     if (category === 'U21') {
-      base.push({ id: 'category', label: 'Kategori' });
+      base.push({ id: 'category', label: t('squad.columns.category') });
     }
     base.push(
-      { id: 'age', label: 'Usia' },
-      { id: 'joinedSeason', label: 'Musim Gabung' },
-      { id: 'previousClub', label: 'Klub Asal' },
-      { id: 'nationality', label: 'Kebangsaan' },
-      { id: 'status', label: 'Status Kuota' },
-      { id: 'promotionDate', label: 'Tanggal Naik Status' }
+      { id: 'age', label: t('squad.columns.age') },
+      { id: 'joinedSeason', label: t('squad.columns.joinedSeason') },
+      { id: 'previousClub', label: t('squad.columns.previousClub') },
+      { id: 'nationality', label: t('squad.columns.nationality') },
+      { id: 'status', label: t('squad.columns.status') },
+      { id: 'promotionDate', label: t('squad.columns.promotionDate') }
     );
     if (category === 'ACADEMY') {
-      base.push({ id: 'eligibility', label: 'Bisa Dipromosikan' });
+      base.push({ id: 'eligibility', label: t('youth.columnEligibility') });
     }
     base.push(
-      { id: 'notes', label: 'Catatan' },
-      { id: 'actions', label: 'Aksi', locked: true }
+      { id: 'notes', label: t('squad.columns.notes') },
+      { id: 'actions', label: t('squad.columns.actions'), locked: true }
     );
     return base;
-  }, [category]);
+  }, [category, t]);
 
   const { isVisible, toggleColumn, resetColumns, hiddenCount } =
     useColumnVisibility(`youth_${category.toLowerCase()}`, columns);
@@ -159,7 +161,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
     if (!onUpdateU21AgeLimit) return;
     const parsed = parseInt(ageLimitDraft.trim(), 10);
     if (isNaN(parsed) || parsed < 10 || parsed > 40) {
-      setAgeLimitError('Batas usia U21 harus berupa angka antara 10 hingga 40.');
+      setAgeLimitError(t('youth.errAgeLimitRange'));
       return;
     }
     setSavingAgeLimit(true);
@@ -177,7 +179,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
     if (!onUpdateAcademyMinPromotionAge) return;
     const parsed = parseInt(academyMinAgeDraft.trim(), 10);
     if (isNaN(parsed) || parsed < 10 || parsed > 30) {
-      setAcademyAgeError('Usia minimal promosi Akademi harus berupa angka antara 10 hingga 30.');
+      setAcademyAgeError(t('youth.errAcademyAgeRange'));
       return;
     }
     setSavingAcademyAge(true);
@@ -196,7 +198,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
     if (!rawBirth || !isValidIsoDate(rawBirth)) {
       return {
         canPromote: false,
-        reason: 'Isi tanggal lahir dulu',
+        reason: t('youth.eligibilityNoBirthDate'),
         statusType: 'NO_BIRTHDATE' as const,
       };
     }
@@ -204,14 +206,14 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
     if (ageOnRef === null) {
       return {
         canPromote: false,
-        reason: 'Isi tanggal lahir dulu',
+        reason: t('youth.eligibilityNoBirthDate'),
         statusType: 'NO_BIRTHDATE' as const,
       };
     }
     if (ageOnRef >= academyMinPromotionAge) {
       return {
         canPromote: true,
-        reason: `Bisa (${ageOnRef} th)`,
+        reason: t('youth.eligibilityEligible', { age: ageOnRef }),
         statusType: 'ELIGIBLE' as const,
       };
     }
@@ -219,7 +221,10 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
     const eligibleDisplay = eligibleIso ? formatBirthDateDisplay(eligibleIso) : '-';
     return {
       canPromote: false,
-      reason: `Cukup umur ${academyMinPromotionAge} pada ${eligibleDisplay}`,
+      reason: t('youth.eligibilityTooYoung', {
+        min: academyMinPromotionAge,
+        date: eligibleDisplay,
+      }),
       statusType: 'TOO_YOUNG' as const,
     };
   };
@@ -317,28 +322,28 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
       case 'HGC':
         return (
           <Badge tone="success">
-            <span>HGC</span>
-            <span className="opacity-80 font-normal">(Club)</span>
+            <span>{t('squad.statusHgc')}</span>
+            <span className="opacity-80 font-normal">{t('squad.statusClubSuffix')}</span>
           </Badge>
         );
       case 'HGN':
         return (
           <Badge tone="facilities">
-            <span>HGN</span>
-            <span className="opacity-80 font-normal">(Nation)</span>
+            <span>{t('squad.statusHgn')}</span>
+            <span className="opacity-80 font-normal">{t('squad.statusNationSuffix')}</span>
           </Badge>
         );
       case 'EU':
-        return <Badge tone="info">EU</Badge>;
+        return <Badge tone="info">{t('squad.statusEu')}</Badge>;
       case 'NON_EU':
-        return <Badge tone="events">Non-EU</Badge>;
+        return <Badge tone="events">{t('squad.statusNonEu')}</Badge>;
     }
   };
 
   const getCategoryLabel = (cat: PlayerCategory) => {
-    if (cat === 'FIRST_TEAM') return 'Skuad Utama';
-    if (cat === 'U21') return 'U21';
-    return 'Akademi';
+    if (cat === 'FIRST_TEAM') return t('squad.categoryFirstTeam');
+    if (cat === 'U21') return t('squad.categoryU21');
+    return t('squad.categoryAcademy');
   };
 
   const getCategoryBadgeTone = (cat: PlayerCategory): CategoryTone => {
@@ -361,9 +366,9 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
       {/* Compact PageHero */}
       <PageHero
         breadcrumbs={[
-          { label: 'Skuad' },
+          { label: t('youth.breadcrumb') },
           { label: title },
-          { label: `Musim ${currentSeason.seasonYear}` },
+          { label: t('youth.seasonBreadcrumb', { season: currentSeason.seasonYear }) },
         ]}
         moduleGroup="squad"
         icon={
@@ -373,12 +378,12 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
             <Users className="w-5 h-5" />
           )
         }
-        eyebrow={`Skuad · Musim ${currentSeason.seasonYear}`}
+        eyebrow={t('youth.eyebrow', { season: currentSeason.seasonYear })}
         title={title}
         subtitle={
           category === 'ACADEMY'
-            ? `Pantau perkembangan pemain Akademi, kelayakan promosi minimal ${academyMinPromotionAge} th, dan jadwal naik status Homegrown.`
-            : `Pantau pemain muda (batas usia ≤ ${u21AgeLimit} th), kategori U21, dan jadwal kenaikan status binaan klub.`
+            ? t('youth.subtitleAcademy', { age: academyMinPromotionAge })
+            : t('youth.subtitleU21', { age: u21AgeLimit })
         }
         actions={
           <Button
@@ -388,20 +393,20 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
             className="w-full sm:w-auto shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Tambah {title}</span>
+            <span>{t('youth.addPlayer', { title })}</span>
           </Button>
         }
       />
 
       {/* Ringkasan KPI Kategori */}
-      <section aria-label={`Ringkasan ${title}`}>
+      <section aria-label={t('youth.kpiSectionAria', { title })}>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--space-12)]">
           <StaggerItem index={0}>
             <KpiCard
               accentCategory="squad"
-              label={`Total Pemain ${title}`}
+              label={t('youth.kpiTotal', { title })}
               numericValue={categoryPlayers.length}
-              hint={`Acuan: ${formatBirthDateDisplay(ageReferenceDate)}`}
+              hint={t('youth.kpiReference', { date: formatBirthDateDisplay(ageReferenceDate) })}
               icon={
                 category === 'ACADEMY' ? (
                   <GraduationCap className="w-4 h-4" />
@@ -415,9 +420,9 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
           <StaggerItem index={1}>
             <KpiCard
               accentCategory="success"
-              label="Jadwal Naik Status HG"
+              label={t('youth.kpiPromotionSchedule')}
               numericValue={upcomingPromotions.length}
-              hint="Terjadwal ke HGN / HGC"
+              hint={t('youth.kpiPromotionHint')}
               icon={<Sparkles className="w-4 h-4" />}
               iconCategory="success"
             />
@@ -426,18 +431,18 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
             {category === 'ACADEMY' ? (
               <KpiCard
                 accentCategory="club"
-                label="Siap Dipromosikan"
+                label={t('youth.kpiEligible')}
                 numericValue={eligibleAcademyCount}
-                hint={`Usia ≥ ${academyMinPromotionAge} th`}
+                hint={t('youth.kpiEligibleHint', { age: academyMinPromotionAge })}
                 icon={<ArrowUpRight className="w-4 h-4" />}
                 iconCategory="club"
               />
             ) : (
               <KpiCard
                 accentCategory="club"
-                label="Batas Usia U21"
-                value={`≤ ${u21AgeLimit} th`}
-                hint="Tersimpan per save"
+                label={t('youth.kpiAgeLimit')}
+                value={t('youth.kpiAgeLimitValue', { age: u21AgeLimit })}
+                hint={t('youth.kpiSavedPerSave')}
                 icon={<Calendar className="w-4 h-4" />}
                 iconCategory="club"
               />
@@ -450,16 +455,16 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
       <Card padding="md" className="space-y-[var(--space-12)]">
         <SectionHeader
           compact
-          title="Jadwal Naik Status Homegrown yang Akan Datang"
+          title={t('youth.promotionSectionTitle')}
           icon={<Sparkles className="w-4 h-4" />}
           category="squad"
-          badge={<Badge tone="neutral" pill>{upcomingPromotions.length} Terjadwal</Badge>}
+          badge={<Badge tone="neutral" pill>{t('youth.promotionCount', { count: upcomingPromotions.length })}</Badge>}
           className="pb-[var(--space-8)] border-b border-[var(--app-border)]"
         />
 
         {upcomingPromotions.length === 0 ? (
           <p className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)] italic py-[var(--space-8)] break-words">
-            Belum ada pemain {title} dengan jadwal tanggal naik status Homegrown (HGN/HGC). Anda dapat mengatur tanggal naik status saat menambah atau mengedit pemain.
+            {t('youth.promotionEmpty', { title })}
           </p>
         ) : (
           <div className="flex items-center gap-[var(--space-12)] overflow-x-auto py-[var(--space-4)] scrollbar-none">
@@ -497,7 +502,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
             {/* Batas usia U21 */}
             <div className="flex items-center gap-[var(--space-8)] flex-wrap">
               <span className="text-[var(--app-text-secondary)] font-semibold">
-                Batas usia U21:
+                {t('youth.ageLimitLabel')}
               </span>
               <Input
                 type="number"
@@ -508,11 +513,11 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                 value={ageLimitDraft}
                 onChange={(e) => setAgeLimitDraft(e.target.value)}
                 disabled={savingAgeLimit}
-                aria-label="Batas usia U21"
+                aria-label={t('youth.ageLimitAria')}
                 containerClassName="w-16"
                 className="text-center font-bold tabular-nums"
               />
-              <span className="text-[var(--app-text-muted)]">tahun (tersimpan per save)</span>
+              <span className="text-[var(--app-text-muted)]">{t('youth.ageLimitUnit')}</span>
               {Number(ageLimitDraft) !== u21AgeLimit && (
                 <Button
                   type="button"
@@ -522,7 +527,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                   disabled={savingAgeLimit}
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{savingAgeLimit ? 'Menyimpan...' : 'Simpan'}</span>
+                  <span>{savingAgeLimit ? t('youth.saving') : t('youth.save')}</span>
                 </Button>
               )}
             </div>
@@ -532,8 +537,8 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
               <div
                 title={
                   onlyU21Category
-                    ? 'Nonaktifkan "Hanya yang berkategori U21" untuk menyertakan Akademi'
-                    : 'Tampilkan juga pemain Akademi dengan usia ≤ batas usia U21'
+                    ? t('youth.includeAcademyHintOn')
+                    : t('youth.includeAcademyHintOff')
                 }
                 className={`min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-[var(--space-8)] px-[var(--space-12)] py-[var(--space-4)] rounded-[var(--r)] border border-[var(--app-border)] bg-[var(--bg-level-3)] ${
                   onlyU21Category ? 'opacity-45' : ''
@@ -544,10 +549,10 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                   checked={includeAcademy}
                   disabled={onlyU21Category}
                   onChange={setIncludeAcademy}
-                  ariaLabel="Sertakan Akademi"
+                  ariaLabel={t('youth.includeAcademyAria')}
                 />
                 <span className="text-[length:var(--fs-xs)] font-semibold text-[var(--app-text)]">
-                  Sertakan Akademi
+                  {t('youth.includeAcademy')}
                 </span>
               </div>
 
@@ -555,17 +560,20 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                 active={onlyU21Category}
                 onClick={() => setOnlyU21Category((prev) => !prev)}
               >
-                Hanya yang berkategori U21
+                {t('youth.onlyU21')}
               </Chip>
             </div>
           </div>
 
           <div className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)] leading-relaxed break-words">
             {onlyU21Category
-              ? 'Menampilkan hanya pemain yang kategorinya diatur ke U21.'
-              : `Menampilkan pemain berusia ≤ ${u21AgeLimit} th dari Skuad Utama & U21${
-                  includeAcademy ? ' + Akademi' : ''
-                } (pemain tanpa tanggal lahir/usia manual hanya tampil jika berkategori U21).`}
+              ? t('youth.onlyU21Description')
+              : t('youth.u21SourceDescription', {
+                  age: u21AgeLimit,
+                  academySuffix: includeAcademy
+                    ? t('youth.u21SourceDescriptionWithAcademy')
+                    : '',
+                })}
           </div>
 
           {ageLimitError && (
@@ -584,7 +592,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--space-12)]">
             <div className="flex items-center gap-[var(--space-8)] flex-wrap">
               <span className="text-[var(--app-text-secondary)] font-semibold">
-                Usia minimal promosi ke Tim Utama:
+                {t('youth.academyMinAgeLabel')}
               </span>
               <Input
                 type="number"
@@ -595,11 +603,11 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                 value={academyMinAgeDraft}
                 onChange={(e) => setAcademyMinAgeDraft(e.target.value)}
                 disabled={savingAcademyAge}
-                aria-label="Usia minimal promosi akademi"
+                aria-label={t('youth.academyMinAgeAria')}
                 containerClassName="w-16"
                 className="text-center font-bold tabular-nums"
               />
-              <span className="text-[var(--app-text-muted)]">tahun (tersimpan per save)</span>
+              <span className="text-[var(--app-text-muted)]">{t('youth.ageLimitUnit')}</span>
               {Number(academyMinAgeDraft) !== academyMinPromotionAge && (
                 <Button
                   type="button"
@@ -609,14 +617,16 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                   disabled={savingAcademyAge}
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{savingAcademyAge ? 'Menyimpan...' : 'Simpan'}</span>
+                  <span>{savingAcademyAge ? t('youth.saving') : t('youth.save')}</span>
                 </Button>
               )}
             </div>
           </div>
 
           <div className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)] leading-relaxed break-words">
-            Dihitung dari tanggal lahir pemain pada tanggal acuan usia musim ini ({formatBirthDateDisplay(ageReferenceDate)}). Pemain yang dipromosikan berpindah ke Skuad Utama dengan tanda Lulusan Akademi.
+            {t('youth.academyMinAgeDescription', {
+              date: formatBirthDateDisplay(ageReferenceDate),
+            })}
           </div>
 
           {academyAgeError && (
@@ -646,7 +656,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             leftIcon={<Search className="w-4 h-4" />}
-            placeholder={`Cari nama pemain ${title}, kebangsaan, atau posisi...`}
+            placeholder={t('youth.searchPlaceholder', { title })}
             containerClassName="flex-1"
           />
 
@@ -661,7 +671,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
             >
               <span className="text-[var(--app-text-muted)] shrink-0 flex items-center gap-[var(--space-4)] text-[length:var(--fs-xs)] font-medium">
                 <Filter className="w-3.5 h-3.5" />
-                Filter:
+                {t('youth.filterLabel')}
               </span>
 
               <select
@@ -669,11 +679,11 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className={`${APP_SELECT_CLS} w-full md:w-auto`}
               >
-                <option value="ALL">Semua Status</option>
-                <option value="HGC">HGC</option>
-                <option value="HGN">HGN</option>
-                <option value="EU">EU</option>
-                <option value="NON_EU">Non-EU</option>
+                <option value="ALL">{t('youth.allStatuses')}</option>
+                <option value="HGC">{t('squad.statusHgc')}</option>
+                <option value="HGN">{t('squad.statusHgn')}</option>
+                <option value="EU">{t('squad.statusEu')}</option>
+                <option value="NON_EU">{t('squad.statusNonEu')}</option>
               </select>
 
               <select
@@ -681,8 +691,8 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                 onChange={(e) => setPositionFilter(e.target.value)}
                 className={`${APP_SELECT_CLS} w-full md:w-auto`}
               >
-                <option value="ALL">Semua Posisi</option>
-                <option value="GK">Kiper (GK)</option>
+                <option value="ALL">{t('youth.allPositions')}</option>
+                <option value="GK">{t('squad.positions.gk')}</option>
                 <option value="CB">CB</option>
                 <option value="LB">LB</option>
                 <option value="RB">RB</option>
@@ -707,7 +717,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                   }}
                   className="hidden md:inline-flex text-[var(--club-accent-text)] font-semibold"
                 >
-                  Reset
+                  {t('common.reset')}
                 </Button>
               )}
             </ResponsiveFilterControls>
@@ -730,16 +740,16 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
       {filteredPlayers.length === 0 ? (
         <EmptyState
           icon={<Layers className="w-6 h-6" />}
-          title={`Belum Ada Pemain di Kategori ${title}`}
+          title={t('youth.emptyTitle', { title })}
           description={
             categoryPlayers.length === 0
-              ? `Tambahkan pemain muda ke ${title} untuk memantau perkembangan dan tanggal kenaikan status binaan klub (HGC/HGN).`
-              : 'Tidak ada pemain yang sesuai dengan filter pencarian.'
+              ? t('youth.emptyDescriptionNoPlayers', { title })
+              : t('youth.emptyDescriptionNoMatch')
           }
           action={
             <Button type="button" variant="primary" onClick={() => onAddPlayer(category)}>
               <Plus className="w-4 h-4" />
-              <span>Tambah Pemain {title} Sekarang</span>
+              <span>{t('youth.addPlayerNow', { title })}</span>
             </Button>
           }
         />
@@ -750,22 +760,22 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
             <table className="w-full text-left text-[length:var(--fs-sm)]">
               <thead className="bg-[var(--bg-level-3)] text-[var(--app-text-muted)] border-b border-[var(--app-border)] uppercase tracking-wider text-[length:var(--fs-xs)]">
                 <tr>
-                  <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Nama Pemain</th>
-                  {isVisible('position') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Posisi</th>}
+                  <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.name')}</th>
+                  {isVisible('position') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.position')}</th>}
                   {category === 'U21' && isVisible('category') && (
-                    <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Kategori</th>
+                    <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.category')}</th>
                   )}
-                  {isVisible('age') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Usia</th>}
-                  {isVisible('joinedSeason') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Musim Gabung</th>}
-                  {isVisible('previousClub') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Klub Asal</th>}
-                  {isVisible('nationality') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Kebangsaan</th>}
-                  {isVisible('status') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Status Kuota</th>}
-                  {isVisible('promotionDate') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">Tanggal Naik Status</th>}
+                  {isVisible('age') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.age')}</th>}
+                  {isVisible('joinedSeason') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.joinedSeason')}</th>}
+                  {isVisible('previousClub') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.previousClub')}</th>}
+                  {isVisible('nationality') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.nationality')}</th>}
+                  {isVisible('status') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.status')}</th>}
+                  {isVisible('promotionDate') && <th className="py-[var(--space-12)] px-[var(--space-16)] font-semibold">{t('squad.columns.promotionDate')}</th>}
                   {category === 'ACADEMY' && isVisible('eligibility') && (
-                    <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Bisa Dipromosikan</th>
+                    <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('youth.columnEligibility')}</th>
                   )}
-                  {isVisible('notes') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">Catatan</th>}
-                  <th className="py-[var(--space-12)] px-[var(--space-16)] text-right font-semibold">Aksi</th>
+                  {isVisible('notes') && <th className="py-[var(--space-12)] px-[var(--space-12)] font-semibold">{t('squad.columns.notes')}</th>}
+                  <th className="py-[var(--space-12)] px-[var(--space-16)] text-right font-semibold">{t('squad.columns.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--app-border)] text-[var(--app-text-secondary)]">
@@ -793,7 +803,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                           />
                           {player.isRegistered && (
                             <Badge tone="success" pill>
-                              Terdaftar
+                              {t('youth.registered')}
                             </Badge>
                           )}
                         </div>
@@ -822,18 +832,21 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                             if (resolved.source === 'BIRTH_DATE' && resolved.birthDate) {
                               return (
                                 <span
-                                  title={`Tanggal lahir: ${formatBirthDateDisplay(resolved.birthDate)} (${resolved.birthDate})`}
+                                  title={t('youth.birthDateTitle', {
+                                    date: formatBirthDateDisplay(resolved.birthDate),
+                                    iso: resolved.birthDate,
+                                  })}
                                   className="cursor-help border-b border-dotted border-[var(--app-border-strong)]"
                                 >
-                                  {resolved.age} th
+                                  {t('youth.ageValue', { age: resolved.age })}
                                 </span>
                               );
                             }
                             return (
                               <div className="inline-flex items-center gap-[var(--space-4)] flex-wrap">
-                                <span>{resolved.age} th</span>
+                                <span>{t('youth.ageValue', { age: resolved.age })}</span>
                                 <span className="text-[11px] text-[var(--app-text-muted)]">
-                                  (manual)
+                                  {t('squad.manual')}
                                 </span>
                               </div>
                             );
@@ -866,7 +879,9 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                             <span className="text-[var(--app-text)]">{player.nationality}</span>
                             {player.secondaryNationality && (
                               <span className="text-[length:var(--fs-xs)] text-[var(--app-text-muted)]">
-                                Ke-2: {player.secondaryNationality}
+                                {t('youth.secondaryNationality', {
+                                  nationality: player.secondaryNationality,
+                                })}
                               </span>
                             )}
                           </div>
@@ -925,7 +940,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                               onClick={() => setAcademyPromoteConfirm(player)}
                               title={
                                 academyEligibility.canPromote
-                                  ? 'Promosikan ke Tim Utama'
+                                  ? t('youth.promoteToFirstTeam')
                                   : academyEligibility.reason
                               }
                               className={
@@ -936,7 +951,9 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                             >
                               <ArrowUpRight className="w-3.5 h-3.5" />
                               <span>
-                                {promotingId === player.id ? 'Memproses...' : 'Promosikan ke Tim Utama'}
+                                {promotingId === player.id
+                                  ? t('youth.promoting')
+                                  : t('youth.promoteToFirstTeam')}
                               </span>
                             </Button>
                           ) : (
@@ -948,11 +965,11 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                                 interactiveLift={false}
                                 disabled={promotingId === player.id}
                                 onClick={() => handleExecutePromote(player)}
-                                title="Promosikan ke Skuad Utama"
+                                title={t('youth.promoteToSquad')}
                                 className="!bg-[var(--club-primary-soft)] !border-[var(--club-primary-border)] !text-[var(--club-accent-text)]"
                               >
                                 <ArrowUpRight className="w-3.5 h-3.5" />
-                                <span>Promosikan</span>
+                                <span>{t('youth.promote')}</span>
                               </Button>
                             )
                           )}
@@ -966,10 +983,10 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                             onClick={() => onEditPlayer(player)}
                             title={
                               isEditBlockedInU21
-                                ? 'Pemain akademi hanya bisa diedit dari halaman Akademi'
-                                : 'Edit Pemain'
+                                ? t('youth.editBlockedTitle')
+                                : t('youth.editPlayer')
                             }
-                            aria-label={`Edit ${player.name}`}
+                            aria-label={t('youth.editPlayerAria', { name: player.name })}
                             className="!min-w-[36px] !min-h-[36px] !p-0"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -980,8 +997,8 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                             size="sm"
                             interactiveLift={false}
                             onClick={() => onDeletePlayer(player.id, player.name)}
-                            title="Hapus Pemain"
-                            aria-label={`Hapus ${player.name}`}
+                            title={t('youth.deletePlayer')}
+                            aria-label={t('youth.deletePlayerAria', { name: player.name })}
                             className="!min-w-[36px] !min-h-[36px] !p-0 hover:!text-[var(--cat-danger-text)] hover:!bg-[var(--cat-danger-soft)]"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -1008,8 +1025,8 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                 menuItems.push({
                   id: 'promote',
                   label: academyEligibility.canPromote
-                    ? 'Promosikan ke Tim Utama'
-                    : `Promosi (${academyEligibility.reason})`,
+                    ? t('youth.promoteToFirstTeam')
+                    : t('youth.promoteMobile', { reason: academyEligibility.reason }),
                   icon: <ArrowUpRight className="w-4 h-4" />,
                   tone: 'accent',
                   disabled: !academyEligibility.canPromote || promotingId === player.id,
@@ -1018,7 +1035,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
               } else if (player.category === 'U21') {
                 menuItems.push({
                   id: 'promote',
-                  label: 'Promosikan ke Skuad Utama',
+                  label: t('youth.promoteToSquad'),
                   icon: <ArrowUpRight className="w-4 h-4" />,
                   tone: 'accent',
                   disabled: promotingId === player.id,
@@ -1029,15 +1046,15 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                 {
                   id: 'edit',
                   label: isEditBlockedInU21
-                    ? 'Edit (Hanya di Akademi)'
-                    : 'Edit Pemain',
+                    ? t('youth.editBlockedMobile')
+                    : t('youth.editPlayer'),
                   icon: <Edit2 className="w-4 h-4" />,
                   disabled: isEditBlockedInU21,
                   onClick: () => onEditPlayer(player),
                 },
                 {
                   id: 'delete',
-                  label: 'Hapus Pemain',
+                  label: t('youth.deletePlayer'),
                   icon: <Trash2 className="w-4 h-4" />,
                   tone: 'danger',
                   onClick: () => onDeletePlayer(player.id, player.name),
@@ -1089,14 +1106,17 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                               <span aria-hidden="true">·</span>
                               {resolved.source === 'BIRTH_DATE' && resolved.birthDate ? (
                                 <span
-                                  title={`Tanggal lahir: ${formatBirthDateDisplay(resolved.birthDate)} (${resolved.birthDate})`}
+                                  title={t('youth.birthDateTitle', {
+                                    date: formatBirthDateDisplay(resolved.birthDate),
+                                    iso: resolved.birthDate,
+                                  })}
                                   className="text-[var(--app-text-secondary)]"
                                 >
-                                  {resolved.age} th ({formatBirthDateDisplay(resolved.birthDate)})
+                                  {t('youth.ageValue', { age: resolved.age })} ({formatBirthDateDisplay(resolved.birthDate)})
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-[var(--space-4)] text-[var(--app-text-secondary)]">
-                                  <span>{resolved.age} th (manual)</span>
+                                  <span>{t('youth.ageManual', { age: resolved.age })}</span>
                                 </span>
                               )}
                             </>
@@ -1105,14 +1125,14 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                         {player.joinedSeason && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span>Gabung: {player.joinedSeason}</span>
+                            <span>{t('youth.joinedLabel', { season: player.joinedSeason })}</span>
                           </>
                         )}
                         {player.previousClub && (
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="truncate max-w-[150px]" title={player.previousClub}>
-                              Asal: {player.previousClub}
+                              {t('youth.originLabel', { club: player.previousClub })}
                             </span>
                           </>
                         )}
@@ -1120,7 +1140,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
                     </div>
 
                     <ResponsiveActionMenu
-                      ariaLabel={`Aksi untuk ${player.name}`}
+                      ariaLabel={t('youth.actionsFor', { name: player.name })}
                       items={menuItems}
                     />
                   </div>
@@ -1165,7 +1185,7 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
             visibleCount={visibleCount}
             step={30}
             onLoadMore={setVisibleCount}
-            itemLabel="pemain"
+            itemLabel={t('youth.itemLabelPlayers')}
           />
         </Card>
       )}
@@ -1181,9 +1201,12 @@ export const YouthCategoryView: React.FC<YouthCategoryViewProps> = ({
               handleExecutePromote(target);
             }
           }}
-          title="Promosikan ke Tim Utama?"
-          message={`Apakah Anda yakin ingin mempromosikan "${academyPromoteConfirm.name}" dari Akademi ke Tim Utama? Pemain akan dipindahkan ke Skuad Utama dan ditandai sebagai Lulusan akademi musim ${currentSeason.seasonYear}.`}
-          confirmLabel="Promosikan ke Tim Utama"
+          title={t('youth.confirmTitle')}
+          message={t('youth.confirmMessage', {
+            name: academyPromoteConfirm.name,
+            season: currentSeason.seasonYear,
+          })}
+          confirmLabel={t('youth.confirmLabel')}
           isDestructive={false}
         />
       )}

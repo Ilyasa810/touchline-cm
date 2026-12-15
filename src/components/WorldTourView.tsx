@@ -28,6 +28,7 @@ import {
 } from '../types';
 import { getWorldTour, saveWorldTour, getInitialSeasonAndPlayers } from '../services/db';
 import { formatFirestoreError } from '../lib/firebase';
+import { useT } from '../context/LanguageContext';
 import {
   Globe,
   Calendar,
@@ -95,26 +96,6 @@ import {
   TableDensityControl,
   PageHeroBand,
 } from './ui/DesignSystem';
-
-const LEADERBOARD_COLUMNS: ColumnDef[] = [
-  { id: 'rank', label: '#', defaultVisible: true },
-  { id: 'player', label: 'Nama Pemain', locked: true },
-  { id: 'position', label: 'Posisi', defaultVisible: true },
-  { id: 'minutes', label: 'Menit', defaultVisible: true },
-  { id: 'goals', label: 'Gol', defaultVisible: true },
-  { id: 'assists', label: 'Assist', defaultVisible: true },
-  { id: 'cleanSheets', label: 'CS', defaultVisible: true },
-  { id: 'motm', label: 'MOTM', defaultVisible: true },
-  { id: 'totalPoints', label: 'Total Poin', defaultVisible: true },
-  { id: 'potentialBoost', label: 'Tambahan Potensi', locked: true },
-];
-
-const REDEMPTION_COLUMNS: ColumnDef[] = [
-  { id: 'itemName', label: 'Item Ditukar', locked: true },
-  { id: 'pointCost', label: 'Biaya Token', defaultVisible: true },
-  { id: 'redeemedAt', label: 'Waktu Penukaran', defaultVisible: true },
-  { id: 'actions', label: 'Aksi', locked: true },
-];
 
 interface WorldTourViewProps {
   currentSave: CareerSave;
@@ -209,14 +190,41 @@ function autoMergeDuplicateDays(tourData: WorldTourData): { mergedData: WorldTou
 }
 
 export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNavigateToSquad }) => {
+  const t = useT();
   const [data, setData] = useState<WorldTourData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const leaderboardCols = useColumnVisibility('wt_leaderboard', LEADERBOARD_COLUMNS);
-  const redemptionCols = useColumnVisibility('wt_redemptions', REDEMPTION_COLUMNS);
+  const leaderboardColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'rank', label: '#', defaultVisible: true },
+      { id: 'player', label: t('worldTour.columns.playerName'), locked: true },
+      { id: 'position', label: t('worldTour.columns.position'), defaultVisible: true },
+      { id: 'minutes', label: t('worldTour.columns.minutes'), defaultVisible: true },
+      { id: 'goals', label: t('worldTour.columns.goals'), defaultVisible: true },
+      { id: 'assists', label: t('worldTour.columns.assists'), defaultVisible: true },
+      { id: 'cleanSheets', label: t('worldTour.columns.cleanSheets'), defaultVisible: true },
+      { id: 'motm', label: t('worldTour.columns.motm'), defaultVisible: true },
+      { id: 'totalPoints', label: t('worldTour.columns.totalPoints'), defaultVisible: true },
+      { id: 'potentialBoost', label: t('worldTour.columns.potentialBoost'), locked: true },
+    ],
+    [t]
+  );
+
+  const redemptionColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'itemName', label: t('worldTour.columns.itemName'), locked: true },
+      { id: 'pointCost', label: t('worldTour.columns.pointCost'), defaultVisible: true },
+      { id: 'redeemedAt', label: t('worldTour.columns.redeemedAt'), defaultVisible: true },
+      { id: 'actions', label: t('worldTour.columns.actions'), locked: true },
+    ],
+    [t]
+  );
+
+  const leaderboardCols = useColumnVisibility('wt_leaderboard', leaderboardColumns);
+  const redemptionCols = useColumnVisibility('wt_redemptions', redemptionColumns);
   const { density, setDensity, isCompact } = useTableDensity('world_tour');
 
   // Panel settings collapsible
@@ -408,6 +416,56 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     return c === 'permanenkan pemain pinjaman' || c === 'pemain tambahan masuk tim';
   };
 
+  const getMatchResultLabel = (result: MatchResult): string => t(`worldTour.results.${result}`);
+
+  const getTeamTypeLabel = (teamType?: string | null): string => {
+    if (teamType === 'Promosi ke kasta tertinggi') return t('worldTour.teamTypes.promoted');
+    if (teamType === 'Kasta terendah') return t('worldTour.teamTypes.lowest');
+    return teamType || '';
+  };
+
+  const getPositionGroupText = (position: PlayerPosition): string => {
+    const label = getPositionGroupLabel(position);
+    if (label === 'Penyerang') return t('worldTour.positionGroups.forward');
+    if (label === 'Gelandang') return t('worldTour.positionGroups.midfielder');
+    return t('worldTour.positionGroups.defenderGk');
+  };
+
+  const getRewardCategoryLabel = (category?: string | null): string => {
+    const c = (category || '').trim().toLowerCase();
+    if (c === 'permanenkan pemain pinjaman') return t('worldTour.rewards.categoryLoanPermanent');
+    if (c === 'pemain tambahan masuk tim') return t('worldTour.rewards.categoryAdditionalPlayer');
+    return category || '';
+  };
+
+  const getRewardNameLabel = (name: string): string => {
+    const trimmed = name.trim();
+    if (trimmed === 'Pemain pinjaman pilihanmu') return t('worldTour.rewards.defaultLoanPlayer');
+    if (trimmed === 'Pemain tambahan pilihanmu') return t('worldTour.rewards.defaultAdditionalPlayer');
+    if (trimmed === 'Hadiah Toko') return t('worldTour.rewards.defaultStoreReward');
+    return name;
+  };
+
+  const getStoreItemNameLabel = (name: string): string => {
+    const mapped = getRewardNameLabel(name);
+    if (mapped !== name) return mapped;
+    const loanPrefix = 'Permanenkan Pinjaman: ';
+    if (name.startsWith(loanPrefix)) {
+      return `${t('worldTour.rewards.loanPrefix')}: ${name.slice(loanPrefix.length)}`;
+    }
+    const additionalPrefix = 'Pemain Tambahan: ';
+    if (name.startsWith(additionalPrefix)) {
+      return `${t('worldTour.rewards.additionalPrefix')}: ${name.slice(additionalPrefix.length)}`;
+    }
+    return name;
+  };
+
+  const getWarningLabel = (warning?: string | null): string => {
+    if (!warning) return '';
+    if (warning === 'Mungkin tidak ada di game') return t('worldTour.aiOpponents.mayNotExist');
+    return warning;
+  };
+
   const [aiRewardSuggestedItems, setAiRewardSuggestedItems] = useState<SuggestedReward[] | null>(null);
 
   // -------------------------------------------------------------
@@ -497,13 +555,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
         setData(saved);
         setIsDayModalOpen(false);
-        notifySuccess(`Hari "${editingDay.title}" berhasil digabungkan ke "${targetDay.title}".`);
+        notifySuccess(t('worldTour.messages.dayMerged', { day: editingDay.title, target: targetDay.title }));
       } catch (err) {
         setError(formatFirestoreError(err));
       }
     } else {
       setIsDayModalOpen(false);
-      notifySuccess(`Menggunakan hari "${targetDay.title}" yang sudah ada.`);
+      notifySuccess(t('worldTour.messages.usingExistingDay', { day: targetDay.title }));
     }
   };
 
@@ -670,7 +728,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setShowSettings(false);
-      notifySuccess('Pengaturan poin & potensi berhasil disimpan.');
+      notifySuccess(t('worldTour.messages.settingsSaved'));
     } catch (err) {
       setError(formatFirestoreError(err));
     } finally {
@@ -685,7 +743,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     if (!data) return;
     const nextNumber = data.days.length + 1;
     setEditingDay(null);
-    setDayTitleInput(`Hari ${nextNumber}`);
+    setDayTitleInput(t('worldTour.messages.dayTitleTemplate', { number: nextNumber }));
     setIsDayModalOpen(true);
   };
 
@@ -726,7 +784,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setIsDayModalOpen(false);
-      notifySuccess(editingDay ? 'Nama hari berhasil diubah.' : 'Hari baru berhasil ditambahkan.');
+      notifySuccess(editingDay ? t('worldTour.messages.dayRenamed') : t('worldTour.messages.dayAdded'));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -790,7 +848,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setIsOpponentModalOpen(false);
-      notifySuccess(editingOpponent ? 'Data lawan diperbarui.' : 'Lawan baru berhasil ditambahkan.');
+      notifySuccess(editingOpponent ? t('worldTour.messages.opponentUpdated') : t('worldTour.messages.opponentAdded'));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -841,7 +899,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         currentSave.userId
       );
 
-      const seasonLabel = initialSeason ? initialSeason.seasonYear : 'Awal';
+      const seasonLabel = initialSeason ? initialSeason.seasonYear : t('worldTour.messages.initialSeason');
       setInitialSeasonYear(seasonLabel);
       setInitialSeasonPlayerCount(freshPlayers.length);
 
@@ -950,7 +1008,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     e.preventDefault();
     if (!data) return;
     if (!selectedOpponentName.trim()) {
-      setError('Nama lawan harus diisi.');
+      setError(t('worldTour.errors.opponentNameRequired'));
       return;
     }
 
@@ -991,7 +1049,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setIsMatchModalOpen(false);
-      notifySuccess(editingMatch ? 'Data pertandingan diperbarui.' : 'Pertandingan berhasil dicatat.');
+      notifySuccess(editingMatch ? t('worldTour.messages.matchUpdated') : t('worldTour.messages.matchAdded'));
     } catch (err) {
       setError(formatFirestoreError(err));
     } finally {
@@ -1030,7 +1088,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setDeleteConfirm({ isOpen: false, type: 'DAY', id: '', title: '' });
-      notifySuccess('Item berhasil dihapus.');
+      notifySuccess(t('worldTour.messages.itemDeleted'));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -1109,7 +1167,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         setPendingAiRewardIdForModal(null);
       }
       setIsStoreItemModalOpen(false);
-      notifySuccess(editingStoreItem ? 'Item toko berhasil diperbarui.' : 'Item baru berhasil ditambahkan.');
+      notifySuccess(editingStoreItem ? t('worldTour.messages.storeItemUpdated') : t('worldTour.messages.storeItemAdded'));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -1120,16 +1178,16 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
   // -------------------------------------------------------------
   const handleOpenRedeemConfirm = (item: WorldTourStoreItem) => {
     if (!data?.isCompleted) {
-      setError('Toko hanya dapat digunakan setelah World Tour diakhiri.');
+      setError(t('worldTour.errors.storeOnlyAfterEnd'));
       return;
     }
     const isAlreadyRedeemed = !item.isRepeatable && redeemedItemIds.has(item.id);
     if (isAlreadyRedeemed) {
-      setError('Item ini tidak bisa ditukar berulang dan sudah ditukar.');
+      setError(t('worldTour.errors.itemNotRepeatableAlreadyRedeemed'));
       return;
     }
     if (tokenBalance < item.pointCost) {
-      setError(`Saldo token tidak mencukupi (Butuh ${item.pointCost} poin, saldo Anda ${tokenBalance} poin).`);
+      setError(t('worldTour.errors.insufficientTokenDetail', { cost: item.pointCost, balance: tokenBalance }));
       return;
     }
     setItemToRedeem(item);
@@ -1139,16 +1197,16 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
   const handleConfirmRedeem = async () => {
     if (!data || !itemToRedeem) return;
     if (!data.isCompleted) {
-      setError('World Tour belum diakhiri.');
+      setError(t('worldTour.errors.tourNotEnded'));
       return;
     }
     if (tokenBalance < itemToRedeem.pointCost) {
-      setError('Saldo token tidak mencukupi.');
+      setError(t('worldTour.errors.insufficientTokenShort'));
       return;
     }
     const isAlreadyRedeemed = !itemToRedeem.isRepeatable && redeemedItemIds.has(itemToRedeem.id);
     if (isAlreadyRedeemed) {
-      setError('Item ini sudah pernah ditukar.');
+      setError(t('worldTour.errors.itemAlreadyRedeemed'));
       return;
     }
 
@@ -1169,7 +1227,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setIsRedeemConfirmModalOpen(false);
-      notifySuccess(`Berhasil menukarkan "${itemToRedeem.name}" seharga ${itemToRedeem.pointCost} poin token.`);
+      notifySuccess(t('worldTour.messages.redeemSuccess', { item: getStoreItemNameLabel(itemToRedeem.name), cost: itemToRedeem.pointCost }));
       setItemToRedeem(null);
     } catch (err) {
       setError(formatFirestoreError(err));
@@ -1199,7 +1257,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       setData(saved);
       setIsCancelRedemptionModalOpen(false);
       notifySuccess(
-        `Penukaran "${redemptionToCancel.itemName}" dibatalkan. +${redemptionToCancel.pointCost} poin dikembalikan ke saldo token.`
+        t('worldTour.messages.redemptionCancelled', {
+          item: getStoreItemNameLabel(redemptionToCancel.itemName),
+          points: redemptionToCancel.pointCost,
+        })
       );
       setRedemptionToCancel(null);
     } catch (err) {
@@ -1221,7 +1282,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setIsConfirmEndTourOpen(false);
-      notifySuccess('World Tour telah selesai. Pencatatan kini terkunci.');
+      notifySuccess(t('worldTour.messages.tourEnded'));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -1238,7 +1299,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setIsConfirmReopenTourOpen(false);
-      notifySuccess('World Tour dibuka kembali. Anda dapat mengubah data pertandingan.');
+      notifySuccess(t('worldTour.messages.tourReopened'));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -1298,17 +1359,17 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     setTempLeagues((prev) => [...prev, ...newItems]);
     setPasteLeaguesText('');
     setIsPasteLeaguesOpen(false);
-    notifySuccess(`${newItems.length} liga baru berhasil ditambahkan.`);
+    notifySuccess(t('worldTour.messages.leaguesAdded', { count: newItems.length }));
   };
 
   const handleResetLeaguesToDefault = () => {
     setTempLeagues([...DEFAULT_AVAILABLE_LEAGUES]);
-    notifySuccess('Daftar liga direset ke 30 liga bawaan game.');
+    notifySuccess(t('worldTour.messages.leaguesReset'));
   };
 
   const handleClearAllLeagues = () => {
     setTempLeagues([]);
-    notifySuccess('Daftar liga berhasil dikosongkan.');
+    notifySuccess(t('worldTour.messages.leaguesCleared'));
   };
 
   // Parsing CSV / Baris untuk Klub
@@ -1386,7 +1447,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     setTempClubs(Array.from(existingMap.values()));
     setPasteClubsText('');
     setIsPasteClubsOpen(false);
-    notifySuccess(`${parsed.length} klub berhasil diimpor / ditambahkan.`);
+    notifySuccess(t('worldTour.messages.clubsImported', { count: parsed.length }));
   };
 
   const handleFileUploadClubs = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1402,7 +1463,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           existingMap.set(c.club.toLowerCase(), c);
         });
         setTempClubs(Array.from(existingMap.values()));
-        notifySuccess(`File CSV "${file.name}" berhasil diimpor (${parsed.length} klub).`);
+        notifySuccess(t('worldTour.messages.csvImported', { file: file.name, count: parsed.length }));
       }
     };
     reader.readAsText(file);
@@ -1415,7 +1476,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
   const handleClearAllClubs = () => {
     setTempClubs([]);
-    notifySuccess('Daftar klub berhasil dikosongkan.');
+    notifySuccess(t('worldTour.messages.clubsCleared'));
   };
 
   const handleSaveGameConfig = async () => {
@@ -1442,7 +1503,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setIsGameClubsModalOpen(false);
-      notifySuccess('Pengaturan klub & liga game berhasil disimpan.');
+      notifySuccess(t('worldTour.messages.gameConfigSaved'));
     } catch (err) {
       setError(formatFirestoreError(err));
     } finally {
@@ -1466,7 +1527,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     try {
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
-      notifySuccess('30 Liga bawaan game berhasil diisi.');
+      notifySuccess(t('worldTour.messages.defaultLeaguesFilled'));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -1504,7 +1565,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         if (isOpponentCancelledRef.current) return;
 
         if (attempt > 0) {
-          setAiOpponentRetryStatus(`Mencoba lagi (${attempt}/3)...`);
+          setAiOpponentRetryStatus(t('worldTour.ai.retryStatus', { attempt }));
           const waitMs = delays[attempt - 1] || 10000;
           await new Promise((resolve) => {
             const timeoutId = setTimeout(resolve, waitMs);
@@ -1524,7 +1585,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             } catch {
               // ignore
             }
-            reject(new Error('Batas waktu 45 detik per panggilan ke Gemini terlampaui (timeout).'));
+            reject(new Error(t('worldTour.errors.aiTimeout')));
           }, 45000);
         });
 
@@ -1577,18 +1638,18 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
           const rawDays = json.data?.days || [];
           const formattedDays: SuggestedDay[] = rawDays.map((d: any, dIdx: number) => ({
-            dayTitle: d.dayTitle || `Hari ${dIdx + 1}`,
+            dayTitle: d.dayTitle || t('worldTour.messages.dayTitleTemplate', { number: dIdx + 1 }),
             opponents: (d.opponents || []).map((op: any, oIdx: number) => {
               const isValid = op.isValid !== false;
               return {
                 id: `ai_opp_${dIdx}_${oIdx}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-                opponentClub: op.opponentClub || 'Klub Lawan',
+                opponentClub: op.opponentClub || t('worldTour.ai.defaultOpponentClub'),
                 league: op.league || '',
                 country: op.country || '',
                 reason: op.reason || '',
                 teamType: op.teamType || null,
                 isValid,
-                warning: op.warning || (!isValid ? 'Mungkin tidak ada di game' : null),
+                warning: op.warning || (!isValid ? t('worldTour.aiOpponents.mayNotExist') : null),
                 selected: isValid, // Sesuai instruksi: klub yang tidak valid TIDAK DICENTANG OTOMATIS
                 isEditing: false,
               };
@@ -1619,7 +1680,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     } catch (finalError: any) {
       if (isOpponentCancelledRef.current) return;
       console.error('Error generating AI opponents:', finalError);
-      setAiOpponentError('Layanan AI sedang sibuk atau lambat. Coba lagi nanti atau isi manual.');
+      setAiOpponentError(t('worldTour.errors.aiBusy'));
       setAiOpponentRawError(lastRawMsg || finalError?.message || String(finalError));
     } finally {
       setIsGeneratingAiOpponents(false);
@@ -1715,7 +1776,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       newDaysToAppend.push({
         id: dayId,
         dayNumber: nextDayNumber,
-        title: `Hari ${nextDayNumber}`,
+        title: t('worldTour.messages.dayTitleTemplate', { number: nextDayNumber }),
         opponents,
       });
 
@@ -1724,7 +1785,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     });
 
     if (newDaysToAppend.length === 0) {
-      setError('Tidak ada lawan yang dipilih untuk diterapkan.');
+      setError(t('worldTour.errors.noOpponentsSelected'));
       return;
     }
 
@@ -1738,7 +1799,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       setData(saved);
       setIsAiOpponentsModalOpen(false);
       setAiOpponentSuggestedDays(null);
-      notifySuccess(`Berhasil menerapkan ${addedDaysCount} hari dan ${addedOpponentsCount} lawan baru ke jadwal.`);
+      notifySuccess(t('worldTour.messages.opponentsApplied', { days: addedDaysCount, opponents: addedOpponentsCount }));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -1780,7 +1841,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         if (isRewardCancelledRef.current) return;
 
         if (attempt > 0) {
-          setAiRewardRetryStatus(`Mencoba lagi (${attempt}/3)...`);
+          setAiRewardRetryStatus(t('worldTour.ai.retryStatus', { attempt }));
           const waitMs = delays[attempt - 1] || 10000;
           await new Promise((resolve) => {
             const timeoutId = setTimeout(resolve, waitMs);
@@ -1800,7 +1861,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             } catch {
               // ignore
             }
-            reject(new Error('Batas waktu 45 detik per panggilan ke Gemini terlampaui (timeout).'));
+            reject(new Error(t('worldTour.errors.aiTimeout')));
           }, 45000);
         });
 
@@ -1905,7 +1966,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     } catch (finalError: any) {
       if (isRewardCancelledRef.current) return;
       console.error('Error generating AI store rewards:', finalError);
-      setAiRewardError('Layanan AI sedang sibuk atau lambat. Coba lagi nanti atau isi manual.');
+      setAiRewardError(t('worldTour.errors.aiBusy'));
       setAiRewardRawError(lastRawMsg || finalError?.message || String(finalError));
     } finally {
       setIsGeneratingAiRewards(false);
@@ -2017,7 +2078,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           ? prev.map((it) => (it.id === sugReward.id ? { ...it, added: true } : it))
           : null
       );
-      notifySuccess(`Item "${name}" berhasil ditambahkan ke toko.`);
+      notifySuccess(t('worldTour.messages.itemAddedToStore', { name: getStoreItemNameLabel(name) }));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -2027,7 +2088,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     if (!data || !aiRewardSuggestedItems) return;
     const itemsToAdd = aiRewardSuggestedItems.filter((it) => it.selected && !it.added && it.name.trim());
     if (itemsToAdd.length === 0) {
-      setError('Pilih minimal satu item hadiah yang ingin diterapkan.');
+      setError(t('worldTour.errors.noRewardsSelected'));
       return;
     }
 
@@ -2055,7 +2116,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       setAiRewardSuggestedItems((prev) =>
         prev ? prev.map((it) => (addedIds.has(it.id) ? { ...it, added: true } : it)) : null
       );
-      notifySuccess(`${newStoreItems.length} item hadiah terpilih berhasil ditambahkan ke toko.`);
+      notifySuccess(t('worldTour.messages.rewardsAddedSelected', { count: newStoreItems.length }));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -2065,7 +2126,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     if (!data || !aiRewardSuggestedItems) return;
     const itemsToAdd = aiRewardSuggestedItems.filter((it) => !it.added && it.name.trim());
     if (itemsToAdd.length === 0) {
-      notifySuccess('Semua item saran sudah ditambahkan ke toko.');
+      notifySuccess(t('worldTour.messages.allRewardsAdded'));
       return;
     }
 
@@ -2092,7 +2153,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       setAiRewardSuggestedItems((prev) =>
         prev ? prev.map((it) => ({ ...it, added: true })) : null
       );
-      notifySuccess(`${newStoreItems.length} item hadiah berhasil ditambahkan ke toko.`);
+      notifySuccess(t('worldTour.messages.rewardsAddedAll', { count: newStoreItems.length }));
     } catch (err) {
       setError(formatFirestoreError(err));
     }
@@ -2156,7 +2217,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
   const handleResetCatalogToDefault = () => {
     setTempCatalog([...DEFAULT_REWARD_CATALOG]);
-    notifySuccess('Katalog jenis hadiah direset ke 10 jenis bawaan.');
+    notifySuccess(t('worldTour.messages.catalogReset'));
   };
 
   const handleSaveCatalog = async () => {
@@ -2180,7 +2241,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       const saved = await saveWorldTour(currentSave.id, currentSave.userId, updatedData);
       setData(saved);
       setIsCatalogModalOpen(false);
-      notifySuccess('Katalog jenis hadiah berhasil disimpan.');
+      notifySuccess(t('worldTour.messages.catalogSaved'));
     } catch (err) {
       setError(formatFirestoreError(err));
     } finally {
@@ -2301,39 +2362,67 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
     if (!data) return;
 
     let text = `========================================\n`;
-    text += `RINGKASAN WORLD TOUR - ${currentSave.club.toUpperCase()}\n`;
-    text += `Save: ${currentSave.name} (${currentSave.league})\n`;
-    text += `Status: ${data.isCompleted ? 'Selesai (Terkunci)' : 'Sedang Berjalan'}\n`;
+    text += `${t('worldTour.export.title', { club: currentSave.club.toUpperCase() })}\n`;
+    text += `${t('worldTour.export.save', { name: currentSave.name, league: currentSave.league })}\n`;
+    text += `${t('worldTour.export.status', {
+      status: data.isCompleted ? t('worldTour.status.completed') : t('worldTour.status.ongoing'),
+    })}\n`;
     text += `========================================\n\n`;
 
-    text += `1. REKOR PERTANDINGAN & SALDO TOKEN:\n`;
-    text += `Total Laga: ${summary.totalMatches}\n`;
-    text += `Rekor: ${summary.wins} Menang - ${summary.draws} Seri - ${summary.losses} Kalah\n`;
-    text += `Total Poin Tim: ${summary.totalTeamPoints} Poin\n`;
-    text += `Poin Terpakai: ${totalPointsSpent} Poin\n`;
-    text += `Sisa Saldo Token: ${tokenBalance} Poin\n\n`;
+    text += `${t('worldTour.export.recordHeader')}\n`;
+    text += `${t('worldTour.export.totalMatches', { count: summary.totalMatches })}\n`;
+    text += `${t('worldTour.export.record', {
+      wins: summary.wins,
+      draws: summary.draws,
+      losses: summary.losses,
+      win: t('worldTour.results.MENANG'),
+      draw: t('worldTour.results.SERI'),
+      loss: t('worldTour.results.KALAH'),
+    })}\n`;
+    text += `${t('worldTour.export.totalTeamPoints', { points: summary.totalTeamPoints })}\n`;
+    text += `${t('worldTour.export.pointsSpent', { points: totalPointsSpent })}\n`;
+    text += `${t('worldTour.export.tokenBalance', { points: tokenBalance })}\n\n`;
 
-    text += `2. HASIL TIAP PERTANDINGAN:\n`;
+    text += `${t('worldTour.export.resultsHeader')}\n`;
     if (data.matches.length === 0) {
-      text += `Belum ada pertandingan yang dicatat.\n\n`;
+      text += `${t('worldTour.export.noMatches')}\n\n`;
     } else {
       data.matches.forEach((m, i) => {
         const day = data.days.find((d) => d.id === m.dayId);
-        const dayTitle = day ? day.title : 'Hari';
-        const typeLabel = m.opponentType ? ` [${m.opponentType}]` : '';
-        const scoreLabel = m.score ? ` (Skor: ${m.score})` : '';
-        text += `${i + 1}. ${dayTitle} vs ${m.opponentClub}${typeLabel} -> ${m.result}${scoreLabel} (+${m.teamPointsEarned} Poin)\n`;
+        const dayTitle = day ? day.title : t('worldTour.messages.dayFallback');
+        const typeLabel = m.opponentType ? ` [${getTeamTypeLabel(m.opponentType)}]` : '';
+        const scoreLabel = m.score ? t('worldTour.export.score', { score: m.score }) : '';
+        text += `${t('worldTour.export.matchLine', {
+          index: i + 1,
+          day: dayTitle,
+          opponent: m.opponentClub,
+          type: typeLabel,
+          result: getMatchResultLabel(m.result),
+          score: scoreLabel,
+          points: m.teamPointsEarned,
+        })}\n`;
       });
       text += `\n`;
     }
 
-    text += `3. KLASEMEN PERFORMA PEMAIN & TAMBAHAN POTENSI:\n`;
-    text += `(Aturan Konversi: 1 Potensi = ${data.settings.pointsPerPotential} Poin, dibulatkan ke bawah)\n`;
+    text += `${t('worldTour.export.leaderboardHeader')}\n`;
+    text += `${t('worldTour.export.conversionRule', { points: data.settings.pointsPerPotential })}\n`;
     if (summary.playerLeaderboard.length === 0) {
-      text += `Belum ada data pemain tercatat.\n`;
+      text += `${t('worldTour.export.noPlayers')}\n`;
     } else {
       summary.playerLeaderboard.forEach((p, i) => {
-        text += `${i + 1}. ${p.playerName} (${p.position}) | ${p.totalMinutes}' | Gol: ${p.totalGoals} | Ast: ${p.totalAssists} | CS: ${p.totalCleanSheets} | MOTM: ${p.totalMotm} | Total: ${p.totalPoints} Poin -> Tambahan Potensi: +${p.potentialBoost}\n`;
+        text += `${t('worldTour.export.playerLine', {
+          index: i + 1,
+          name: p.playerName,
+          position: p.position,
+          minutes: p.totalMinutes,
+          goals: p.totalGoals,
+          assists: p.totalAssists,
+          cleanSheets: p.totalCleanSheets,
+          motm: p.totalMotm,
+          points: p.totalPoints,
+          boost: p.potentialBoost,
+        })}\n`;
       });
     }
 
@@ -2341,12 +2430,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
     navigator.clipboard.writeText(text);
     setCopied(true);
-    notifySuccess('Ringkasan World Tour berhasil disalin ke clipboard!');
+    notifySuccess(t('worldTour.messages.copySuccess'));
     setTimeout(() => setCopied(false), 2500);
   };
 
   if (loading) {
-    return <WorkspaceSkeleton label={`Memuat data World Tour save ${currentSave.club}...`} />;
+    return <WorkspaceSkeleton label={t('worldTour.header.loadingData', { club: currentSave.club })} />;
   }
 
   return (
@@ -2366,7 +2455,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       {error && (
         <AppAlert
           tone="danger"
-          title="Gagal Memproses Data"
+          title={t('worldTour.header.errorTitle')}
           icon={<AlertTriangle className="w-4 h-4 text-rose-500" />}
         >
           <span className="font-mono text-xs break-words">{error}</span>
@@ -2377,9 +2466,9 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <PageHeroBand
         moduleGroup="world-tour"
         icon={<Globe className="w-6 h-6" />}
-        eyebrow={`World Tour Pra-Musim • ${currentSave.name} (${currentSave.club})`}
-        title="Tur Dunia & Pengembangan Potensi"
-        subtitle="World Tour dilakukan sekali di awal save sebelum career mode dimulai. Buat jadwal lawan, catat hasil & menit bermain pemain, kumpulkan poin token tim, dan hitung tambahan potensi pemain."
+        eyebrow={t('worldTour.header.eyebrow', { save: currentSave.name, club: currentSave.club })}
+        title={t('worldTour.header.title')}
+        subtitle={t('worldTour.header.subtitle')}
         actions={
           <>
             <AppButton
@@ -2387,14 +2476,17 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               variant="outline"
               size="sm"
               onClick={handleOpenGameClubsModal}
-              title="Kelola daftar liga dan klub yang tersedia di game"
+              title={t('worldTour.header.gameClubsTitle')}
             >
               <Database className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-              <span>Klub di Game</span>
+              <span>{t('worldTour.header.gameClubs')}</span>
               <span className="text-[11px] px-1.5 py-0.5 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-md font-mono tabular-nums">
                 {(data?.availableGameConfig?.clubs?.length || 0) > 0
-                  ? `${data?.availableGameConfig?.clubs?.length} klub`
-                  : `${data?.availableGameConfig?.leagues?.length ?? DEFAULT_AVAILABLE_LEAGUES.length} liga`}
+                  ? t('worldTour.header.clubCount', { count: data?.availableGameConfig?.clubs?.length ?? 0 })
+                  : t('worldTour.header.leagueCount', {
+                      count:
+                        data?.availableGameConfig?.leagues?.length ?? DEFAULT_AVAILABLE_LEAGUES.length,
+                    })}
               </span>
             </AppButton>
 
@@ -2405,7 +2497,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               onClick={() => setShowSettings(!showSettings)}
             >
               <Settings className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-              <span>Pengaturan Poin</span>
+              <span>{t('worldTour.header.pointsSettings')}</span>
               {showSettings ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </AppButton>
 
@@ -2415,10 +2507,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 variant="outline"
                 size="sm"
                 onClick={() => setIsConfirmReopenTourOpen(true)}
-                title="Buka kembali pencatatan World Tour"
+                title={t('worldTour.header.reopenTitle')}
               >
                 <Unlock className="w-3.5 h-3.5 text-amber-500" />
-                <span>Buka kembali</span>
+                <span>{t('worldTour.header.reopen')}</span>
               </AppButton>
             ) : (
               <AppButton
@@ -2428,30 +2520,37 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 onClick={() => setIsConfirmEndTourOpen(true)}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>Akhiri World Tour</span>
+                <span>{t('worldTour.header.endTour')}</span>
               </AppButton>
             )}
           </>
         }
         stats={[
           {
-            label: 'Rekor World Tour',
-            value: `${summary.wins}M - ${summary.draws}S - ${summary.losses}K`,
-            hint: `${summary.totalMatches} Pertandingan Tercatat`,
+            label: t('worldTour.header.recordLabel'),
+            value: t('worldTour.header.recordShort', {
+              wins: summary.wins,
+              draws: summary.draws,
+              losses: summary.losses,
+            }),
+            hint: t('worldTour.header.matchesRecorded', { count: summary.totalMatches }),
             tone: 'success',
           },
           {
-            label: 'Saldo Token',
-            value: `${tokenBalance} Token`,
+            label: t('worldTour.header.tokenBalance'),
+            value: t('worldTour.header.tokenValue', { count: tokenBalance }),
             numericValue: tokenBalance,
-            formatValue: (n) => `${n} Token`,
-            hint: `Total +${summary.totalTeamPoints} • Terpakai ${totalPointsSpent}`,
+            formatValue: (n) => t('worldTour.header.tokenValue', { count: n }),
+            hint: t('worldTour.header.tokenHint', {
+              total: summary.totalTeamPoints,
+              spent: totalPointsSpent,
+            }),
             tone: 'warning',
           },
           {
-            label: 'Status World Tour',
-            value: data?.isCompleted ? 'Selesai (Terkunci)' : 'Sedang Berjalan',
-            hint: `1 Potensi = ${data?.settings.pointsPerPotential || 1} Poin`,
+            label: t('worldTour.header.statusLabel'),
+            value: data?.isCompleted ? t('worldTour.status.completed') : t('worldTour.status.ongoing'),
+            hint: t('worldTour.header.potentialHint', { points: data?.settings.pointsPerPotential || 1 }),
             tone: data?.isCompleted ? 'accent' : 'default',
           },
         ]}
@@ -2459,8 +2558,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--app-border)]">
               <div className="text-xs text-[var(--app-text-secondary)]">
-                <span className="font-semibold text-[var(--app-text)]">Ekspor Laporan:</span>{' '}
-                Salin ringkasan hasil pertandingan, saldo token, &amp; klasemen potensi pemain ke clipboard.
+                <span className="font-semibold text-[var(--app-text)]">{t('worldTour.header.exportReport')}</span>{' '}
+                {t('worldTour.header.exportHint')}
               </div>
               <AppButton
                 type="button"
@@ -2470,7 +2569,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 className="w-full sm:w-auto shrink-0"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Tersalin!' : 'Salin sebagai teks'}</span>
+                <span>{copied ? t('worldTour.header.copied') : t('worldTour.header.copyAsText')}</span>
               </AppButton>
             </div>
 
@@ -2483,10 +2582,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   <div className="flex items-center gap-2">
                     <Settings className="w-4 h-4 text-[var(--club-accent-text)]" />
                     <h3 className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider">
-                      Pengaturan Poin Tim, Performa Pemain &amp; Konversi Potensi
+                      {t('worldTour.settings.heading')}
                     </h3>
                   </div>
-                  <span className="text-[11px] text-[var(--app-text-muted)]">Semua nilai bisa disesuaikan</span>
+                  <span className="text-[11px] text-[var(--app-text-muted)]">{t('worldTour.settings.allValuesAdjustable')}</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -2494,11 +2593,11 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   <div className="space-y-3 bg-[var(--app-surface)] p-3.5 rounded-xl border border-[var(--app-border)]">
                     <h4 className="text-xs font-bold text-[var(--club-accent-text)] flex items-center gap-1.5">
                       <Trophy className="w-3.5 h-3.5" />
-                      <span>Poin Tim (Saldo Token)</span>
+                      <span>{t('worldTour.settings.teamPoints')}</span>
                     </h4>
                     <div className="space-y-2.5">
                       <div>
-                        <label className="text-xs text-[var(--app-text-secondary)] block mb-1">Menang (poin):</label>
+                        <label className="text-xs text-[var(--app-text-secondary)] block mb-1">{t('worldTour.settings.winPoints')}</label>
                         <input
                           type="number"
                           step="0.1"
@@ -2511,7 +2610,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         />
                       </div>
                       <div>
-                        <label className="text-xs text-[var(--app-text-secondary)] block mb-1">Seri (poin):</label>
+                        <label className="text-xs text-[var(--app-text-secondary)] block mb-1">{t('worldTour.settings.drawPoints')}</label>
                         <input
                           type="number"
                           step="0.1"
@@ -2524,7 +2623,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         />
                       </div>
                       <div>
-                        <label className="text-xs text-[var(--app-text-secondary)] block mb-1">Kalah (poin):</label>
+                        <label className="text-xs text-[var(--app-text-secondary)] block mb-1">{t('worldTour.settings.lossPoints')}</label>
                         <input
                           type="number"
                           step="0.1"
@@ -2543,12 +2642,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   <div className="space-y-3 bg-[var(--app-surface)] p-3.5 rounded-xl border border-[var(--app-border)]">
                     <h4 className="text-xs font-bold text-[var(--club-accent-text)] flex items-center gap-1.5">
                       <Star className="w-3.5 h-3.5" />
-                      <span>Poin Performa Pemain</span>
+                      <span>{t('worldTour.settings.playerPerformancePoints')}</span>
                     </h4>
                     <div className="space-y-2.5">
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="text-[11px] text-[var(--app-text-secondary)] block mb-1">Min 60 Menit:</label>
+                          <label className="text-[11px] text-[var(--app-text-secondary)] block mb-1">{t('worldTour.settings.min60')}</label>
                           <input
                             type="number"
                             step="0.1"
@@ -2564,7 +2663,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           />
                         </div>
                         <div>
-                          <label className="text-[11px] text-[var(--app-text-secondary)] block mb-1">Min 30 Menit:</label>
+                          <label className="text-[11px] text-[var(--app-text-secondary)] block mb-1">{t('worldTour.settings.min30')}</label>
                           <input
                             type="number"
                             step="0.1"
@@ -2582,7 +2681,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       </div>
                       <div>
                         <label className="text-[11px] text-[var(--app-text-secondary)] block mb-1">
-                          Gol (Khusus Penyerang: ST, CF, LW, RW):
+                          {t('worldTour.settings.goalsForward')}
                         </label>
                         <input
                           type="number"
@@ -2600,7 +2699,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       </div>
                       <div>
                         <label className="text-[11px] text-[var(--app-text-secondary)] block mb-1">
-                          Assist (Khusus Gelandang: CAM, CM, CDM, LM, RM):
+                          {t('worldTour.settings.assistsMidfield')}
                         </label>
                         <input
                           type="number"
@@ -2619,7 +2718,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="text-[11px] text-[var(--app-text-secondary)] block mb-1">
-                            Clean Sheet (Bek &amp; GK):
+                            {t('worldTour.settings.cleanSheetDefGk')}
                           </label>
                           <input
                             type="number"
@@ -2637,7 +2736,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         </div>
                         <div>
                           <label className="text-[11px] text-[var(--app-text-secondary)] block mb-1">
-                            Man of the Match:
+                            {t('worldTour.settings.manOfTheMatch')}
                           </label>
                           <input
                             type="number"
@@ -2662,14 +2761,22 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     <div className="space-y-2.5">
                       <h4 className="text-xs font-bold text-[var(--club-accent-text)] flex items-center gap-1.5">
                         <Award className="w-3.5 h-3.5" />
-                        <span>Konversi ke Potensi</span>
+                        <span>{t('worldTour.settings.convertToPotential')}</span>
                       </h4>
                       <p className="text-xs text-[var(--app-text-muted)] leading-relaxed">
-                        Setiap <strong className="text-[var(--app-text)]">{settingsForm.pointsPerPotential || 1} poin</strong> performa menghasilkan <strong className="text-[var(--app-text)]">+1 potensi</strong> (dibulatkan ke bawah).
+                        {t('worldTour.settings.conversionPrefix')}{' '}
+                        <strong className="text-[var(--app-text)]">
+                          {settingsForm.pointsPerPotential || 1} {t('worldTour.settings.conversionPointsWord')}
+                        </strong>{' '}
+                        {t('worldTour.settings.conversionMiddle')}{' '}
+                        <strong className="text-[var(--app-text)]">
+                          +1 {t('worldTour.settings.conversionPotentialWord')}
+                        </strong>{' '}
+                        {t('worldTour.settings.conversionSuffix')}
                       </p>
                       <div>
                         <label className="text-xs text-[var(--app-text-secondary)] block mb-1">
-                          Poin Dibutuhkan per +1 Potensi:
+                          {t('worldTour.settings.pointsPerPotential')}
                         </label>
                         <input
                           type="number"
@@ -2696,7 +2803,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         className="w-full mt-3"
                       >
                         <Save className="w-3.5 h-3.5" />
-                        <span>{savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+                        <span>{savingSettings ? t('common.saving') : t('worldTour.settings.saveSettings')}</span>
                       </AppButton>
                     )}
                   </div>
@@ -2713,10 +2820,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           <div>
             <h2 className="text-base sm:text-lg font-bold text-[var(--app-text)] flex items-center gap-2">
               <Calendar className="w-5 h-5 text-[var(--club-accent-text)]" />
-              <span>Jadwal World Tour</span>
+              <span>{t('worldTour.schedule.title')}</span>
             </h2>
             <p className="text-xs text-[var(--app-text-muted)]">
-              Dibuat manual tanpa jumlah hari bawaan. Tambah hari dan lawan untuk bertanding.
+              {t('worldTour.schedule.description')}
             </p>
           </div>
 
@@ -2727,14 +2834,14 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 variant="outline"
                 size="sm"
                 onClick={handleToggleAllDays}
-                title={areAllDaysCollapsed ? 'Buka semua hari' : 'Lipat semua hari'}
+                title={areAllDaysCollapsed ? t('worldTour.schedule.expandAllTitle') : t('worldTour.schedule.collapseAllTitle')}
               >
                 {areAllDaysCollapsed ? (
                   <ChevronDown className="w-3.5 h-3.5 text-[var(--app-text-muted)]" />
                 ) : (
                   <ChevronUp className="w-3.5 h-3.5 text-[var(--app-text-muted)]" />
                 )}
-                <span>{areAllDaysCollapsed ? 'Buka Semua' : 'Lipat Semua'}</span>
+                <span>{areAllDaysCollapsed ? t('worldTour.schedule.expandAll') : t('worldTour.schedule.collapseAll')}</span>
               </AppButton>
             )}
 
@@ -2745,10 +2852,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   variant="secondary"
                   size="sm"
                   onClick={handleOpenAiOpponentsModal}
-                  title="Minta saran jadwal lawan pra-musim dari AI"
+                  title={t('worldTour.schedule.aiOpponentsTooltip')}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Saran AI untuk lawan</span>
+                  <span>{t('worldTour.schedule.aiOpponentsButton')}</span>
                 </AppButton>
 
                 <AppButton
@@ -2758,7 +2865,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   onClick={handleOpenAddDay}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Hari</span>
+                  <span>{t('worldTour.schedule.addDay')}</span>
                 </AppButton>
 
                 {data && data.days.length > 0 && (
@@ -2769,7 +2876,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     onClick={() => handleOpenRecordMatch()}
                   >
                     <Trophy className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                    <span>Catat Laga</span>
+                    <span>{t('worldTour.schedule.recordMatch')}</span>
                   </AppButton>
                 )}
               </>
@@ -2781,8 +2888,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         {!data || data.days.length === 0 ? (
           <AppEmptyState
             icon={<Calendar className="w-6 h-6" />}
-            title="Jadwal masih kosong"
-            description="Belum ada hari yang ditambahkan. Tambah hari manual atau minta saran lawan pra-musim dari AI."
+            title={t('worldTour.schedule.emptyTitle')}
+            description={t('worldTour.schedule.emptyDescription')}
             action={
               !data?.isCompleted ? (
                 <>
@@ -2793,7 +2900,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     onClick={handleOpenAiOpponentsModal}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Saran AI untuk Lawan</span>
+                    <span>{t('worldTour.schedule.aiOpponentsButtonAlt')}</span>
                   </AppButton>
                   <AppButton
                     type="button"
@@ -2802,7 +2909,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     onClick={handleOpenAddDay}
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah Hari Manual</span>
+                    <span>{t('worldTour.schedule.addDayManual')}</span>
                   </AppButton>
                 </>
               ) : undefined
@@ -2836,7 +2943,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
                       {/* Ringkasan satu baris */}
                       <div className="flex items-center gap-1.5 text-[11px] text-[var(--app-text-secondary)] bg-[var(--app-surface)] px-2 py-0.5 rounded-md border border-[var(--app-border)] shrink-0 tabular-nums">
-                        <span className="font-medium">{dayMatches.length} Laga</span>
+                        <span className="font-medium">{t('worldTour.schedule.matchCount', { count: dayMatches.length })}</span>
                         <span className="text-[var(--app-text-muted)]">•</span>
                         <span className="font-mono">
                           <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{dayWins}M</span> -{' '}
@@ -2844,7 +2951,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           <span className="text-rose-600 dark:text-rose-400 font-semibold">{dayLosses}K</span>
                         </span>
                         <span className="text-[var(--app-text-muted)]">•</span>
-                        <span className="font-mono text-[var(--club-accent-text)] font-bold">+{dayTeamPoints} Poin</span>
+                        <span className="font-mono text-[var(--club-accent-text)] font-bold">{t('worldTour.schedule.pointsEarned', { points: dayTeamPoints })}</span>
                       </div>
                     </div>
 
@@ -2855,8 +2962,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             type="button"
                             onClick={() => handleOpenAddOpponent(day.id)}
                             className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center text-[var(--club-accent-text)] bg-[var(--club-primary-soft)] hover:bg-[var(--club-primary)]/20 rounded-xl transition-colors cursor-pointer border border-[var(--club-primary-border)]"
-                            title="Tambah Lawan"
-                            aria-label="Tambah Lawan"
+                            title={t('worldTour.schedule.addOpponent')}
+                            aria-label={t('worldTour.schedule.addOpponent')}
                           >
                             <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                           </button>
@@ -2864,8 +2971,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             type="button"
                             onClick={() => handleOpenEditDay(day)}
                             className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)] rounded-xl transition-colors cursor-pointer"
-                            title="Edit nama hari"
-                            aria-label="Edit nama hari"
+                            title={t('worldTour.schedule.editDayName')}
+                            aria-label={t('worldTour.schedule.editDayName')}
                           >
                             <Edit2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                           </button>
@@ -2876,12 +2983,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                 isOpen: true,
                                 type: 'DAY',
                                 id: day.id,
-                                title: `Hari "${day.title}" beserta seluruh lawan dan laganya`,
+                                title: t('worldTour.schedule.deleteDayTitle', { day: day.title }),
                               })
                             }
                             className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer"
-                            title="Hapus hari ini"
-                            aria-label="Hapus hari ini"
+                            title={t('worldTour.schedule.deleteDay')}
+                            aria-label={t('worldTour.schedule.deleteDay')}
                           >
                             <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                           </button>
@@ -2892,8 +2999,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         type="button"
                         onClick={() => toggleDayCollapse(day.id)}
                         className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)] rounded-xl transition-colors cursor-pointer"
-                        title={isCollapsed ? 'Buka hari ini' : 'Lipat hari ini'}
-                        aria-label={isCollapsed ? 'Buka hari ini' : 'Lipat hari ini'}
+                        title={isCollapsed ? t('worldTour.schedule.openDay') : t('worldTour.schedule.collapseDay')}
+                        aria-label={isCollapsed ? t('worldTour.schedule.openDay') : t('worldTour.schedule.collapseDay')}
                       >
                         {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
                       </button>
@@ -2905,7 +3012,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     <>
                       {day.opponents.length === 0 ? (
                         <p className="text-xs text-[var(--app-text-muted)] italic py-2">
-                          Belum ada lawan dijadwalkan untuk hari ini. Klik ikon "+" di kanan atas untuk menambah lawan.
+                          {t('worldTour.schedule.noOpponents')}
                         </p>
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 pt-1">
@@ -2938,8 +3045,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                           type="button"
                                           onClick={() => handleOpenEditOpponent(day.id, opp)}
                                           className="min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text)] rounded-lg hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer"
-                                          title="Edit data lawan"
-                                          aria-label="Edit data lawan"
+                                          title={t('worldTour.schedule.editOpponent')}
+                                          aria-label={t('worldTour.schedule.editOpponent')}
                                         >
                                           <Edit2 className="w-3.5 h-3.5" />
                                         </button>
@@ -2951,12 +3058,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                               type: 'OPPONENT',
                                               id: opp.id,
                                               dayId: day.id,
-                                              title: `Lawan "${opp.opponentClub}"`,
+                                              title: t('worldTour.schedule.deleteOpponentTitle', { opponent: opp.opponentClub }),
                                             })
                                           }
                                           className="min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer"
-                                          title="Hapus lawan"
-                                          aria-label="Hapus lawan"
+                                          title={t('worldTour.schedule.deleteOpponent')}
+                                          aria-label={t('worldTour.schedule.deleteOpponent')}
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
                                         </button>
@@ -2975,7 +3082,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                             : 'bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] border-[var(--app-border)]'
                                         }`}
                                       >
-                                        {opp.teamType}
+                                        {getTeamTypeLabel(opp.teamType)}
                                       </span>
                                     </div>
                                   )}
@@ -3002,7 +3109,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                             : 'danger'
                                         }
                                       >
-                                        {recordedMatch.result}
+                                        {getMatchResultLabel(recordedMatch.result)}
                                       </StatusBadge>
                                       {recordedMatch.score && (
                                         <span className="text-[11px] font-bold text-[var(--app-text-secondary)] font-mono truncate">
@@ -3014,7 +3121,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                       </span>
                                     </div>
                                   ) : (
-                                    <span className="text-[11px] text-[var(--app-text-muted)] italic">Belum bertanding</span>
+                                    <span className="text-[11px] text-[var(--app-text-muted)] italic">{t('worldTour.schedule.notPlayed')}</span>
                                   )}
 
                                   {!data.isCompleted && (
@@ -3033,8 +3140,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                           ? 'bg-[var(--app-surface-2)] hover:bg-[var(--app-surface-hover)] text-[var(--app-text-secondary)] border border-[var(--app-border)]'
                                           : 'bg-[var(--club-primary)] hover:bg-[var(--club-primary-hover)] text-[var(--club-primary-fg)] font-bold shadow-xs'
                                       }`}
-                                      title={recordedMatch ? 'Edit Hasil Pertandingan' : 'Catat Pertandingan'}
-                                      aria-label={recordedMatch ? 'Edit Hasil Pertandingan' : 'Catat Pertandingan'}
+                                      title={recordedMatch ? t('worldTour.schedule.editResult') : t('worldTour.schedule.recordMatchAlt')}
+                                      aria-label={recordedMatch ? t('worldTour.schedule.editResult') : t('worldTour.schedule.recordMatchAlt')}
                                     >
                                       {recordedMatch ? <Edit2 className="w-3.5 h-3.5" /> : <Trophy className="w-3.5 h-3.5" />}
                                     </button>
@@ -3060,10 +3167,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           <div>
             <h2 className="text-base sm:text-lg font-bold text-[var(--app-text)] flex items-center gap-2">
               <Trophy className="w-5 h-5 text-[var(--club-accent-text)]" />
-              <span>Daftar Pertandingan Tercatat ({data?.matches.length || 0})</span>
+              <span>{t('worldTour.matches.title', { count: data?.matches.length || 0 })}</span>
             </h2>
             <p className="text-xs text-[var(--app-text-muted)]">
-              Hasil laga, skor, dan statistik performa pemain per pertandingan.
+              {t('worldTour.matches.description')}
             </p>
           </div>
         </div>
@@ -3071,8 +3178,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         {!data || data.matches.length === 0 ? (
           <AppEmptyState
             icon={<Trophy className="w-6 h-6" />}
-            title="Belum ada pertandingan"
-            description='Belum ada pertandingan yang dicatat. Klik "Catat Laga" pada salah satu lawan di jadwal.'
+            title={t('worldTour.matches.emptyTitle')}
+            description={t('worldTour.matches.emptyDescription')}
           />
         ) : (
           <div className="space-y-3">
@@ -3087,19 +3194,19 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text-secondary)]">
-                        {day ? day.title : 'Hari'}
+                        {day ? day.title : t('worldTour.messages.dayFallback')}
                       </span>
                       <h4 className="text-sm font-bold text-[var(--app-text)] break-words">
                         {currentSave.club} vs {m.opponentClub}
                       </h4>
                       {m.opponentType && (
                         <span className="text-[10px] px-2 py-0.5 rounded-md bg-[var(--app-surface)] text-[var(--app-text-muted)] border border-[var(--app-border)]">
-                          {m.opponentType}
+                          {getTeamTypeLabel(m.opponentType)}
                         </span>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--app-text-secondary)]">
-                      <span>Hasil:</span>
+                      <span>{t('worldTour.matches.resultLabel')}</span>
                       <span
                         className={`font-bold ${
                           m.result === 'MENANG'
@@ -3109,14 +3216,14 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        {m.result} {m.score ? `(${m.score})` : ''}
+                        {getMatchResultLabel(m.result)} {m.score ? `(${m.score})` : ''}
                       </span>
                       <span>•</span>
                       <span className="text-[var(--club-accent-text)] font-mono font-semibold">
-                        +{m.teamPointsEarned} Poin Tim
+                        {t('worldTour.matches.teamPointsEarned', { points: m.teamPointsEarned })}
                       </span>
                       <span>•</span>
-                      <span>{m.playerStats.filter((p) => (p.minutes || 0) > 0).length} Pemain Tampil</span>
+                      <span>{t('worldTour.matches.playersPlayed', { count: m.playerStats.filter((p) => (p.minutes || 0) > 0).length })}</span>
                     </div>
                     {m.notes && (
                       <p className="text-xs text-[var(--app-text-muted)] italic break-words">"{m.notes}"</p>
@@ -3127,18 +3234,18 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     <>
                       <div className="sm:hidden shrink-0">
                         <ResponsiveActionMenu
-                          ariaLabel={`Aksi laga vs ${m.opponentClub}`}
+                          ariaLabel={t('worldTour.matches.actionMenu', { opponent: m.opponentClub })}
                           items={[
                             {
                               id: 'edit',
-                              label: 'Edit Pertandingan',
+                              label: t('worldTour.matches.editMatch'),
                               icon: <Edit2 className="w-4 h-4" />,
                               onClick: () =>
                                 handleOpenRecordMatch(m.dayId, m.opponentClub, m.opponentType, m),
                             },
                             {
                               id: 'delete',
-                              label: 'Hapus Pertandingan',
+                              label: t('worldTour.matches.deleteMatch'),
                               icon: <Trash2 className="w-4 h-4" />,
                               tone: 'danger',
                               onClick: () =>
@@ -3146,7 +3253,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                   isOpen: true,
                                   type: 'MATCH',
                                   id: m.id,
-                                  title: `Laga vs "${m.opponentClub}"`,
+                                  title: t('worldTour.matches.deleteMatchTitle', { opponent: m.opponentClub }),
                                 }),
                             },
                           ]}
@@ -3160,7 +3267,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           onClick={() => handleOpenRecordMatch(m.dayId, m.opponentClub, m.opponentType, m)}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
-                          <span>Edit</span>
+                          <span>{t('common.edit')}</span>
                         </AppButton>
                         <button
                           type="button"
@@ -3173,8 +3280,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             })
                           }
                           className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                          title="Hapus pertandingan ini"
-                          aria-label="Hapus pertandingan ini"
+                          title={t('worldTour.matches.deleteMatchTooltip')}
+                          aria-label={t('worldTour.matches.deleteMatchTooltip')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -3194,17 +3301,17 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           <div>
             <h2 className="text-base sm:text-lg font-bold text-[var(--app-text)] flex items-center gap-2">
               <Award className="w-5 h-5 text-[var(--club-accent-text)]" />
-              <span>Klasemen Performa &amp; Tambahan Potensi Pemain</span>
+              <span>{t('worldTour.leaderboard.title')}</span>
             </h2>
             <p className="text-xs text-[var(--app-text-muted)]">
-              Diurutkan dari total poin tertinggi. 1 potensi = {data?.settings.pointsPerPotential || 1} poin (dibulatkan ke bawah).
+              {t('worldTour.leaderboard.description', { points: data?.settings.pointsPerPotential || 1 })}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <TableDensityControl density={density} onChange={setDensity} />
             <ColumnVisibilityControl
-              columns={LEADERBOARD_COLUMNS}
+              columns={leaderboardColumns}
               isVisible={leaderboardCols.isVisible}
               onToggle={leaderboardCols.toggleColumn}
               onReset={leaderboardCols.resetColumns}
@@ -3217,7 +3324,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               onClick={handleCopyAsText}
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Tersalin' : 'Salin Klasemen'}</span>
+              <span>{copied ? t('worldTour.header.copiedShort') : t('worldTour.header.copyLeaderboard')}</span>
             </AppButton>
           </div>
         </div>
@@ -3225,8 +3332,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         {summary.playerLeaderboard.length === 0 ? (
           <AppEmptyState
             icon={<Award className="w-6 h-6" />}
-            title="Belum ada performa pemain"
-            description="Catat menit bermain dan hasil pertandingan terlebih dahulu untuk melihat klasemen potensi pemain."
+            title={t('worldTour.leaderboard.emptyTitle')}
+            description={t('worldTour.leaderboard.emptyDescription')}
           />
         ) : (
           <>
@@ -3254,36 +3361,36 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           <span className="px-1.5 py-0.5 rounded bg-[var(--app-surface)] border border-[var(--app-border)] font-mono font-semibold text-[var(--app-text-secondary)]">
                             {item.position}
                           </span>
-                          <span>({getPositionGroupLabel(item.position)})</span>
+                          <span>({getPositionGroupText(item.position)})</span>
                         </div>
                       </div>
                     </div>
                     <StatusBadge tone={item.potentialBoost > 0 ? 'success' : 'neutral'}>
-                      +{item.potentialBoost} Potensi
+                      {t('worldTour.leaderboard.potentialBadge', { count: item.potentialBoost })}
                     </StatusBadge>
                   </div>
 
                   <div className="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--app-border)] text-center">
                     <div className="rounded-lg bg-[var(--app-surface)] px-2 py-1.5 border border-[var(--app-border)]">
-                      <span className="block text-[10px] text-[var(--app-text-muted)] uppercase">Menit</span>
+                      <span className="block text-[10px] text-[var(--app-text-muted)] uppercase">{t('worldTour.leaderboard.minutes')}</span>
                       <span className="font-mono text-xs font-bold text-[var(--app-text)] tabular-nums">
                         {item.totalMinutes}'
                       </span>
                     </div>
                     <div className="rounded-lg bg-[var(--app-surface)] px-2 py-1.5 border border-[var(--app-border)]">
-                      <span className="block text-[10px] text-[var(--app-text-muted)] uppercase">Gol/Ast</span>
+                      <span className="block text-[10px] text-[var(--app-text-muted)] uppercase">{t('worldTour.leaderboard.goalsAssists')}</span>
                       <span className="font-mono text-xs font-bold text-[var(--app-text)] tabular-nums">
                         {item.totalGoals}/{item.totalAssists}
                       </span>
                     </div>
                     <div className="rounded-lg bg-[var(--app-surface)] px-2 py-1.5 border border-[var(--app-border)]">
-                      <span className="block text-[10px] text-[var(--app-text-muted)] uppercase">CS/MOTM</span>
+                      <span className="block text-[10px] text-[var(--app-text-muted)] uppercase">{t('worldTour.leaderboard.csMotm')}</span>
                       <span className="font-mono text-xs font-bold text-[var(--app-text)] tabular-nums">
                         {item.totalCleanSheets}/{item.totalMotm}
                       </span>
                     </div>
                     <div className="rounded-lg bg-[var(--club-primary-soft)] px-2 py-1.5 border border-[var(--club-primary-border)]">
-                      <span className="block text-[10px] text-[var(--club-accent-text)] uppercase">Poin</span>
+                      <span className="block text-[10px] text-[var(--club-accent-text)] uppercase">{t('worldTour.leaderboard.points')}</span>
                       <span className="font-mono text-xs font-extrabold text-[var(--club-accent-text)] tabular-nums">
                         {item.totalPoints.toFixed(1)}
                       </span>
@@ -3303,34 +3410,34 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} w-12 text-center`}>#</th>
                       )}
                       {leaderboardCols.isVisible('player') && (
-                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'}`}>Nama Pemain</th>
+                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'}`}>{t('worldTour.columns.playerName')}</th>
                       )}
                       {leaderboardCols.isVisible('position') && (
-                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'}`}>Posisi</th>
+                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'}`}>{t('worldTour.columns.position')}</th>
                       )}
                       {leaderboardCols.isVisible('minutes') && (
-                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>Menit</th>
+                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>{t('worldTour.columns.minutes')}</th>
                       )}
                       {leaderboardCols.isVisible('goals') && (
-                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>Gol</th>
+                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>{t('worldTour.columns.goals')}</th>
                       )}
                       {leaderboardCols.isVisible('assists') && (
-                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>Assist</th>
+                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>{t('worldTour.columns.assists')}</th>
                       )}
                       {leaderboardCols.isVisible('cleanSheets') && (
-                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>CS</th>
+                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>{t('worldTour.columns.cleanSheets')}</th>
                       )}
                       {leaderboardCols.isVisible('motm') && (
-                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>MOTM</th>
+                        <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>{t('worldTour.columns.motm')}</th>
                       )}
                       {leaderboardCols.isVisible('totalPoints') && (
                         <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right font-bold text-[var(--club-accent-text)]`}>
-                          Total Poin
+                          {t('worldTour.columns.totalPoints')}
                         </th>
                       )}
                       {leaderboardCols.isVisible('potentialBoost') && (
                         <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right font-bold text-[var(--app-text)]`}>
-                          Tambahan Potensi
+                          {t('worldTour.columns.potentialBoost')}
                         </th>
                       )}
                     </tr>
@@ -3360,7 +3467,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                               {item.position}
                             </span>
                             <span className="text-[10px] text-[var(--app-text-muted)] ml-1.5">
-                              ({getPositionGroupLabel(item.position)})
+                              ({getPositionGroupText(item.position)})
                             </span>
                           </td>
                         )}
@@ -3397,7 +3504,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         {leaderboardCols.isVisible('potentialBoost') && (
                           <td className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>
                             <StatusBadge tone={item.potentialBoost > 0 ? 'success' : 'neutral'}>
-                              +{item.potentialBoost} Potensi
+                              {t('worldTour.leaderboard.potentialBadge', { count: item.potentialBoost })}
                             </StatusBadge>
                           </td>
                         )}
@@ -3418,10 +3525,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           <div>
             <h2 className="text-base sm:text-lg font-bold text-[var(--app-text)] flex items-center gap-2">
               <ShoppingBag className="w-5 h-5 text-[var(--club-accent-text)]" />
-              <span>Toko Token World Tour</span>
+              <span>{t('worldTour.store.title')}</span>
             </h2>
             <p className="text-xs text-[var(--app-text-muted)]">
-              Tukarkan poin hasil pertandingan World Tour dengan berbagai keuntungan untuk perjalanan karir klub.
+              {t('worldTour.store.description')}
             </p>
           </div>
 
@@ -3431,10 +3538,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               variant="outline"
               size="sm"
               onClick={handleOpenCatalogModal}
-              title="Kelola katalog jenis hadiah untuk panduan saran AI"
+              title={t('worldTour.store.catalogTooltip')}
             >
               <BookOpen className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-              <span>Katalog Hadiah</span>
+              <span>{t('worldTour.store.catalogButton')}</span>
               <span className="text-[11px] px-1.5 py-0.5 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-md font-mono tabular-nums">
                 {(data?.rewardCatalog || DEFAULT_REWARD_CATALOG).length}
               </span>
@@ -3445,10 +3552,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               variant="secondary"
               size="sm"
               onClick={handleOpenAiRewardsModal}
-              title="Minta saran ide item hadiah toko dari AI"
+              title={t('worldTour.store.aiRewardsTooltip')}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Saran AI untuk hadiah</span>
+              <span>{t('worldTour.store.aiRewardsButton')}</span>
             </AppButton>
 
             <AppButton
@@ -3458,7 +3565,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               onClick={handleOpenAddStoreItem}
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Item Toko</span>
+              <span>{t('worldTour.store.addStoreItem')}</span>
             </AppButton>
           </div>
         </div>
@@ -3472,14 +3579,14 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               </div>
               <div>
                 <span className="text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider block">
-                  Saldo Token Anda
+                  {t('worldTour.store.tokenBalanceLabel')}
                 </span>
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl font-black text-[var(--app-text)] font-mono tabular-nums">
                     <AnimatedNumber value={tokenBalance} />
                   </span>
                   <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase">
-                    Token / Poin
+                    {t('worldTour.store.tokenPerPoint')}
                   </span>
                 </div>
               </div>
@@ -3487,21 +3594,21 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
             <div className="flex flex-wrap items-center gap-4 text-xs font-mono border-t md:border-t-0 md:border-l border-[var(--app-border)] pt-3 md:pt-0 md:pl-5">
               <div>
-                <span className="text-[var(--app-text-muted)] block text-[10px] uppercase font-sans">Total Poin Tim</span>
+                <span className="text-[var(--app-text-muted)] block text-[10px] uppercase font-sans">{t('worldTour.store.totalTeamPoints')}</span>
                 <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">
-                  +{summary.totalTeamPoints} Poin
+                  {t('worldTour.store.pointsValue', { points: summary.totalTeamPoints })}
                 </span>
               </div>
               <div className="text-[var(--app-text-muted)]">•</div>
               <div>
-                <span className="text-[var(--app-text-muted)] block text-[10px] uppercase font-sans">Poin Terpakai</span>
+                <span className="text-[var(--app-text-muted)] block text-[10px] uppercase font-sans">{t('worldTour.store.pointsSpent')}</span>
                 <span className="font-bold text-amber-600 dark:text-amber-400 font-mono tabular-nums">
-                  -{totalPointsSpent} Poin
+                  {t('worldTour.store.pointsSpentValue', { points: totalPointsSpent })}
                 </span>
               </div>
               <div className="text-[var(--app-text-muted)]">•</div>
               <div>
-                <span className="text-[var(--app-text-muted)] block text-[10px] uppercase font-sans">Status Toko</span>
+                <span className="text-[var(--app-text-muted)] block text-[10px] uppercase font-sans">{t('worldTour.store.storeStatus')}</span>
                 <span
                   className={`font-bold font-sans ${
                     data?.isCompleted
@@ -3509,7 +3616,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       : 'text-amber-600 dark:text-amber-400'
                   }`}
                 >
-                  {data?.isCompleted ? 'Terbuka' : 'Terkunci'}
+                  {data?.isCompleted ? t('worldTour.status.storeOpen') : t('worldTour.status.storeLocked')}
                 </span>
               </div>
             </div>
@@ -3521,8 +3628,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               max={Math.max(1, summary.totalTeamPoints)}
               tone="success"
               heightClass="h-2"
-              label="Sisa Saldo Token Tersedia"
-              rightLabel={`${tokenBalance} / ${summary.totalTeamPoints} Poin`}
+              label={t('worldTour.store.remainingTokenLabel')}
+              rightLabel={t('worldTour.store.balanceProgress', { balance: tokenBalance, total: summary.totalTeamPoints })}
             />
           )}
         </div>
@@ -3533,7 +3640,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             tone="warning"
             icon={<Lock className="w-4 h-4 text-amber-500" />}
           >
-            <strong>Toko Belum Aktif:</strong> Toko hanya bisa dipakai setelah World Tour diakhiri. Tombol &ldquo;Tukar&rdquo; dinonaktifkan sampai Anda menekan tombol <em>&ldquo;Akhiri World Tour&rdquo;</em> di bagian atas.
+            <strong>{t('worldTour.store.inactiveStrong')}</strong> {t('worldTour.store.inactiveBody')}
+            <em>{t('worldTour.store.endTourEm')}</em> {t('worldTour.store.inactiveEnd')}
           </AppAlert>
         )}
 
@@ -3542,10 +3650,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-[var(--app-text-secondary)] uppercase tracking-wider flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>Daftar Item Toko ({(data?.storeItems || DEFAULT_WORLD_TOUR_STORE_ITEMS).length})</span>
+              <span>{t('worldTour.store.itemsTitle', { count: (data?.storeItems || DEFAULT_WORLD_TOUR_STORE_ITEMS).length })}</span>
             </h3>
             <span className="text-[11px] text-[var(--app-text-muted)]">
-              Item tidak berulang hanya dapat ditukar satu kali
+              {t('worldTour.store.itemsHint')}
             </span>
           </div>
 
@@ -3570,10 +3678,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="text-sm font-bold text-[var(--app-text)] break-words" title={item.name}>
-                            {item.name}
+                            {getStoreItemNameLabel(item.name)}
                           </h4>
                           <StatusBadge tone={item.isRepeatable ? 'info' : 'neutral'}>
-                            {item.isRepeatable ? 'Bisa Berulang' : 'Sekali Tukar'}
+                            {item.isRepeatable ? t('worldTour.store.repeatable') : t('worldTour.store.singleRedeem')}
                           </StatusBadge>
                         </div>
                       </div>
@@ -3583,8 +3691,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           type="button"
                           onClick={() => handleOpenEditStoreItem(item)}
                           className="min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)] transition-colors cursor-pointer"
-                          title="Edit item toko"
-                          aria-label="Edit item toko"
+                          title={t('worldTour.store.editStoreItem')}
+                          aria-label={t('worldTour.store.editStoreItem')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -3595,12 +3703,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                               isOpen: true,
                               type: 'STORE_ITEM',
                               id: item.id,
-                              title: `Item toko "${item.name}"`,
+                              title: t('worldTour.store.deleteStoreItemTitle', { item: getStoreItemNameLabel(item.name) }),
                             })
                           }
                           className="min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                          title="Hapus item toko"
-                          aria-label="Hapus item toko"
+                          title={t('worldTour.store.deleteStoreItem')}
+                          aria-label={t('worldTour.store.deleteStoreItem')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -3609,11 +3717,11 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-amber-700 dark:text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-lg text-xs tabular-nums">
-                        {item.pointCost} Poin Token
+                        {t('worldTour.store.pointCostValue', { count: item.pointCost })}
                       </span>
                       {item.isRepeatable && timesRedeemed > 0 && (
                         <span className="text-[11px] text-[var(--app-text-muted)]">
-                          Ditukar: {timesRedeemed}x
+                          {t('worldTour.store.redeemedTimes', { count: timesRedeemed })}
                         </span>
                       )}
                     </div>
@@ -3630,7 +3738,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     {isAlreadyRedeemed ? (
                       <div className="w-full min-h-[44px] sm:min-h-[38px] px-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text-muted)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed">
                         <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                        <span>Sudah ditukar</span>
+                        <span>{t('worldTour.store.redeemed')}</span>
                       </div>
                     ) : !data?.isCompleted ? (
                       <div className="space-y-1">
@@ -3640,13 +3748,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           size="sm"
                           disabled
                           className="w-full"
-                          title="World Tour belum diakhiri"
+                          title={t('worldTour.store.notEndedTooltip')}
                         >
                           <Lock className="w-3.5 h-3.5" />
-                          <span>Tukar ({item.pointCost} Poin)</span>
+                          <span>{t('worldTour.store.exchangeButton', { cost: item.pointCost })}</span>
                         </AppButton>
                         <p className="text-[11px] text-[var(--app-text-muted)] text-center">
-                          Aktif setelah World Tour diakhiri
+                          {t('worldTour.store.activeAfterEnd')}
                         </p>
                       </div>
                     ) : !canAfford ? (
@@ -3657,12 +3765,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           size="sm"
                           disabled
                           className="w-full"
-                          title="Saldo token tidak mencukupi"
+                          title={t('worldTour.store.insufficientTooltip')}
                         >
-                          <span>Tukar ({item.pointCost} Poin)</span>
+                          <span>{t('worldTour.store.exchangeButton', { cost: item.pointCost })}</span>
                         </AppButton>
                         <p className="text-[11px] text-rose-600 dark:text-rose-400 text-center font-mono">
-                          Saldo kurang ({tokenBalance}/{item.pointCost})
+                          {t('worldTour.store.insufficientBalance', { balance: tokenBalance, cost: item.pointCost })}
                         </p>
                       </div>
                     ) : (
@@ -3674,7 +3782,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         className="w-full"
                       >
                         <ShoppingBag className="w-3.5 h-3.5" />
-                        <span>Tukar ({item.pointCost} Poin)</span>
+                        <span>{t('worldTour.store.exchangeButton', { cost: item.pointCost })}</span>
                       </AppButton>
                     )}
                   </div>
@@ -3690,10 +3798,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             <div>
               <h3 className="text-sm font-bold text-[var(--app-text)] flex items-center gap-2">
                 <Clock className="w-4 h-4 text-[var(--club-accent-text)]" />
-                <span>Riwayat Penukaran Token ({data?.redemptions?.length || 0})</span>
+                <span>{t('worldTour.store.historyTitle', { count: data?.redemptions?.length || 0 })}</span>
               </h3>
               <span className="text-[11px] text-[var(--app-text-muted)]">
-                Penukaran dapat dibatalkan untuk mengembalikan poin token
+                {t('worldTour.store.historyDescription')}
               </span>
             </div>
 
@@ -3701,7 +3809,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               <div className="flex items-center gap-2">
                 <TableDensityControl density={density} onChange={setDensity} />
                 <ColumnVisibilityControl
-                  columns={REDEMPTION_COLUMNS}
+                  columns={redemptionColumns}
                   isVisible={redemptionCols.isVisible}
                   onToggle={redemptionCols.toggleColumn}
                   onReset={redemptionCols.resetColumns}
@@ -3714,8 +3822,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           {!data?.redemptions || data.redemptions.length === 0 ? (
             <AppEmptyState
               icon={<Clock className="w-6 h-6" />}
-              title="Belum ada penukaran"
-              description="Belum ada item yang ditukarkan. Selesaikan World Tour dan tukar saldo token Anda di atas."
+              title={t('worldTour.store.emptyHistoryTitle')}
+              description={t('worldTour.store.emptyHistoryDescription')}
             />
           ) : (
             <>
@@ -3729,11 +3837,11 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   >
                     <div className="min-w-0 space-y-1.5">
                       <h4 className="text-sm font-bold text-[var(--app-text)] break-words">
-                        {redemption.itemName}
+                        {getStoreItemNameLabel(redemption.itemName)}
                       </h4>
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 font-mono font-bold text-amber-700 dark:text-amber-400 tabular-nums">
-                          -{redemption.pointCost} Poin
+                          {t('worldTour.store.pointsDeduction', { points: redemption.pointCost })}
                         </span>
                         <span className="text-[var(--app-text-muted)] font-mono text-[11px]">
                           {new Date(redemption.redeemedAt).toLocaleString('id-ID', {
@@ -3748,11 +3856,11 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     </div>
 
                     <ResponsiveActionMenu
-                      ariaLabel={`Aksi penukaran ${redemption.itemName}`}
+                      ariaLabel={t('worldTour.store.redemptionActionMenu', { item: getStoreItemNameLabel(redemption.itemName) })}
                       items={[
                         {
                           id: 'cancel',
-                          label: 'Batalkan Penukaran',
+                          label: t('worldTour.store.cancelRedemption'),
                           icon: <RotateCcw className="w-4 h-4" />,
                           tone: 'danger',
                           onClick: () => handleOpenCancelRedemption(redemption),
@@ -3770,16 +3878,16 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     <thead>
                       <tr className="border-b border-[var(--app-border)] text-[11px] text-[var(--app-text-muted)] uppercase font-semibold bg-[var(--app-surface-2)]">
                         {redemptionCols.isVisible('itemName') && (
-                          <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'}`}>Item Ditukar</th>
+                          <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'}`}>{t('worldTour.columns.itemName')}</th>
                         )}
                         {redemptionCols.isVisible('pointCost') && (
-                          <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>Biaya Token</th>
+                          <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>{t('worldTour.columns.pointCost')}</th>
                         )}
                         {redemptionCols.isVisible('redeemedAt') && (
-                          <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'}`}>Waktu Penukaran</th>
+                          <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'}`}>{t('worldTour.columns.redeemedAt')}</th>
                         )}
                         {redemptionCols.isVisible('actions') && (
-                          <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>Aksi</th>
+                          <th className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right`}>{t('worldTour.columns.actions')}</th>
                         )}
                       </tr>
                     </thead>
@@ -3791,12 +3899,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         >
                           {redemptionCols.isVisible('itemName') && (
                             <td className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} font-semibold text-[var(--app-text)]`}>
-                              {redemption.itemName}
+                              {getStoreItemNameLabel(redemption.itemName)}
                             </td>
                           )}
                           {redemptionCols.isVisible('pointCost') && (
                             <td className={`${isCompact ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums`}>
-                              -{redemption.pointCost} Poin
+                              {t('worldTour.store.pointsDeduction', { points: redemption.pointCost })}
                             </td>
                           )}
                           {redemptionCols.isVisible('redeemedAt') && (
@@ -3817,10 +3925,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                 variant="outline"
                                 size="sm"
                                 onClick={() => handleOpenCancelRedemption(redemption)}
-                                title="Batalkan penukaran ini dan kembalikan poin"
+                                title={t('worldTour.store.cancelRedemptionTitle')}
                               >
                                 <RotateCcw className="w-3.5 h-3.5 text-rose-500" />
-                                <span>Batalkan</span>
+                                <span>{t('worldTour.store.cancelAction')}</span>
                               </AppButton>
                             </td>
                           )}
@@ -3843,7 +3951,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isDayModalOpen}
         onClose={() => setIsDayModalOpen(false)}
-        title={editingDay ? 'Edit Hari' : 'Tambah Hari Baru'}
+        title={editingDay ? t('worldTour.dayModal.editTitle') : t('worldTour.dayModal.addTitle')}
         icon={<Calendar className="w-4 h-4 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-md"
         footer={
@@ -3854,7 +3962,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsDayModalOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="submit"
@@ -3863,7 +3971,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               disabled={!!duplicateExistingDay}
             >
-              {editingDay ? 'Simpan Perubahan' : 'Tambah Hari'}
+              {editingDay ? t('worldTour.dayModal.saveChanges') : t('worldTour.dayModal.addDay')}
             </AppButton>
           </div>
         }
@@ -3871,14 +3979,14 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         <form id="wt-day-form" onSubmit={handleSaveDay} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Nama Hari / Label:
+              {t('worldTour.dayModal.nameLabel')}
             </label>
             <input
               type="text"
               required
               value={dayTitleInput}
               onChange={(e) => setDayTitleInput(e.target.value)}
-              placeholder="Contoh: Hari 1, Hari 2 - Tur Asia, dll"
+              placeholder={t('worldTour.dayModal.namePlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>
@@ -3886,7 +3994,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           {duplicateExistingDay && (
             <AppAlert
               tone="warning"
-              title={`Hari dengan nama "${duplicateExistingDay.title}" sudah ada.`}
+              title={t('worldTour.dayModal.duplicateTitle', { day: duplicateExistingDay.title })}
               icon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
               action={
                 <AppButton
@@ -3895,11 +4003,11 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   size="sm"
                   onClick={() => handleMergeDays(duplicateExistingDay.id)}
                 >
-                  Gabungkan ke hari yang sudah ada
+                  {t('worldTour.dayModal.mergeButton')}
                 </AppButton>
               }
             >
-              Semua lawan di hari yang sama ditampilkan dalam satu kotak hari.
+              {t('worldTour.dayModal.duplicateBody')}
             </AppAlert>
           )}
         </form>
@@ -3909,7 +4017,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isOpponentModalOpen}
         onClose={() => setIsOpponentModalOpen(false)}
-        title={editingOpponent ? 'Edit Lawan' : 'Tambah Lawan Tanding'}
+        title={editingOpponent ? t('worldTour.opponentModal.editTitle') : t('worldTour.opponentModal.addTitle')}
         icon={<Shield className="w-4 h-4 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-md"
         footer={
@@ -3920,7 +4028,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsOpponentModalOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="submit"
@@ -3928,7 +4036,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               variant="primary"
               size="sm"
             >
-              {editingOpponent ? 'Simpan Lawan' : 'Tambah Lawan'}
+              {editingOpponent ? t('worldTour.opponentModal.saveOpponent') : t('worldTour.opponentModal.addOpponent')}
             </AppButton>
           </div>
         }
@@ -3936,45 +4044,45 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         <form id="wt-opponent-form" onSubmit={handleSaveOpponent} className="space-y-3.5">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Nama Klub Lawan: *
+              {t('worldTour.opponentModal.nameLabel')}
             </label>
             <input
               type="text"
               required
               value={opponentNameInput}
               onChange={(e) => setOpponentNameInput(e.target.value)}
-              placeholder="Contoh: Yokohama F. Marinos, Celtic, dsb (teks saja)"
+              placeholder={t('worldTour.opponentModal.namePlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Tipe Tim (Opsional - Label saja):
+              {t('worldTour.opponentModal.teamTypeLabel')}
             </label>
             <select
               value={opponentTypeInput}
               onChange={(e) => setOpponentTypeInput(e.target.value)}
               className={`w-full ${APP_SELECT_CLS}`}
             >
-              <option value="">-- Tanpa Tipe Khusus (Netral) --</option>
-              <option value="Promosi ke kasta tertinggi">Promosi ke kasta tertinggi</option>
-              <option value="Kasta terendah">Kasta terendah</option>
+              <option value="">{t('worldTour.teamTypes.noSpecialOption')}</option>
+              <option value="Promosi ke kasta tertinggi">{t('worldTour.teamTypes.promoted')}</option>
+              <option value="Kasta terendah">{t('worldTour.teamTypes.lowest')}</option>
             </select>
             <span className="text-[11px] text-[var(--app-text-muted)] block mt-1">
-              Hanya berupa label informasi, tidak membuat jadwal secara otomatis.
+              {t('worldTour.opponentModal.teamTypeHint')}
             </span>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Catatan (Opsional):
+              {t('worldTour.opponentModal.notesLabel')}
             </label>
             <textarea
               value={opponentNotesInput}
               onChange={(e) => setOpponentNotesInput(e.target.value)}
               rows={2}
-              placeholder="Lokasi stadion, leg persahabatan, dll..."
+              placeholder={t('worldTour.opponentModal.notesPlaceholder')}
               className={`${APP_TEXTAREA_CLS} resize-none`}
             />
           </div>
@@ -3985,8 +4093,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isMatchModalOpen}
         onClose={() => setIsMatchModalOpen(false)}
-        title={editingMatch ? 'Edit Pertandingan' : 'Catat Pertandingan World Tour'}
-        subtitle="Isi hasil pertandingan dan menit/kontribusi performa tiap pemain."
+        title={editingMatch ? t('worldTour.matchModal.editTitle') : t('worldTour.matchModal.recordTitle')}
+        subtitle={t('worldTour.matchModal.subtitle')}
         icon={<Trophy className="w-4 h-4 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-4xl"
         footer={
@@ -3997,7 +4105,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsMatchModalOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="submit"
@@ -4007,7 +4115,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               disabled={savingMatch}
             >
               <Save className="w-4 h-4" />
-              <span>{savingMatch ? 'Menyimpan...' : 'Simpan Pertandingan'}</span>
+              <span>{savingMatch ? t('common.saving') : t('worldTour.matchModal.saveMatch')}</span>
             </AppButton>
           </div>
         }
@@ -4018,7 +4126,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             {/* Pilih Hari */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Hari Pertandingan:
+                {t('worldTour.matchModal.dayLabel')}
               </label>
               <select
                 value={selectedDayId}
@@ -4036,14 +4144,14 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             {/* Nama Lawan */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Klub Lawan: *
+                {t('worldTour.matchModal.opponentLabel')}
               </label>
               <input
                 type="text"
                 required
                 value={selectedOpponentName}
                 onChange={(e) => setSelectedOpponentName(e.target.value)}
-                placeholder="Nama Klub Lawan"
+                placeholder={t('worldTour.matchModal.opponentPlaceholder')}
                 className={APP_INPUT_CLS}
               />
             </div>
@@ -4051,23 +4159,23 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             {/* Tipe Lawan (Label) */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Tipe Lawan (Opsional):
+                {t('worldTour.matchModal.opponentTypeLabel')}
               </label>
               <select
                 value={selectedOpponentType || ''}
                 onChange={(e) => setSelectedOpponentType(e.target.value || null)}
                 className={`w-full ${APP_SELECT_CLS}`}
               >
-                <option value="">-- Netral --</option>
-                <option value="Promosi ke kasta tertinggi">Promosi ke kasta tertinggi</option>
-                <option value="Kasta terendah">Kasta terendah</option>
+                <option value="">{t('worldTour.teamTypes.neutralOption')}</option>
+                <option value="Promosi ke kasta tertinggi">{t('worldTour.teamTypes.promoted')}</option>
+                <option value="Kasta terendah">{t('worldTour.teamTypes.lowest')}</option>
               </select>
             </div>
 
             {/* Hasil Laga */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Hasil Pertandingan:
+                {t('worldTour.matchModal.resultLabel')}
               </label>
               <div className="grid grid-cols-3 gap-1.5">
                 {(['MENANG', 'SERI', 'KALAH'] as MatchResult[]).map((res) => (
@@ -4085,7 +4193,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         : 'bg-[var(--app-surface)] text-[var(--app-text-secondary)] border-[var(--app-border)] hover:bg-[var(--app-surface-hover)]'
                     }`}
                   >
-                    {res}
+                    {getMatchResultLabel(res)}
                   </button>
                 ))}
               </div>
@@ -4094,13 +4202,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             {/* Skor Opsional */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Skor (Opsional):
+                {t('worldTour.matchModal.scoreLabel')}
               </label>
               <input
                 type="text"
                 value={matchScore}
                 onChange={(e) => setMatchScore(e.target.value)}
-                placeholder="Contoh: 3 - 1"
+                placeholder={t('worldTour.matchModal.scorePlaceholder')}
                 className={APP_INPUT_CLS}
               />
             </div>
@@ -4108,13 +4216,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             {/* Catatan Laga */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Catatan (Opsional):
+                {t('worldTour.matchModal.notesLabel')}
               </label>
               <input
                 type="text"
                 value={matchNotes}
                 onChange={(e) => setMatchNotes(e.target.value)}
-                placeholder="Catatan taktis..."
+                placeholder={t('worldTour.matchModal.notesPlaceholder')}
                 className={APP_INPUT_CLS}
               />
             </div>
@@ -4126,16 +4234,16 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               <div>
                 <h4 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5" />
-                  <span>Statistik Pemain di Laga Ini</span>
+                  <span>{t('worldTour.matchModal.statsTitle')}</span>
                 </h4>
                 {initialSeasonYear && (
                   <span className="text-[11px] text-[var(--app-text-muted)] block mt-0.5">
-                    Skuad dari musim {initialSeasonYear}
+                    {t('worldTour.matchModal.squadSeason', { season: initialSeasonYear })}
                   </span>
                 )}
               </div>
               <span className="text-[11px] text-[var(--app-text-muted)] font-medium">
-                Poin terhitung otomatis sesuai posisi dan menit
+                {t('worldTour.matchModal.pointsAutoHint')}
               </span>
             </div>
 
@@ -4144,18 +4252,27 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { id: 'SEMUA' as const, label: `Semua (${matchPlayerStats.length})` },
+                    {
+                      id: 'SEMUA' as const,
+                      label: t('worldTour.matchModal.categoryAll', { count: matchPlayerStats.length }),
+                    },
                     {
                       id: 'FIRST_TEAM' as const,
-                      label: `Skuad Utama (${matchPlayerStats.filter((p) => !p.category || p.category === 'FIRST_TEAM').length})`,
+                      label: t('worldTour.matchModal.categoryFirstTeam', {
+                        count: matchPlayerStats.filter((p) => !p.category || p.category === 'FIRST_TEAM').length,
+                      }),
                     },
                     {
                       id: 'U21' as const,
-                      label: `U21 (${matchPlayerStats.filter((p) => p.category === 'U21').length})`,
+                      label: t('worldTour.matchModal.categoryU21', {
+                        count: matchPlayerStats.filter((p) => p.category === 'U21').length,
+                      }),
                     },
                     {
                       id: 'ACADEMY' as const,
-                      label: `Akademi (${matchPlayerStats.filter((p) => p.category === 'ACADEMY').length})`,
+                      label: t('worldTour.matchModal.categoryAcademy', {
+                        count: matchPlayerStats.filter((p) => p.category === 'ACADEMY').length,
+                      }),
                     },
                   ]
                 ).map((cat) => (
@@ -4179,7 +4296,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--app-text-muted)] pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Cari nama pemain..."
+                  placeholder={t('worldTour.matchModal.searchPlayers')}
                   value={playerSearchQuery}
                   onChange={(e) => setPlayerSearchQuery(e.target.value)}
                   className={`${APP_INPUT_CLS} pl-9 pr-8`}
@@ -4188,7 +4305,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   <button
                     type="button"
                     onClick={() => setPlayerSearchQuery('')}
-                    aria-label="Hapus pencarian"
+                    aria-label={t('worldTour.matchModal.clearSearch')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
                   >
                     <X className="w-4 h-4" />
@@ -4201,14 +4318,14 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               <div className="py-8 flex flex-col items-center justify-center text-[var(--app-text-muted)] gap-2">
                 <Loader2 className="w-6 h-6 animate-spin text-[var(--club-accent-text)]" />
                 <span className="text-xs">
-                  Memuat skuad terbaru musim {initialSeasonYear || ''}...
+                  {t('worldTour.matchModal.loadingSquad', { season: initialSeasonYear || '' })}
                 </span>
               </div>
             ) : matchPlayerStats.length === 0 ? (
               <AppEmptyState
                 icon={<Users className="w-6 h-6" />}
-                title="Skuad masih kosong"
-                description={`Tidak ada pemain di skuad Musim ${initialSeasonYear || ''}. Tambahkan pemain terlebih dahulu di Halaman Skuad.`}
+                title={t('worldTour.matchModal.emptySquadTitle')}
+                description={t('worldTour.matchModal.emptySquadDescription', { season: initialSeasonYear || '' })}
                 action={
                   onNavigateToSquad ? (
                     <AppButton
@@ -4221,14 +4338,14 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       }}
                     >
                       <Users className="w-3.5 h-3.5" />
-                      <span>Buka Halaman Skuad</span>
+                      <span>{t('worldTour.matchModal.openSquadPage')}</span>
                     </AppButton>
                   ) : undefined
                 }
               />
             ) : filteredMatchPlayerStats.length === 0 ? (
               <p className="text-xs text-[var(--app-text-muted)] italic py-6 text-center bg-[var(--app-surface-2)]/50 rounded-xl border border-[var(--app-border)]">
-                Tidak ada pemain yang cocok dengan filter kategori atau pencarian nama &ldquo;{playerSearchQuery}&rdquo;.
+                {t('worldTour.matchModal.noFiltered', { query: playerSearchQuery })}
               </p>
             ) : (
               <>
@@ -4255,7 +4372,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             </span>
                             {stat.isDeletedFromSquad && (
                               <span className="text-rose-600 dark:text-rose-400 font-semibold text-[10px]">
-                                (dihapus)
+                                {t('worldTour.matchModal.removed')}
                               </span>
                             )}
                           </div>
@@ -4266,7 +4383,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
                         <div className="grid grid-cols-3 gap-2">
                           <div>
-                            <label className="block text-[10px] text-[var(--app-text-muted)] mb-0.5">Menit</label>
+                            <label className="block text-[10px] text-[var(--app-text-muted)] mb-0.5">{t('worldTour.matchModal.minutesLabel')}</label>
                             <input
                               type="number"
                               min="0"
@@ -4281,7 +4398,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           </div>
                           <div>
                             <label className="block text-[10px] text-[var(--app-text-muted)] mb-0.5">
-                              Gol {isFwd ? '*' : ''}
+                              {t('worldTour.matchModal.goalsLabel')} {isFwd ? '*' : ''}
                             </label>
                             <input
                               type="number"
@@ -4296,7 +4413,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           </div>
                           <div>
                             <label className="block text-[10px] text-[var(--app-text-muted)] mb-0.5">
-                              Assist {isMid ? '*' : ''}
+                              {t('worldTour.matchModal.assistsLabel')} {isMid ? '*' : ''}
                             </label>
                             <input
                               type="number"
@@ -4316,13 +4433,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             <input
                               type="checkbox"
                               checked={stat.cleanSheet}
-                              title={isDef ? 'Poin clean sheet berlaku untuk bek & kiper' : 'Poin CS hanya dihitung untuk bek & kiper'}
+                              title={isDef ? t('worldTour.matchModal.cleanSheetActiveHint') : t('worldTour.matchModal.cleanSheetInactiveHint')}
                               onChange={(e) =>
                                 handleUpdatePlayerStat(stat.playerId, 'cleanSheet', e.target.checked)
                               }
                               className="w-4 h-4 rounded accent-[var(--club-primary)] cursor-pointer"
                             />
-                            <span>Clean Sheet {isDef ? '*' : ''}</span>
+                            <span>{t('worldTour.matchModal.cleanSheetLabel')} {isDef ? '*' : ''}</span>
                           </label>
                           <label className="inline-flex items-center gap-2 text-xs text-[var(--app-text-secondary)] min-h-[36px] cursor-pointer">
                             <input
@@ -4348,14 +4465,14 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     <table className="w-full text-left text-xs">
                       <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[10px] text-[var(--app-text-muted)] uppercase font-semibold">
                         <tr>
-                          <th className="py-2 px-3">Nama Pemain</th>
-                          <th className="py-2 px-2">Posisi</th>
-                          <th className="py-2 px-2 text-center w-20">Menit</th>
-                          <th className="py-2 px-2 text-center w-16">Gol</th>
-                          <th className="py-2 px-2 text-center w-16">Assist</th>
-                          <th className="py-2 px-2 text-center w-20">Clean Sheet</th>
-                          <th className="py-2 px-2 text-center w-16">MOTM</th>
-                          <th className="py-2 px-3 text-right font-bold text-[var(--club-accent-text)]">Poin</th>
+                          <th className="py-2 px-3">{t('worldTour.columns.playerName')}</th>
+                          <th className="py-2 px-2">{t('worldTour.columns.position')}</th>
+                          <th className="py-2 px-2 text-center w-20">{t('worldTour.columns.minutes')}</th>
+                          <th className="py-2 px-2 text-center w-16">{t('worldTour.columns.goals')}</th>
+                          <th className="py-2 px-2 text-center w-16">{t('worldTour.columns.assists')}</th>
+                          <th className="py-2 px-2 text-center w-20">{t('worldTour.matchModal.cleanSheetLabel')}</th>
+                          <th className="py-2 px-2 text-center w-16">{t('worldTour.columns.motm')}</th>
+                          <th className="py-2 px-3 text-right font-bold text-[var(--club-accent-text)]">{t('worldTour.leaderboard.points')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--app-border)] bg-[var(--app-surface)] font-sans">
@@ -4372,7 +4489,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                   <span className="truncate">{stat.playerName}</span>
                                   {stat.isDeletedFromSquad && (
                                     <span className="text-rose-600 dark:text-rose-400 font-semibold text-[10px] shrink-0">
-                                      (dihapus)
+                                      {t('worldTour.matchModal.removed')}
                                     </span>
                                   )}
                                 </div>
@@ -4401,7 +4518,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                   min="0"
                                   value={stat.goals || ''}
                                   placeholder="0"
-                                  title={isFwd ? 'Poin gol berlaku untuk penyerang' : 'Poin gol hanya dihitung untuk penyerang'}
+                                  title={isFwd ? t('worldTour.matchModal.goalsActiveHint') : t('worldTour.matchModal.goalsInactiveHint')}
                                   onChange={(e) =>
                                     handleUpdatePlayerStat(stat.playerId, 'goals', parseInt(e.target.value) || 0)
                                   }
@@ -4416,7 +4533,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                   min="0"
                                   value={stat.assists || ''}
                                   placeholder="0"
-                                  title={isMid ? 'Poin assist berlaku untuk gelandang' : 'Poin assist hanya dihitung untuk gelandang'}
+                                  title={isMid ? t('worldTour.matchModal.assistsActiveHint') : t('worldTour.matchModal.assistsInactiveHint')}
                                   onChange={(e) =>
                                     handleUpdatePlayerStat(stat.playerId, 'assists', parseInt(e.target.value) || 0)
                                   }
@@ -4429,7 +4546,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                 <input
                                   type="checkbox"
                                   checked={stat.cleanSheet}
-                                  title={isDef ? 'Poin clean sheet berlaku untuk bek & kiper' : 'Poin CS hanya dihitung untuk bek & kiper'}
+                                  title={isDef ? t('worldTour.matchModal.cleanSheetActiveHint') : t('worldTour.matchModal.cleanSheetInactiveHint')}
                                   onChange={(e) =>
                                     handleUpdatePlayerStat(stat.playerId, 'cleanSheet', e.target.checked)
                                   }
@@ -4464,7 +4581,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={deleteConfirm.isOpen}
         onClose={() => setDeleteConfirm({ isOpen: false, type: 'DAY', id: '', title: '' })}
-        title="Konfirmasi Penghapusan"
+        title={t('worldTour.deleteModal.title')}
         icon={<Trash2 className="w-4 h-4 text-rose-500" />}
         maxWidthClass="md:max-w-sm"
         mobileVariant="bottom-sheet"
@@ -4476,7 +4593,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setDeleteConfirm({ isOpen: false, type: 'DAY', id: '', title: '' })}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -4484,13 +4601,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={handleConfirmDelete}
             >
-              Hapus
+              {t('common.delete')}
             </AppButton>
           </div>
         }
       >
         <p className="text-sm text-[var(--app-text-secondary)] leading-relaxed">
-          Apakah Anda yakin ingin menghapus <strong className="text-[var(--app-text)]">{deleteConfirm.title}</strong>? Tindakan ini tidak dapat dibatalkan.
+          {t('worldTour.deleteModal.bodyPrefix')} <strong className="text-[var(--app-text)]">{deleteConfirm.title}</strong>{t('worldTour.deleteModal.bodySuffix')}
         </p>
       </ResponsiveModal>
 
@@ -4498,7 +4615,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isConfirmEndTourOpen}
         onClose={() => setIsConfirmEndTourOpen(false)}
-        title="Akhiri World Tour?"
+        title={t('worldTour.endModal.title')}
         icon={<Lock className="w-4 h-4 text-amber-500" />}
         maxWidthClass="md:max-w-md"
         mobileVariant="bottom-sheet"
@@ -4510,7 +4627,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsConfirmEndTourOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -4518,26 +4635,30 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={handleEndWorldTour}
             >
-              Kunci &amp; Akhiri World Tour
+              {t('worldTour.endModal.confirm')}
             </AppButton>
           </div>
         }
       >
         <div className="space-y-4">
           <p className="text-xs sm:text-sm text-[var(--app-text-secondary)] leading-relaxed">
-            Setelah diakhiri, pencatatan jadwal dan hasil pertandingan akan terkunci. Anda tetap dapat membuka kembali pengeditan kapan saja melalui tombol &ldquo;Buka kembali&rdquo;.
+            {t('worldTour.endModal.body')}
           </p>
 
           <div className="bg-[var(--app-surface-2)] p-3.5 rounded-xl border border-[var(--app-border)] text-xs space-y-1.5 text-[var(--app-text-secondary)]">
             <div className="flex justify-between">
-              <span>Rekor Akhir:</span>
+              <span>{t('worldTour.endModal.finalRecord')}</span>
               <span className="font-bold text-[var(--app-text)]">
-                {summary.wins}M - {summary.draws}S - {summary.losses}K
+                {t('worldTour.header.recordShort', {
+                  wins: summary.wins,
+                  draws: summary.draws,
+                  losses: summary.losses,
+                })}
               </span>
             </div>
             <div className="flex justify-between">
-              <span>Total Poin Tim (Saldo Token):</span>
-              <span className="font-bold text-[var(--club-accent-text)]">{summary.totalTeamPoints} Poin</span>
+              <span>{t('worldTour.endModal.totalTeamPoints')}</span>
+              <span className="font-bold text-[var(--club-accent-text)]">{t('worldTour.endModal.pointsValue', { points: summary.totalTeamPoints })}</span>
             </div>
           </div>
         </div>
@@ -4547,7 +4668,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isConfirmReopenTourOpen}
         onClose={() => setIsConfirmReopenTourOpen(false)}
-        title="Buka Kembali World Tour?"
+        title={t('worldTour.reopenModal.title')}
         icon={<Unlock className="w-4 h-4 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-md"
         mobileVariant="bottom-sheet"
@@ -4559,7 +4680,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsConfirmReopenTourOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -4567,13 +4688,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={handleReopenWorldTour}
             >
-              Buka Kembali
+              {t('worldTour.reopenModal.confirm')}
             </AppButton>
           </div>
         }
       >
         <p className="text-xs sm:text-sm text-[var(--app-text-secondary)] leading-relaxed">
-          Pencatatan akan dibuka kembali sehingga Anda dapat menambah hari, lawan, mengedit pertandingan, atau mengubah pengaturan poin.
+          {t('worldTour.reopenModal.body')}
         </p>
       </ResponsiveModal>
 
@@ -4581,7 +4702,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isStoreItemModalOpen}
         onClose={() => setIsStoreItemModalOpen(false)}
-        title={editingStoreItem ? 'Edit Item Toko' : 'Tambah Item Toko Baru'}
+        title={editingStoreItem ? t('worldTour.storeItemModal.editTitle') : t('worldTour.storeItemModal.addTitle')}
         icon={<ShoppingBag className="w-4 h-4 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-md"
         footer={
@@ -4592,7 +4713,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsStoreItemModalOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="submit"
@@ -4600,7 +4721,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               variant="primary"
               size="sm"
             >
-              {editingStoreItem ? 'Simpan Perubahan' : 'Tambah Item'}
+              {editingStoreItem ? t('worldTour.dayModal.saveChanges') : t('worldTour.storeItemModal.addItem')}
             </AppButton>
           </div>
         }
@@ -4608,21 +4729,21 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         <form id="wt-store-item-form" onSubmit={handleSaveStoreItem} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Nama Item:
+              {t('worldTour.storeItemModal.nameLabel')}
             </label>
             <input
               type="text"
               required
               value={storeItemNameInput}
               onChange={(e) => setStoreItemNameInput(e.target.value)}
-              placeholder="Contoh: Additional Budget, Affiliate Club, dll"
+              placeholder={t('worldTour.storeItemModal.namePlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Biaya Poin Token:
+              {t('worldTour.storeItemModal.costLabel')}
             </label>
             <input
               type="number"
@@ -4630,27 +4751,27 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               min="1"
               value={storeItemCostInput}
               onChange={(e) => setStoreItemCostInput(e.target.value)}
-              placeholder="Contoh: 20"
+              placeholder={t('worldTour.storeItemModal.costPlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Catatan / Keterangan (Opsional):
+              {t('worldTour.storeItemModal.notesLabel')}
             </label>
             <textarea
               rows={2}
               value={storeItemNotesInput}
               onChange={(e) => setStoreItemNotesInput(e.target.value)}
-              placeholder="Deskripsi atau fungsi item..."
+              placeholder={t('worldTour.storeItemModal.notesPlaceholder')}
               className={`${APP_TEXTAREA_CLS} resize-none`}
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Bisa Ditukar Berulang:
+              {t('worldTour.storeItemModal.repeatableLabel')}
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -4662,7 +4783,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     : 'bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] border-[var(--app-border)] hover:bg-[var(--app-surface-hover)]'
                 }`}
               >
-                Tidak (Satu Kali Saja)
+                {t('worldTour.storeItemModal.notRepeatableOption')}
               </button>
               <button
                 type="button"
@@ -4673,13 +4794,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     : 'bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] border-[var(--app-border)] hover:bg-[var(--app-surface-hover)]'
                 }`}
               >
-                Ya (Bisa Berulang)
+                {t('worldTour.storeItemModal.repeatableOption')}
               </button>
             </div>
             <p className="text-[11px] text-[var(--app-text-muted)] mt-1.5">
               {!storeItemIsRepeatableInput
-                ? 'Item hanya bisa ditukar 1x per World Tour dan berstatus "Sudah ditukar".'
-                : 'Item dapat ditukar berkali-kali selama saldo token mencukupi.'}
+                ? t('worldTour.storeItemModal.notRepeatableHint')
+                : t('worldTour.storeItemModal.repeatableHint')}
             </p>
           </div>
         </form>
@@ -4689,8 +4810,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isRedeemConfirmModalOpen && !!itemToRedeem}
         onClose={() => setIsRedeemConfirmModalOpen(false)}
-        title="Konfirmasi Penukaran Token"
-        subtitle="Pastikan pilihan item sudah sesuai."
+        title={t('worldTour.redeemModal.title')}
+        subtitle={t('worldTour.redeemModal.subtitle')}
         icon={<ShoppingBag className="w-4 h-4 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-md"
         mobileVariant="bottom-sheet"
@@ -4702,7 +4823,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsRedeemConfirmModalOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -4710,7 +4831,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={handleConfirmRedeem}
             >
-              Ya, Tukar Sekarang
+              {t('worldTour.redeemModal.confirm')}
             </AppButton>
           </div>
         }
@@ -4718,31 +4839,31 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
         {itemToRedeem && (
           <div className="bg-[var(--app-surface-2)]/70 rounded-xl p-4 border border-[var(--app-border)] space-y-2.5 text-xs">
             <div className="flex justify-between gap-2">
-              <span className="text-[var(--app-text-muted)]">Item:</span>
-              <span className="font-bold text-[var(--app-text)] text-right">{itemToRedeem.name}</span>
+              <span className="text-[var(--app-text-muted)]">{t('worldTour.redeemModal.itemLabel')}</span>
+              <span className="font-bold text-[var(--app-text)] text-right">{getStoreItemNameLabel(itemToRedeem.name)}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[var(--app-text-muted)]">Biaya Token:</span>
+              <span className="text-[var(--app-text-muted)]">{t('worldTour.redeemModal.costLabel')}</span>
               <span className="font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                {itemToRedeem.pointCost} Poin
+                {t('worldTour.endModal.pointsValue', { points: itemToRedeem.pointCost })}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[var(--app-text-muted)]">Saldo Saat Ini:</span>
+              <span className="text-[var(--app-text-muted)]">{t('worldTour.redeemModal.currentBalanceLabel')}</span>
               <span className="font-mono font-bold text-[var(--app-text-secondary)] tabular-nums">
-                {tokenBalance} Poin
+                {t('worldTour.endModal.pointsValue', { points: tokenBalance })}
               </span>
             </div>
             <div className="pt-2 border-t border-[var(--app-border)] flex justify-between gap-2">
-              <span className="text-[var(--app-text-muted)]">Sisa Saldo Setelahnya:</span>
+              <span className="text-[var(--app-text-muted)]">{t('worldTour.redeemModal.remainingBalanceLabel')}</span>
               <span className="font-mono font-bold text-[var(--club-accent-text)] tabular-nums">
-                {tokenBalance - itemToRedeem.pointCost} Poin
+                {t('worldTour.endModal.pointsValue', { points: tokenBalance - itemToRedeem.pointCost })}
               </span>
             </div>
             <div className="pt-1 text-[11px] text-[var(--app-text-muted)]">
               {!itemToRedeem.isRepeatable
-                ? 'Catatan: Item ini tidak berulang dan hanya dapat ditukar satu kali.'
-                : 'Catatan: Item ini dapat ditukar berulang kali.'}
+                ? t('worldTour.redeemModal.noteSingle')
+                : t('worldTour.redeemModal.noteRepeat')}
             </div>
           </div>
         )}
@@ -4752,8 +4873,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isCancelRedemptionModalOpen && !!redemptionToCancel}
         onClose={() => setIsCancelRedemptionModalOpen(false)}
-        title="Batalkan Penukaran Item?"
-        subtitle="Poin token akan dikembalikan ke saldo."
+        title={t('worldTour.cancelModal.title')}
+        subtitle={t('worldTour.cancelModal.subtitle')}
         icon={<RotateCcw className="w-4 h-4 text-rose-500" />}
         maxWidthClass="md:max-w-md"
         mobileVariant="bottom-sheet"
@@ -4765,7 +4886,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsCancelRedemptionModalOpen(false)}
             >
-              Tutup
+              {t('common.close')}
             </AppButton>
             <AppButton
               type="button"
@@ -4773,16 +4894,16 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={handleConfirmCancelRedemption}
             >
-              Ya, Batalkan Penukaran
+              {t('worldTour.cancelModal.confirm')}
             </AppButton>
           </div>
         }
       >
         {redemptionToCancel && (
           <p className="text-xs sm:text-sm text-[var(--app-text-secondary)] leading-relaxed">
-            Anda akan membatalkan penukaran <strong className="text-[var(--app-text)]">&ldquo;{redemptionToCancel.itemName}&rdquo;</strong>. Sebanyak{' '}
-            <strong className="text-[var(--club-accent-text)] font-mono">+{redemptionToCancel.pointCost} poin</strong>{' '}
-            akan dikembalikan ke saldo token Anda, dan item tidak berulang akan kembali dapat ditukarkan.
+            {t('worldTour.cancelModal.bodyPrefix')} <strong className="text-[var(--app-text)]">&ldquo;{getStoreItemNameLabel(redemptionToCancel.itemName)}&rdquo;</strong>. {t('worldTour.cancelModal.bodyMid')}{' '}
+            <strong className="text-[var(--club-accent-text)] font-mono">{t('worldTour.cancelModal.points', { points: redemptionToCancel.pointCost })}</strong>{' '}
+            {t('worldTour.cancelModal.bodySuffix')}
           </p>
         )}
       </ResponsiveModal>
@@ -4796,8 +4917,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           if (isGeneratingAiOpponents) handleCancelAiOpponents();
           setIsAiOpponentsModalOpen(false);
         }}
-        title="Saran AI untuk Lawan World Tour"
-        subtitle={`Klub: ${currentSave.club} (${currentSave.league})`}
+        title={t('worldTour.aiOpponents.title')}
+        subtitle={t('worldTour.ai.subtitle', { club: currentSave.club, league: currentSave.league })}
         icon={<Sparkles className="w-4 h-4 text-amber-500" />}
         maxWidthClass="md:max-w-3xl"
         footer={
@@ -4811,7 +4932,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 setIsAiOpponentsModalOpen(false);
               }}
             >
-              Tutup
+              {t('common.close')}
             </AppButton>
 
             {!aiOpponentSuggestedDays ? (
@@ -4825,7 +4946,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     handleOpenAddDay();
                   }}
                 >
-                  Isi Manual Saja
+                  {t('worldTour.ai.fillManual')}
                 </AppButton>
                 <AppButton
                   type="button"
@@ -4837,8 +4958,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>
                     {isGeneratingAiOpponents
-                      ? `Menyusun draf... ${aiOpponentElapsedSeconds} dtk`
-                      : 'Buat Saran Lawan'}
+                      ? t('worldTour.ai.drafting', { seconds: aiOpponentElapsedSeconds })
+                      : t('worldTour.aiOpponents.generate')}
                   </span>
                 </AppButton>
               </div>
@@ -4851,7 +4972,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   onClick={() => handleApplyAiOpponents(true)}
                 >
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Terapkan Terpilih</span>
+                  <span>{t('worldTour.aiOpponents.applySelected')}</span>
                 </AppButton>
                 <AppButton
                   type="button"
@@ -4860,7 +4981,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   onClick={() => handleApplyAiOpponents(false)}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Terapkan Semua Lawan</span>
+                  <span>{t('worldTour.aiOpponents.applyAll')}</span>
                 </AppButton>
               </div>
             )}
@@ -4872,7 +4993,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             tone="warning"
             icon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
           >
-            <strong>Peringatan:</strong> Saran berdasarkan pengetahuan umum AI. Cek apakah klub ada di game dan sesuai tingkat kesulitan yang kamu mau.
+            <strong>{t('worldTour.aiOpponents.warningStrong')}</strong> {t('worldTour.aiOpponents.warningBody')}
           </AppAlert>
 
           {!aiOpponentSuggestedDays ? (
@@ -4890,26 +5011,32 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       size="sm"
                       onClick={handleQuickFillDefaultLeagues}
                     >
-                      Isi daftar liga dulu
+                      {t('worldTour.aiOpponents.fillLeaguesFirst')}
                     </AppButton>
                   }
                 >
-                  <strong>Belum ada batasan.</strong> Saran mungkin berisi klub yang tidak ada di game.
+                  <strong>{t('worldTour.aiOpponents.noLimitStrong')}</strong> {t('worldTour.aiOpponents.noLimitBody')}
                 </AppAlert>
               ) : (
                 <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[var(--app-text-secondary)]">
                   <div className="flex items-center gap-2 min-w-0">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                     <span className="truncate">
-                      Batasan aktif:{' '}
+                      {t('worldTour.aiOpponents.activeLimit')}{' '}
                       <strong className="text-[var(--app-text)]">
                         {(data?.availableGameConfig?.clubs?.length || 0) > 0
-                          ? `${data?.availableGameConfig?.clubs?.length} klub spesifik terdaftar`
-                          : `${data?.availableGameConfig?.leagues?.length || DEFAULT_AVAILABLE_LEAGUES.length} liga resmi game`}
+                          ? t('worldTour.aiOpponents.specificClubs', {
+                              count: data?.availableGameConfig?.clubs?.length,
+                            })
+                          : t('worldTour.aiOpponents.officialLeagues', {
+                              count:
+                                data?.availableGameConfig?.leagues?.length ||
+                                DEFAULT_AVAILABLE_LEAGUES.length,
+                            })}
                       </strong>
                       {(data?.availableGameConfig?.clubs?.length || 0) > 0
-                        ? ' (AI wajib hanya memilih dari daftar klub ini)'
-                        : ' (AI wajib hanya menyarankan dari liga-liga ini)'}
+                        ? t('worldTour.aiOpponents.clubConstraintSuffix')
+                        : t('worldTour.aiOpponents.leagueConstraintSuffix')}
                     </span>
                   </div>
                   <button
@@ -4920,7 +5047,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     }}
                     className="text-xs font-semibold text-[var(--club-accent-text)] hover:underline cursor-pointer shrink-0 text-left"
                   >
-                    Kelola batasan
+                    {t('worldTour.aiOpponents.manageLimits')}
                   </button>
                 </div>
               )}
@@ -4928,7 +5055,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                    Jumlah Hari Tur: *
+                    {t('worldTour.aiOpponents.daysCountLabel')}
                   </label>
                   <input
                     type="number"
@@ -4940,13 +5067,15 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     className={APP_INPUT_CLS}
                   />
                   <span className="text-[11px] text-[var(--app-text-muted)] block mt-1">
-                    Minimal 1 hari (akan menjadi Hari {data?.days?.length ? data.days.length + 1 : 1} dst)
+                    {t('worldTour.aiOpponents.daysCountHint', {
+                      day: data?.days?.length ? data.days.length + 1 : 1,
+                    })}
                   </span>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                    Jumlah Lawan per Hari: *
+                    {t('worldTour.aiOpponents.opponentsPerDayLabel')}
                   </label>
                   <input
                     type="number"
@@ -4958,7 +5087,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     className={APP_INPUT_CLS}
                   />
                   <span className="text-[11px] text-[var(--app-text-muted)] block mt-1">
-                    Biasa 1 atau 2 pertandingan persahabatan per hari
+                    {t('worldTour.aiOpponents.opponentsPerDayHint')}
                   </span>
                 </div>
               </div>
@@ -4966,13 +5095,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               {/* Pilihan Tingkat Kesulitan */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                  Tingkat Kesulitan Lawan: *
+                  {t('worldTour.aiOpponents.difficultyLabel')}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {[
-                    { key: 'Mudah', desc: 'Klub kasta lebih rendah / tier bawah' },
-                    { key: 'Seimbang', desc: 'Klub bereputasi & kualitas sepadan' },
-                    { key: 'Sulit', desc: 'Klub raksasa top atau juara liga' },
+                    { key: 'Mudah', desc: t('worldTour.aiOpponents.difficultyEasyDesc') },
+                    { key: 'Seimbang', desc: t('worldTour.aiOpponents.difficultyBalancedDesc') },
+                    { key: 'Sulit', desc: t('worldTour.aiOpponents.difficultyHardDesc') },
                   ].map((item) => (
                     <button
                       key={item.key}
@@ -4986,7 +5115,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       }`}
                     >
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs">{item.key}</span>
+                        <span className="font-bold text-xs">{t(`worldTour.aiOpponents.difficulty.${item.key}`)}</span>
                         {aiOpponentsDifficulty === item.key && (
                           <CheckCircle2 className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
                         )}
@@ -5002,18 +5131,18 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               {/* Preferensi Bebas Opsional */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                  Preferensi Bebas (Opsional):
+                  {t('worldTour.aiOpponents.preferenceLabel')}
                 </label>
                 <input
                   type="text"
                   disabled={isGeneratingAiOpponents}
                   value={aiOpponentsPreference}
                   onChange={(e) => setAiOpponentsPreference(e.target.value)}
-                  placeholder="Contoh: Tur pra-musim ke Jepang & Korsel, klub-klub MLS Amerika, atau liga Skotlandia"
+                  placeholder={t('worldTour.aiOpponents.preferencePlaceholder')}
                   className={APP_INPUT_CLS}
                 />
                 <span className="text-[11px] text-[var(--app-text-muted)] block mt-1">
-                  Sebutkan negara, liga, atau tema tur yang Anda inginkan (opsional).
+                  {t('worldTour.aiOpponents.preferenceHint')}
                 </span>
               </div>
 
@@ -5023,7 +5152,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   <div className="flex items-center justify-center gap-2.5 text-[var(--club-accent-text)]">
                     <Loader2 className="w-5 h-5 animate-spin" />
                     <span className="text-xs font-bold font-mono">
-                      Menyusun draf saran lawan... {aiOpponentElapsedSeconds} dtk
+                      {t('worldTour.aiOpponents.generating', { seconds: aiOpponentElapsedSeconds })}
                     </span>
                   </div>
                   {aiOpponentRetryStatus && (
@@ -5033,7 +5162,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     </div>
                   )}
                   <p className="text-[11px] text-[var(--app-text-muted)] max-w-md mx-auto">
-                    AI sedang memilih klub-klub yang sesuai dengan profil tingkat kesulitan dan preferensi tur Anda.
+                    {t('worldTour.aiOpponents.generatingHint')}
                   </p>
                   <AppButton
                     type="button"
@@ -5066,7 +5195,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           onClick={() => setShowAiOpponentRawError(!showAiOpponentRawError)}
                           className="text-xs underline cursor-pointer"
                         >
-                          {showAiOpponentRawError ? 'Sembunyikan detail' : 'Lihat detail'}
+                          {showAiOpponentRawError ? t('worldTour.ai.hideDetails') : t('worldTour.ai.viewDetails')}
                         </button>
                       )}
                       <div className="ml-auto flex items-center gap-2">
@@ -5079,7 +5208,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             handleOpenAddDay();
                           }}
                         >
-                          Isi Manual
+                          {t('worldTour.ai.fillManualShort')}
                         </AppButton>
                         <AppButton
                           type="button"
@@ -5087,7 +5216,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           size="sm"
                           onClick={handleGenerateAiOpponents}
                         >
-                          Coba Lagi
+                          {t('worldTour.ai.retry')}
                         </AppButton>
                       </div>
                     </div>
@@ -5100,7 +5229,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
                 <p className="text-xs text-[var(--app-text-secondary)]">
-                  Pilih dan sesuaikan lawan sebelum dimasukkan ke jadwal sebagai hari baru:
+                  {t('worldTour.aiOpponents.selectAndAdjust')}
                 </p>
                 <button
                   type="button"
@@ -5108,7 +5237,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Ubah Isian / Buat Ulang</span>
+                  <span>{t('worldTour.ai.regenerate')}</span>
                 </button>
               </div>
 
@@ -5126,11 +5255,17 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         <span className="text-xs font-bold text-[var(--app-text)] flex items-center gap-2">
                           <Calendar className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
                           <span>
-                            {sugDay.dayTitle} (Akan menjadi Hari {data?.days?.length ? data.days.length + dayIdx + 1 : dayIdx + 1})
+                            {t('worldTour.aiOpponents.willBeDay', {
+                              title: sugDay.dayTitle,
+                              day: data?.days?.length ? data.days.length + dayIdx + 1 : dayIdx + 1,
+                            })}
                           </span>
                         </span>
                         <span className="text-[11px] text-[var(--app-text-muted)] font-mono">
-                          {sugDay.opponents.filter((o) => o.selected).length}/{sugDay.opponents.length} Terpilih
+                          {t('worldTour.aiOpponents.selectedCount', {
+                            selected: sugDay.opponents.filter((o) => o.selected).length,
+                            total: sugDay.opponents.length,
+                          })}
                         </span>
                       </div>
 
@@ -5169,7 +5304,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                   )
                                 }
                                 className="text-[11px] text-[var(--app-text-muted)] hover:text-[var(--club-accent-text)] p-1 cursor-pointer"
-                                title="Edit sebelum dipakai"
+                                title={t('worldTour.aiOpponents.editBeforeUse')}
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                               </button>
@@ -5178,7 +5313,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             {opp.isEditing ? (
                               <div className="space-y-2 pt-2 border-t border-[var(--app-border)] text-xs">
                                 <div>
-                                  <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">Nama Klub:</label>
+                                  <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">{t('worldTour.aiOpponents.editClubName')}</label>
                                   <input
                                     type="text"
                                     value={opp.opponentClub}
@@ -5194,7 +5329,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                   />
                                 </div>
                                 <div>
-                                  <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">Negara:</label>
+                                  <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">{t('worldTour.aiOpponents.editCountry')}</label>
                                   <input
                                     type="text"
                                     value={opp.country}
@@ -5210,7 +5345,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                   />
                                 </div>
                                 <div>
-                                  <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">Alasan / Catatan:</label>
+                                  <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">{t('worldTour.aiOpponents.editReason')}</label>
                                   <textarea
                                     rows={2}
                                     value={opp.reason}
@@ -5226,7 +5361,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                   />
                                 </div>
                                 <div>
-                                  <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">Tipe Tim (Opsional):</label>
+                                  <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">{t('worldTour.aiOpponents.editTeamType')}</label>
                                   <select
                                     value={opp.teamType || ''}
                                     onChange={(e) =>
@@ -5239,9 +5374,9 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                     }
                                     className={`w-full ${APP_SELECT_CLS}`}
                                   >
-                                    <option value="">-- Netral --</option>
-                                    <option value="Promosi ke kasta tertinggi">Promosi ke kasta tertinggi</option>
-                                    <option value="Kasta terendah">Kasta terendah</option>
+                                    <option value="">{t('worldTour.teamTypes.neutralOption')}</option>
+                                    <option value="Promosi ke kasta tertinggi">{t('worldTour.teamTypes.promoted')}</option>
+                                    <option value="Kasta terendah">{t('worldTour.teamTypes.lowest')}</option>
                                   </select>
                                 </div>
                                 <AppButton
@@ -5257,7 +5392,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                     )
                                   }
                                 >
-                                  Selesai Edit
+                                  {t('worldTour.aiOpponents.finishEdit')}
                                 </AppButton>
                               </div>
                             ) : (
@@ -5275,7 +5410,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                   )}
                                   {opp.teamType && (
                                     <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                                      {opp.teamType}
+                                      {getTeamTypeLabel(opp.teamType)}
                                     </span>
                                   )}
                                 </div>
@@ -5295,10 +5430,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         <div className="mt-3 pt-3 border-t border-amber-500/30 space-y-2.5 bg-amber-500/10 p-3 rounded-xl">
                           <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 text-xs font-bold">
                             <AlertTriangle className="w-4 h-4 shrink-0" />
-                            <span>Mungkin Tidak Ada di Game (Di Luar Batasan)</span>
+                            <span>{t('worldTour.aiOpponents.invalidTitle')}</span>
                           </div>
                           <p className="text-[11px] text-[var(--app-text-secondary)]">
-                            Klub di bawah ini tidak ditemukan dalam daftar liga / klub game yang Anda konfigurasikan. Tidak dicentang secara bawaan.
+                            {t('worldTour.aiOpponents.invalidDescription')}
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {invalidOpponents.map((opp) => (
@@ -5334,7 +5469,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                       )
                                     }
                                     className="text-[11px] text-[var(--app-text-muted)] hover:text-amber-500 p-1 cursor-pointer"
-                                    title="Edit sebelum dipakai"
+                                    title={t('worldTour.aiOpponents.editBeforeUse')}
                                   >
                                     <Edit2 className="w-3.5 h-3.5" />
                                   </button>
@@ -5342,7 +5477,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[10px] font-bold text-amber-800 dark:text-amber-300">
-                                    Mungkin tidak ada di game
+                                    {t('worldTour.aiOpponents.mayNotExist')}
                                   </span>
                                   {opp.league && (
                                     <span className="px-2 py-0.5 rounded bg-[var(--app-surface-2)] text-[10px] text-[var(--app-text-muted)]">
@@ -5384,8 +5519,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           if (isGeneratingAiRewards) handleCancelAiRewards();
           setIsAiRewardsModalOpen(false);
         }}
-        title="Saran AI untuk Hadiah Toko Token"
-        subtitle={`Klub: ${currentSave.club} (${currentSave.league})`}
+        title={t('worldTour.aiRewards.title')}
+        subtitle={t('worldTour.ai.subtitle', { club: currentSave.club, league: currentSave.league })}
         icon={<Sparkles className="w-5 h-5 text-amber-500" />}
         maxWidthClass="md:max-w-3xl"
         footer={
@@ -5399,7 +5534,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 setIsAiRewardsModalOpen(false);
               }}
             >
-              Tutup
+              {t('common.close')}
             </AppButton>
 
             {!aiRewardSuggestedItems ? (
@@ -5413,7 +5548,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     handleOpenAddStoreItem();
                   }}
                 >
-                  Isi Manual Saja
+                  {t('worldTour.ai.fillManual')}
                 </AppButton>
                 <AppButton
                   type="button"
@@ -5425,8 +5560,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>
                     {isGeneratingAiRewards
-                      ? `Menyusun draf... ${aiRewardElapsedSeconds} dtk`
-                      : 'Buat Saran Hadiah'}
+                      ? t('worldTour.ai.drafting', { seconds: aiRewardElapsedSeconds })
+                      : t('worldTour.aiRewards.generate')}
                   </span>
                 </AppButton>
               </div>
@@ -5440,7 +5575,9 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 >
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
                   <span>
-                    Terapkan Terpilih ({aiRewardSuggestedItems.filter((i) => i.selected && !i.added).length})
+                    {t('worldTour.aiRewards.applySelected', {
+                      count: aiRewardSuggestedItems.filter((i) => i.selected && !i.added).length,
+                    })}
                   </span>
                 </AppButton>
                 <AppButton
@@ -5450,7 +5587,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   onClick={handleAddAllSuggestedRewardsToStore}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Terapkan Semua ke Toko</span>
+                  <span>{t('worldTour.aiRewards.applyAll')}</span>
                 </AppButton>
               </div>
             )}
@@ -5463,7 +5600,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             <div className="flex items-center gap-2 text-[var(--app-text-secondary)]">
               <Coins className="w-4 h-4 text-amber-500 shrink-0" />
               <span>
-                Estimasi Maksimal Token:{' '}
+                {t('worldTour.aiRewards.estimatedMaxLabel')}{' '}
                 <strong className="text-amber-600 dark:text-amber-400 font-mono">
                   {Math.max(
                     4,
@@ -5472,9 +5609,9 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       data?.matches?.length || 0
                     ) * 4
                   )}{' '}
-                  Poin
+                  {t('worldTour.aiRewards.pointsWord')}
                 </strong>{' '}
-                (berdasarkan jumlah pertandingan x 4 poin)
+                {t('worldTour.aiRewards.estimateNote')}
               </span>
             </div>
             <button
@@ -5486,7 +5623,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               className="text-[11px] text-[var(--club-accent-text)] hover:underline cursor-pointer flex items-center gap-1.5 shrink-0 min-h-[36px] sm:min-h-0"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>Katalog Acuan ({(data?.rewardCatalog || DEFAULT_REWARD_CATALOG).length} jenis resmi)</span>
+              <span>{t('worldTour.aiRewards.catalogReference', { count: (data?.rewardCatalog || DEFAULT_REWARD_CATALOG).length })}</span>
             </button>
           </div>
 
@@ -5498,10 +5635,10 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 <label className="text-xs font-semibold text-[var(--app-text)] mb-1 flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5">
                     <Tag className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Hadiah yang kamu mau (Opsional):</span>
+                    <span>{t('worldTour.aiRewards.wantedLabel')}</span>
                   </span>
                   <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-                    Prioritas Saran AI
+                    {t('worldTour.aiRewards.wantedPriority')}
                   </span>
                 </label>
                 <input
@@ -5509,29 +5646,29 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   disabled={isGeneratingAiRewards}
                   value={aiRewardsWanted}
                   onChange={(e) => setAiRewardsWanted(e.target.value)}
-                  placeholder="Contoh: Tambahan budget transfer besar, boost potensi wonderkid, atau slot gym..."
+                  placeholder={t('worldTour.aiRewards.wantedPlaceholder')}
                   className={APP_INPUT_CLS}
                 />
                 <span className="text-[10px] text-[var(--app-text-muted)] block mt-1">
-                  Tuliskan jenis atau target hadiah yang kamu inginkan. AI akan memprioritaskan jenis ini dari katalog.
+                  {t('worldTour.aiRewards.wantedHint')}
                 </span>
               </div>
 
               {/* Target / Fokus Hadiah Umum */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Catatan / Target Tambahan (Opsional):
+                  {t('worldTour.aiRewards.goalLabel')}
                 </label>
                 <textarea
                   rows={2}
                   disabled={isGeneratingAiRewards}
                   value={aiRewardsGoal}
                   onChange={(e) => setAiRewardsGoal(e.target.value)}
-                  placeholder="Contoh: Fokus pada peningkatan fasilitas akademi muda dan staf medis untuk musim depan..."
+                  placeholder={t('worldTour.aiRewards.goalPlaceholder')}
                   className={`${APP_TEXTAREA_CLS} resize-none`}
                 />
                 <span className="text-[10px] text-[var(--app-text-muted)] block mt-1">
-                  AI hanya memilih jenis dari katalog resmi dan menyesuaikan harga poin secara proporsional.
+                  {t('worldTour.aiRewards.goalHint')}
                 </span>
               </div>
 
@@ -5541,7 +5678,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   <div className="flex items-center justify-center gap-2.5 text-[var(--club-accent-text)]">
                     <Loader2 className="w-5 h-5 animate-spin" />
                     <span className="text-xs font-bold font-mono">
-                      Menyusun draf saran hadiah... {aiRewardElapsedSeconds} dtk
+                      {t('worldTour.aiRewards.generating', { seconds: aiRewardElapsedSeconds })}
                     </span>
                   </div>
                   {aiRewardRetryStatus && (
@@ -5551,7 +5688,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     </div>
                   )}
                   <p className="text-[11px] text-[var(--app-text-muted)] max-w-md mx-auto">
-                    AI sedang memilih jenis hadiah dari katalog resmi dan menyeimbangkan biaya poin token agar proporsional.
+                    {t('worldTour.aiRewards.generatingHint')}
                   </p>
                   <AppButton
                     type="button"
@@ -5559,7 +5696,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     size="sm"
                     onClick={handleCancelAiRewards}
                   >
-                    Batalkan
+                    {t('common.cancel')}
                   </AppButton>
                 </div>
               )}
@@ -5581,7 +5718,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           onClick={() => setShowAiRewardRawError(!showAiRewardRawError)}
                           className="text-[11px] underline cursor-pointer opacity-80 hover:opacity-100"
                         >
-                          {showAiRewardRawError ? 'Sembunyikan detail' : 'Lihat detail'}
+                          {showAiRewardRawError ? t('worldTour.ai.hideDetails') : t('worldTour.ai.viewDetails')}
                         </button>
                       )}
                       <div className="ml-auto flex items-center gap-2 flex-wrap">
@@ -5594,7 +5731,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             handleOpenAddStoreItem();
                           }}
                         >
-                          Isi Manual
+                          {t('worldTour.ai.fillManualShort')}
                         </AppButton>
                         <AppButton
                           type="button"
@@ -5602,7 +5739,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           size="sm"
                           onClick={handleGenerateAiRewards}
                         >
-                          Coba Lagi
+                          {t('worldTour.ai.retry')}
                         </AppButton>
                       </div>
                     </div>
@@ -5615,7 +5752,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-1 flex-wrap gap-2">
                 <p className="text-xs text-[var(--app-text-secondary)]">
-                  Saran hadiah hasil kurasi AI berdasarkan katalog resmi. Pilih atau edit item sebelum ditambahkan ke toko:
+                  {t('worldTour.aiRewards.selectAndEdit')}
                 </p>
                 <button
                   type="button"
@@ -5623,7 +5760,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   className="text-xs text-[var(--club-accent-text)] hover:underline flex items-center gap-1 cursor-pointer min-h-[36px] sm:min-h-0"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Ubah Isian / Buat Ulang</span>
+                  <span>{t('worldTour.ai.regenerate')}</span>
                 </button>
               </div>
 
@@ -5645,7 +5782,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       <div className="space-y-2 text-xs">
                         <div>
                           <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">
-                            Nama Hadiah:
+                            {t('worldTour.aiRewards.nameLabel')}
                           </label>
                           <input
                             type="text"
@@ -5659,7 +5796,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">
-                              Jenis Katalog:
+                              {t('worldTour.aiRewards.categoryLabel')}
                             </label>
                             <input
                               type="text"
@@ -5672,7 +5809,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           </div>
                           <div>
                             <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">
-                              Besaran Efek:
+                              {t('worldTour.aiRewards.effectLabel')}
                             </label>
                             <input
                               type="text"
@@ -5680,7 +5817,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                               onChange={(e) =>
                                 handleUpdateSuggestedReward(rw.id, 'effectValue', e.target.value)
                               }
-                              placeholder="contoh: £5,000,000"
+                              placeholder={t('worldTour.aiRewards.effectPlaceholder')}
                               className={APP_INPUT_CLS}
                             />
                           </div>
@@ -5688,7 +5825,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">
-                              Biaya Poin:
+                              {t('worldTour.aiRewards.costLabel')}
                             </label>
                             <input
                               type="number"
@@ -5706,7 +5843,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           </div>
                           <div>
                             <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">
-                              Tipe Penukaran:
+                              {t('worldTour.aiRewards.exchangeTypeLabel')}
                             </label>
                             <select
                               value={rw.isRepeatable ? 'true' : 'false'}
@@ -5719,14 +5856,14 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                               }
                               className={`w-full ${APP_SELECT_CLS}`}
                             >
-                              <option value="false">Sekali Tukar</option>
-                              <option value="true">Bisa Berulang</option>
+                              <option value="false">{t('worldTour.store.singleRedeem')}</option>
+                              <option value="true">{t('worldTour.store.repeatable')}</option>
                             </select>
                           </div>
                         </div>
                         <div>
                           <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">
-                            Catatan / Efek:
+                            {t('worldTour.aiRewards.notesLabel')}
                           </label>
                           <textarea
                             rows={2}
@@ -5745,7 +5882,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             handleUpdateSuggestedReward(rw.id, 'isEditing', false)
                           }
                         >
-                          Selesai Edit
+                          {t('worldTour.common.finishEdit')}
                         </AppButton>
                       </div>
                     ) : (
@@ -5769,7 +5906,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                               handleUpdateSuggestedReward(rw.id, 'isEditing', true)
                             }
                             className="p-2 sm:p-1 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--club-accent-text)] transition-colors cursor-pointer shrink-0 rounded-lg hover:bg-[var(--app-surface-hover)]"
-                            title="Edit sebelum disimpan"
+                            title={t('worldTour.aiRewards.editTooltip')}
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -5784,11 +5921,11 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           )}
                           {rw.effectValue && (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
-                              Efek: {rw.effectValue}
+                              {t('worldTour.aiRewards.effectBadge', { effect: rw.effectValue })}
                             </span>
                           )}
                           <span className="font-mono font-bold text-amber-700 dark:text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-lg text-xs">
-                            {rw.pointCost} Poin Token
+                            {t('worldTour.store.pointCostValue', { count: rw.pointCost })}
                           </span>
                           <span
                             className={`text-[10px] px-2 py-0.5 rounded-md font-semibold border ${
@@ -5797,12 +5934,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                 : 'bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border-[var(--app-border)]'
                             }`}
                           >
-                            {rw.isRepeatable ? 'Bisa Berulang' : 'Sekali Tukar'}
+                            {rw.isRepeatable ? t('worldTour.store.repeatable') : t('worldTour.store.singleRedeem')}
                           </span>
                           {rw.isValid === false && (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 border border-amber-500/40 text-amber-800 dark:text-amber-300 flex items-center gap-1">
                               <AlertTriangle className="w-3 h-3 text-amber-500" />
-                              <span>Perlu dicek</span>
+                              <span>{t('worldTour.aiRewards.needsCheck')}</span>
                             </span>
                           )}
                         </div>
@@ -5824,7 +5961,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         {!rw.added && isPlayerRewardCategory(rw.category) && (
                           <div className="pt-1">
                             <label className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 block mb-1">
-                              Nama Pemain (isi sebelum ditambahkan ke toko):
+                              {t('worldTour.aiRewards.playerNameLabel')}
                             </label>
                             <input
                               type="text"
@@ -5834,8 +5971,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                               }
                               placeholder={
                                 rw.category?.toLowerCase() === 'permanenkan pemain pinjaman'
-                                  ? 'Tulis nama pemain pinjaman...'
-                                  : 'Tulis nama pemain tambahan...'
+                                  ? t('worldTour.aiRewards.loanPlayerPlaceholder')
+                                  : t('worldTour.aiRewards.additionalPlayerPlaceholder')
                               }
                               className={APP_INPUT_CLS}
                             />
@@ -5849,7 +5986,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       {rw.added ? (
                         <div className="w-full py-2 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-semibold flex items-center justify-center gap-1.5">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Sudah Ditambahkan</span>
+                          <span>{t('worldTour.aiRewards.added')}</span>
                         </div>
                       ) : (
                         <AppButton
@@ -5860,7 +5997,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           onClick={() => handleAddSuggestedRewardToStore(rw)}
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>Tambah ke Toko</span>
+                          <span>{t('worldTour.aiRewards.addToStore')}</span>
                         </AppButton>
                       )}
                     </div>
@@ -5878,8 +6015,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isGameClubsModalOpen}
         onClose={() => setIsGameClubsModalOpen(false)}
-        title="Klub yang Tersedia di Game"
-        subtitle="Batasan lawan World Tour agar AI hanya menyarankan klub yang ada di game (disimpan per save)."
+        title={t('worldTour.gameClubs.title')}
+        subtitle={t('worldTour.gameClubs.subtitle')}
         icon={<Database className="w-5 h-5 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-3xl"
         footer={
@@ -5890,7 +6027,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsGameClubsModalOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
 
             <AppButton
@@ -5905,7 +6042,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               ) : (
                 <Save className="w-3.5 h-3.5" />
               )}
-              <span>{savingGameConfig ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+              <span>{savingGameConfig ? t('common.saving') : t('worldTour.settings.saveSettings')}</span>
             </AppButton>
           </div>
         }
@@ -5922,7 +6059,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   : 'bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] border-[var(--app-border)] hover:bg-[var(--app-surface-hover)]'
               }`}
             >
-              <span>Daftar Liga Tersedia</span>
+              <span>{t('worldTour.gameClubs.leaguesTab')}</span>
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
                   activeGameClubsTab === 'LEAGUES'
@@ -5943,7 +6080,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   : 'bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] border-[var(--app-border)] hover:bg-[var(--app-surface-hover)]'
               }`}
             >
-              <span>Daftar Klub Spesifik (Opsional)</span>
+              <span>{t('worldTour.gameClubs.clubsTab')}</span>
               <span
                 className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
                   activeGameClubsTab === 'CLUBS'
@@ -5960,9 +6097,9 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           {activeGameClubsTab === 'LEAGUES' && (
             <div className="space-y-4">
               <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text-secondary)] space-y-1">
-                <p className="font-semibold text-[var(--app-text)]">Aturan Batasan Liga:</p>
+                <p className="font-semibold text-[var(--app-text)]">{t('worldTour.gameClubs.leagueRulesTitle')}</p>
                 <p className="text-[11px] text-[var(--app-text-muted)] leading-relaxed">
-                  Ketika daftar klub spesifik di tab sebelah kosong, AI hanya boleh menyarankan klub yang berlaga di liga-liga yang tercantum di bawah ini. Anda dapat menambah, menghapus, atau menempel daftar liga sekaligus.
+                  {t('worldTour.gameClubs.leagueRulesBody')}
                 </p>
               </div>
 
@@ -5973,7 +6110,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     type="text"
                     value={singleLeagueInput}
                     onChange={(e) => setSingleLeagueInput(e.target.value)}
-                    placeholder="Ketik nama liga (contoh: J1 League (Jepang))..."
+                    placeholder={t('worldTour.gameClubs.leagueInputPlaceholder')}
                     className={`flex-1 ${APP_INPUT_CLS}`}
                   />
                   <AppButton
@@ -5984,7 +6121,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     className="shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah</span>
+                    <span>{t('common.add')}</span>
                   </AppButton>
                 </form>
 
@@ -5996,7 +6133,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     onClick={() => setIsPasteLeaguesOpen(!isPasteLeaguesOpen)}
                   >
                     <FileText className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                    <span>{isPasteLeaguesOpen ? 'Tutup Tempel' : 'Tempel daftar (banyak liga)'}</span>
+                    <span>{isPasteLeaguesOpen ? t('worldTour.gameClubs.closePaste') : t('worldTour.gameClubs.pasteLeagues')}</span>
                   </AppButton>
 
                   <AppButton
@@ -6006,7 +6143,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     onClick={handleResetLeaguesToDefault}
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Reset ke Bawaan (30 Liga)</span>
+                    <span>{t('worldTour.gameClubs.resetDefaults')}</span>
                   </AppButton>
 
                   {tempLeagues.length > 0 && (
@@ -6018,7 +6155,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       className="ml-auto"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Hapus Semua</span>
+                      <span>{t('worldTour.gameClubs.clearAll')}</span>
                     </AppButton>
                   )}
                 </div>
@@ -6028,13 +6165,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               {isPasteLeaguesOpen && (
                 <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2.5">
                   <label className="block text-xs font-semibold text-[var(--app-text)]">
-                    Tempel Daftar Liga (Satu liga per baris):
+                    {t('worldTour.gameClubs.pasteLeaguesLabel')}
                   </label>
                   <textarea
                     rows={5}
                     value={pasteLeaguesText}
                     onChange={(e) => setPasteLeaguesText(e.target.value)}
-                    placeholder={`Premier League (Inggris)\nLALIGA EA SPORTS (Spanyol)\nBundesliga (Jerman)\nSerie A (Italia)...`}
+                    placeholder={t('worldTour.gameClubs.pasteLeaguesPlaceholder')}
                     className={`${APP_TEXTAREA_CLS} font-mono resize-none`}
                   />
                   <div className="flex items-center justify-end gap-2">
@@ -6047,7 +6184,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         setIsPasteLeaguesOpen(false);
                       }}
                     >
-                      Batal
+                      {t('common.cancel')}
                     </AppButton>
                     <AppButton
                       type="button"
@@ -6057,7 +6194,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       onClick={handleApplyPasteLeagues}
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Tambahkan ke Daftar</span>
+                      <span>{t('worldTour.gameClubs.addToList')}</span>
                     </AppButton>
                   </div>
                 </div>
@@ -6066,16 +6203,16 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               {/* Container Chips Liga */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs text-[var(--app-text-muted)] flex-wrap">
-                  <span>Daftar Chip Liga ({tempLeagues.length} liga):</span>
-                  <span className="text-[11px]">Klik tanda silang (x) untuk menghapus</span>
+                  <span>{t('worldTour.gameClubs.chipsLabel', { count: tempLeagues.length })}</span>
+                  <span className="text-[11px]">{t('worldTour.gameClubs.chipsHint')}</span>
                 </div>
 
                 {tempLeagues.length === 0 ? (
                   <AppAlert tone="danger" icon={<AlertTriangle className="w-5 h-5 shrink-0" />}>
                     <div className="space-y-2">
-                      <p className="font-semibold text-xs">Tidak ada liga yang dipilih.</p>
+                      <p className="font-semibold text-xs">{t('worldTour.gameClubs.noLeagues')}</p>
                       <p className="text-[11px] opacity-90">
-                        AI mungkin akan menyarankan klub yang tidak ada di game jika tidak ada batasan.
+                        {t('worldTour.gameClubs.noLeaguesHint')}
                       </p>
                       <AppButton
                         type="button"
@@ -6084,7 +6221,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         onClick={handleResetLeaguesToDefault}
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Kembalikan 30 Liga Bawaan</span>
+                        <span>{t('worldTour.gameClubs.restoreDefaults')}</span>
                       </AppButton>
                     </div>
                   </AppAlert>
@@ -6100,7 +6237,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           type="button"
                           onClick={() => handleRemoveLeague(league)}
                           className="text-[var(--app-text-muted)] hover:text-red-500 transition-colors cursor-pointer p-1 -mr-1 min-w-[28px] min-h-[28px] sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded"
-                          title={`Hapus ${league}`}
+                          title={t('worldTour.gameClubs.removeLeague', { league })}
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -6116,9 +6253,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
           {activeGameClubsTab === 'CLUBS' && (
             <div className="space-y-4">
               <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text-secondary)] space-y-1">
-                <p className="font-semibold text-[var(--app-text)]">Aturan Batasan Klub Spesifik:</p>
+                <p className="font-semibold text-[var(--app-text)]">{t('worldTour.gameClubs.clubRulesTitle')}</p>
                 <p className="text-[11px] text-[var(--app-text-muted)] leading-relaxed">
-                  <strong>Opsional.</strong> Jika daftar ini diisi, AI <strong>wajib hanya memilih</strong> lawan dari daftar klub ini. Jika dibiarkan kosong, AI akan bebas menyarankan klub asalkan berasal dari liga-liga di Tab Liga.
+                  <strong>{t('worldTour.gameClubs.clubRulesStrongOptional')}</strong>{' '}
+                  {t('worldTour.gameClubs.clubRulesBodyMid')}{' '}
+                  <strong>{t('worldTour.gameClubs.clubRulesStrongMust')}</strong>{' '}
+                  {t('worldTour.gameClubs.clubRulesBodyEnd')}
                 </p>
               </div>
 
@@ -6131,7 +6271,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   onClick={() => setIsPasteClubsOpen(!isPasteClubsOpen)}
                 >
                   <FileText className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                  <span>{isPasteClubsOpen ? 'Tutup Tempel' : 'Tempel Teks (1 per baris)'}</span>
+                  <span>{isPasteClubsOpen ? t('worldTour.gameClubs.closePaste') : t('worldTour.gameClubs.pasteClubs')}</span>
                 </AppButton>
 
                 <label
@@ -6139,7 +6279,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--app-surface-2)] hover:bg-[var(--app-surface-hover)] text-[var(--app-text)] border border-[var(--app-border)] flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Upload className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Impor CSV / TXT</span>
+                  <span>{t('worldTour.gameClubs.importCsv')}</span>
                   <input
                     id="game-clubs-csv-upload"
                     type="file"
@@ -6158,7 +6298,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     className="ml-auto"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Kosongkan Semua Klub</span>
+                    <span>{t('worldTour.gameClubs.clearAllClubs')}</span>
                   </AppButton>
                 )}
               </div>
@@ -6167,13 +6307,13 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               {isPasteClubsOpen && (
                 <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2.5">
                   <label className="block text-xs font-semibold text-[var(--app-text)]">
-                    Tempel Daftar Klub (Satu nama per baris atau format CSV: <code>klub, liga, negara</code>):
+                    {t('worldTour.gameClubs.pasteClubsLabelPrefix')} <code>{t('worldTour.gameClubs.csvFormat')}</code>{t('worldTour.gameClubs.pasteClubsLabelSuffix')}
                   </label>
                   <textarea
                     rows={6}
                     value={pasteClubsText}
                     onChange={(e) => setPasteClubsText(e.target.value)}
-                    placeholder={`Arsenal\nReal Madrid\nBayern Munich\nAtau format CSV:\nklub,liga,negara\nArsenal,Premier League,Inggris\nAC Milan,Serie A,Italia`}
+                    placeholder={t('worldTour.gameClubs.pasteClubsPlaceholder')}
                     className={`${APP_TEXTAREA_CLS} font-mono resize-none`}
                   />
                   <div className="flex items-center justify-end gap-2">
@@ -6186,7 +6326,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         setIsPasteClubsOpen(false);
                       }}
                     >
-                      Batal
+                      {t('common.cancel')}
                     </AppButton>
                     <AppButton
                       type="button"
@@ -6196,7 +6336,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       onClick={handleApplyPasteClubs}
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Impor ke Daftar Klub</span>
+                      <span>{t('worldTour.gameClubs.importToList')}</span>
                     </AppButton>
                   </div>
                 </div>
@@ -6212,12 +6352,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         type="text"
                         value={clubSearchFilter}
                         onChange={(e) => setClubSearchFilter(e.target.value)}
-                        placeholder="Cari klub, liga, atau negara..."
+                        placeholder={t('worldTour.gameClubs.searchPlaceholder')}
                         className={`${APP_INPUT_CLS} pl-8`}
                       />
                     </div>
                     <span className="text-[11px] text-[var(--app-text-muted)] font-mono shrink-0">
-                      Total: {tempClubs.length} klub
+                      {t('worldTour.gameClubs.totalClubs', { count: tempClubs.length })}
                     </span>
                   </div>
 
@@ -6256,7 +6396,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             type="button"
                             onClick={() => handleRemoveClub(clubItem.club)}
                             className="text-[var(--app-text-muted)] hover:text-red-500 p-2 sm:p-1 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center transition-colors cursor-pointer shrink-0 rounded-lg"
-                            title={`Hapus ${clubItem.club}`}
+                            title={t('worldTour.gameClubs.removeClub', { club: clubItem.club })}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -6267,8 +6407,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               ) : (
                 <AppEmptyState
                   icon={<Database className="w-6 h-6" />}
-                  title="Daftar klub spesifik masih kosong."
-                  description="Ini bersifat opsional. Jika kosong, AI akan bebas memilih klub apa pun asalkan berasal dari liga-liga di Tab Liga yang Aktif."
+                  title={t('worldTour.gameClubs.emptyClubsTitle')}
+                  description={t('worldTour.gameClubs.emptyClubsDescription')}
                 />
               )}
             </div>
@@ -6282,8 +6422,8 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
       <ResponsiveModal
         isOpen={isCatalogModalOpen}
         onClose={() => setIsCatalogModalOpen(false)}
-        title="Katalog Jenis Hadiah Toko Token"
-        subtitle="Daftar jenis hadiah resmi yang menjadi acuan AI dalam menyusun saran hadiah World Tour (disimpan per save)."
+        title={t('worldTour.catalog.title')}
+        subtitle={t('worldTour.catalog.subtitle')}
         icon={<BookOpen className="w-5 h-5 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-3xl"
         footer={
@@ -6294,7 +6434,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               size="sm"
               onClick={() => setIsCatalogModalOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
 
             <AppButton
@@ -6309,7 +6449,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               ) : (
                 <Save className="w-3.5 h-3.5" />
               )}
-              <span>{savingCatalog ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+              <span>{savingCatalog ? t('common.saving') : t('worldTour.settings.saveSettings')}</span>
             </AppButton>
           </div>
         }
@@ -6325,7 +6465,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 onClick={() => setIsAddingCatalogItem(!isAddingCatalogItem)}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{isAddingCatalogItem ? 'Tutup Form' : 'Tambah Jenis Hadiah'}</span>
+                <span>{isAddingCatalogItem ? t('worldTour.catalog.closeForm') : t('worldTour.catalog.addType')}</span>
               </AppButton>
 
               <AppButton
@@ -6335,12 +6475,12 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                 onClick={handleResetCatalogToDefault}
               >
                 <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
-                <span>Reset ke 10 Jenis Bawaan</span>
+                <span>{t('worldTour.catalog.resetDefaults')}</span>
               </AppButton>
             </div>
 
             <span className="text-[11px] text-[var(--app-text-muted)] font-mono">
-              Total: {tempCatalog.length} jenis aktif
+              {t('worldTour.catalog.totalActive', { count: tempCatalog.length })}
             </span>
           </div>
 
@@ -6353,17 +6493,17 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
               <div className="flex items-center justify-between pb-1.5 border-b border-[var(--app-border)] gap-2 flex-wrap">
                 <span className="text-xs font-bold text-[var(--app-text)] flex items-center gap-1.5">
                   <Plus className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                  <span>Tambah Jenis Hadiah Baru</span>
+                  <span>{t('worldTour.catalog.addNewTitle')}</span>
                 </span>
                 <span className="text-[10px] text-[var(--app-text-muted)]">
-                  AI wajib memilih dari katalog ini
+                  {t('worldTour.catalog.aiMustChoose')}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-semibold text-[var(--app-text-secondary)] block mb-1">
-                    Nama Jenis Hadiah: *
+                    {t('worldTour.catalog.nameLabel')}
                   </label>
                   <input
                     type="text"
@@ -6371,7 +6511,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     onChange={(e) =>
                       setNewCatalogForm({ ...newCatalogForm, name: e.target.value })
                     }
-                    placeholder="Contoh: Slot Pelatih Spesialis"
+                    placeholder={t('worldTour.catalog.namePlaceholder')}
                     className={APP_INPUT_CLS}
                     required
                   />
@@ -6379,7 +6519,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
                 <div>
                   <label className="text-[11px] font-semibold text-[var(--app-text-secondary)] block mb-1">
-                    Catatan Satuan Nilai: *
+                    {t('worldTour.catalog.unitNoteLabel')}
                   </label>
                   <input
                     type="text"
@@ -6387,7 +6527,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     onChange={(e) =>
                       setNewCatalogForm({ ...newCatalogForm, unitNote: e.target.value })
                     }
-                    placeholder="Contoh: tambah 1 staf pelatih"
+                    placeholder={t('worldTour.catalog.unitNotePlaceholder')}
                     className={APP_INPUT_CLS}
                     required
                   />
@@ -6396,7 +6536,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
               <div>
                 <label className="text-[11px] font-semibold text-[var(--app-text-secondary)] block mb-1">
-                  Deskripsi Efek di Game: *
+                  {t('worldTour.catalog.descriptionLabel')}
                 </label>
                 <textarea
                   rows={2}
@@ -6404,7 +6544,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   onChange={(e) =>
                     setNewCatalogForm({ ...newCatalogForm, description: e.target.value })
                   }
-                  placeholder="Contoh: Menambah staf pelatih teknik untuk mengasah atribut dribble & ketajaman pemain..."
+                  placeholder={t('worldTour.catalog.descriptionPlaceholder')}
                   className={`${APP_TEXTAREA_CLS} resize-none`}
                   required
                 />
@@ -6420,7 +6560,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     setIsAddingCatalogItem(false);
                   }}
                 >
-                  Batal
+                  {t('common.cancel')}
                 </AppButton>
                 <AppButton
                   type="submit"
@@ -6429,7 +6569,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   disabled={!newCatalogForm.name.trim()}
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>Simpan ke Katalog</span>
+                  <span>{t('worldTour.catalog.saveToCatalog')}</span>
                 </AppButton>
               </div>
             </form>
@@ -6440,9 +6580,9 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
             {tempCatalog.length === 0 ? (
               <AppAlert tone="danger" icon={<AlertTriangle className="w-5 h-5 shrink-0" />}>
                 <div className="space-y-2">
-                  <p className="font-semibold text-xs">Katalog jenis hadiah kosong.</p>
+                  <p className="font-semibold text-xs">{t('worldTour.catalog.emptyTitle')}</p>
                   <p className="text-[11px] opacity-90">
-                    AI tidak akan memiliki acuan jenis hadiah resmi jika katalog kosong.
+                    {t('worldTour.catalog.emptyDescription')}
                   </p>
                   <AppButton
                     type="button"
@@ -6451,7 +6591,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     onClick={handleResetCatalogToDefault}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Pulihkan 10 Jenis Bawaan</span>
+                    <span>{t('worldTour.catalog.restoreDefaults')}</span>
                   </AppButton>
                 </div>
               </AppAlert>
@@ -6464,7 +6604,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                   {editingCatalogId === item.id ? (
                     <div className="space-y-3 text-xs">
                       <div className="flex items-center justify-between pb-1.5 border-b border-[var(--app-border)] gap-2">
-                        <span className="font-bold text-[var(--app-text)]">Edit Jenis Hadiah</span>
+                        <span className="font-bold text-[var(--app-text)]">{t('worldTour.catalog.editTitle')}</span>
                         <span className="text-[10px] text-[var(--app-text-muted)] font-mono truncate">
                           {item.id}
                         </span>
@@ -6473,7 +6613,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">
-                            Nama Jenis:
+                            {t('worldTour.catalog.editNameLabel')}
                           </label>
                           <input
                             type="text"
@@ -6486,7 +6626,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                         </div>
                         <div>
                           <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">
-                            Catatan Satuan Nilai:
+                            {t('worldTour.catalog.editUnitNoteLabel')}
                           </label>
                           <input
                             type="text"
@@ -6501,7 +6641,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
 
                       <div>
                         <label className="text-[10px] text-[var(--app-text-muted)] block mb-0.5">
-                          Deskripsi Efek di Game:
+                          {t('worldTour.catalog.editDescriptionLabel')}
                         </label>
                         <textarea
                           rows={2}
@@ -6523,7 +6663,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           size="sm"
                           onClick={() => setEditingCatalogId(null)}
                         >
-                          Batal
+                          {t('common.cancel')}
                         </AppButton>
                         <AppButton
                           type="button"
@@ -6533,7 +6673,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           onClick={handleSaveEditCatalogItem}
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Selesai Edit</span>
+                          <span>{t('worldTour.common.finishEdit')}</span>
                         </AppButton>
                       </div>
                     </div>
@@ -6545,7 +6685,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             {item.name}
                           </h4>
                           <span className="px-2 py-0.5 rounded-md bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[10px] font-semibold text-[var(--club-accent-text)]">
-                            Satuan: {item.unitNote}
+                            {t('worldTour.catalog.unitBadge', { note: item.unitNote })}
                           </span>
                         </div>
                         <p className="text-xs text-[var(--app-text-secondary)] leading-relaxed">
@@ -6558,7 +6698,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           type="button"
                           onClick={() => handleStartEditCatalogItem(item)}
                           className="p-2 sm:p-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--club-accent-text)] transition-colors cursor-pointer rounded-lg hover:bg-[var(--app-surface-hover)]"
-                          title="Edit jenis ini"
+                          title={t('worldTour.catalog.editTypeTooltip')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -6566,7 +6706,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                           type="button"
                           onClick={() => handleDeleteCatalogItem(item.id)}
                           className="p-2 sm:p-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center text-[var(--app-text-muted)] hover:text-red-500 transition-colors cursor-pointer rounded-lg hover:bg-[var(--app-surface-hover)]"
-                          title="Hapus jenis ini"
+                          title={t('worldTour.catalog.deleteTypeTooltip')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

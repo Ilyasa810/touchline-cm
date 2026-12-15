@@ -16,6 +16,7 @@ import {
   WorldTourData,
 } from '../types';
 import { MainTabId } from '../types/navigation';
+import { useT } from '../context/LanguageContext';
 import {
   getAffiliateClubs,
   getAssistantObjectives,
@@ -123,38 +124,31 @@ interface TimelineEventEntry {
 const CATEGORY_VISUALS: Record<
   TimelineCategory,
   {
-    label: string;
     tone: CategoryTone;
     Icon: React.FC<{ className?: string }>;
   }
 > = {
   OBJECTIVE: {
-    label: 'Objektif',
     tone: 'objectives',
     Icon: Target,
   },
   INJURY: {
-    label: 'Cedera',
     tone: 'danger',
     Icon: Ambulance,
   },
   AFFILIATE: {
-    label: 'Afiliasi',
     tone: 'club',
     Icon: Handshake,
   },
   HOMEGROWN: {
-    label: 'Homegrown',
     tone: 'squad',
     Icon: Award,
   },
   TRAINING: {
-    label: 'Latihan',
     tone: 'facilities',
     Icon: Plus,
   },
   COMPETITION: {
-    label: 'Kompetisi',
     tone: 'world-tour',
     Icon: Trophy,
   },
@@ -228,16 +222,12 @@ function parseOptionalDateFromDayTitle(title: string): string | null {
   return null;
 }
 
-function getCategoryLabelIndonesian(category: Player['category']): string {
-  if (category === 'FIRST_TEAM') return 'Skuad Utama';
-  if (category === 'U21') return 'U21';
-  if (category === 'ACADEMY') return 'Akademi';
-  return category;
-}
-
-function getNextSeasonLabel(seasonYear: string): string {
+function getNextSeasonLabel(
+  seasonYear: string,
+  t: (key: string, params?: Record<string, string | number>) => string
+): string {
   const startYear = parseSeasonStartYear(seasonYear || '');
-  if (startYear === null) return 'Musim Depan';
+  if (startYear === null) return t('timeline.nextSeasonFallback');
   const nextStart = startYear + 1;
   const nextEnd = nextStart + 1;
   if ((seasonYear || '').includes('/')) {
@@ -259,6 +249,13 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
   dateSyncVersion,
   onNavigateTab,
 }) => {
+  const t = useT();
+  const getCategoryLabel = (category: Player['category']): string => {
+    if (category === 'FIRST_TEAM') return t('squad.categoryFirstTeam');
+    if (category === 'U21') return t('squad.categoryU21');
+    if (category === 'ACADEMY') return t('squad.categoryAcademy');
+    return category;
+  };
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -358,29 +355,36 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
           id: `obj_owner_${obj.id}`,
           date: deadlineIso,
           category: 'OBJECTIVE',
-          categoryLabel: 'Objektif Owner',
-          title: `Tenggat objektif owner: ${obj.title}`,
-          description: `${formatObjectiveDeadline(obj)}${
+          categoryLabel: t('timeline.catObjectiveOwner'),
+          title: t('timeline.titleOwnerDeadline', { title: obj.title }),
+          description: `${formatObjectiveDeadline(obj, t)}${
             obj.hasProgress && obj.progressTarget !== null
-              ? ` · Progres ${obj.progressCurrent}/${obj.progressTarget} ${obj.progressUnit || ''}`.trim()
+              ? ` · ${t('timeline.descProgress', {
+                  current: obj.progressCurrent,
+                  target: obj.progressTarget,
+                  unit: obj.progressUnit || '',
+                })}`.trim()
               : ''
           }`,
           targetTab: 'OWNER_OBJECTIVES',
-          actionLabel: 'Buka Objektif Owner',
+          actionLabel: t('timeline.actionOpenOwner'),
           isPastHint: overdue,
           detailRows: [
-            { label: 'Jenis', value: 'Objektif Owner' },
-            { label: 'Status', value: overdue ? 'Aktif (Lewat batas)' : 'Aktif' },
-            { label: 'Batas Waktu', value: formatObjectiveDeadline(obj) },
+            { label: t('timeline.detailType'), value: t('timeline.catObjectiveOwner') },
             {
-              label: 'Progres',
+              label: t('timeline.detailStatus'),
+              value: overdue ? t('timeline.statusActiveOverdue') : t('timeline.statusActive'),
+            },
+            { label: t('timeline.detailDeadline'), value: formatObjectiveDeadline(obj, t) },
+            {
+              label: t('timeline.detailProgressLabel'),
               value:
                 obj.hasProgress && obj.progressTarget !== null
                   ? `${obj.progressCurrent} / ${obj.progressTarget} ${obj.progressUnit || ''}`.trim()
-                  : 'Tanpa target angka',
+                  : t('timeline.noNumericTarget'),
             },
             ...(obj.description
-              ? [{ label: 'Catatan', value: obj.description }]
+              ? [{ label: t('timeline.detailNotes'), value: obj.description }]
               : []),
           ],
         });
@@ -391,23 +395,35 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
           ? obj.deadlineDate.trim()
           : '';
         if (!closedIso) return;
-        const statusLabel = obj.status === 'SUCCEEDED' ? 'Berhasil' : 'Gagal';
+        const statusLabel =
+          obj.status === 'SUCCEEDED'
+            ? t('timeline.statusSucceeded')
+            : t('timeline.statusFailed');
         list.push({
           id: `obj_owner_closed_${obj.id}`,
           date: closedIso,
           category: 'OBJECTIVE',
-          categoryLabel: 'Objektif Owner',
-          title: `Objektif owner ${statusLabel.toLowerCase()}: ${obj.title}`,
-          description: `Ditutup pada ${formatGameDateLabel(closedIso)} · Status ${statusLabel}`,
+          categoryLabel: t('timeline.catObjectiveOwner'),
+          title: t('timeline.titleOwnerClosed', {
+            status: statusLabel.toLowerCase(),
+            title: obj.title,
+          }),
+          description: t('timeline.descClosed', {
+            date: formatGameDateLabel(closedIso, t),
+            status: statusLabel,
+          }),
           targetTab: 'OWNER_OBJECTIVES',
-          actionLabel: 'Buka Objektif Owner',
+          actionLabel: t('timeline.actionOpenOwner'),
           isPastHint: true,
           detailRows: [
-            { label: 'Jenis', value: 'Objektif Owner' },
-            { label: 'Status', value: statusLabel },
-            { label: 'Tanggal Ditutup', value: formatGameDateLabel(closedIso) },
+            { label: t('timeline.detailType'), value: t('timeline.catObjectiveOwner') },
+            { label: t('timeline.detailStatus'), value: statusLabel },
+            {
+              label: t('timeline.detailClosedDate'),
+              value: formatGameDateLabel(closedIso, t),
+            },
             ...(obj.description
-              ? [{ label: 'Catatan', value: obj.description }]
+              ? [{ label: t('timeline.detailNotes'), value: obj.description }]
               : []),
           ],
         });
@@ -433,33 +449,38 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
         );
         const targetLabel =
           obj.targetType === 'GROUP'
-            ? obj.groupLabel || 'Grup'
-            : obj.playerName || 'Pemain';
+            ? obj.groupLabel || t('timeline.groupFallback')
+            : obj.playerName || t('timeline.playerFallback');
         list.push({
           id: `obj_asst_${obj.id}`,
           date: deadlineIso,
           category: 'OBJECTIVE',
-          categoryLabel: 'Objektif Asisten',
-          title: `Tenggat objektif asisten: ${obj.title}`,
-          description: `${targetLabel} · Progres ${prog.totalProgress}/${prog.highestTarget}${
-            obj.sponsorName ? ` · Sponsor ${obj.sponsorName}` : ''
-          }`,
+          categoryLabel: t('timeline.catAssistant'),
+          title: t('timeline.titleAssistantDeadline', { title: obj.title }),
+          description: t('timeline.descAssistant', {
+            target: targetLabel,
+            current: prog.totalProgress,
+            targetValue: prog.highestTarget,
+            sponsor: obj.sponsorName
+              ? t('timeline.descAssistantSponsor', { name: obj.sponsorName })
+              : '',
+          }),
           targetTab: 'ASSISTANT_OBJECTIVES',
-          actionLabel: 'Buka Objektif Asisten Manager',
+          actionLabel: t('timeline.actionOpenAssistant'),
           isPastHint: overdue,
           detailRows: [
-            { label: 'Jenis', value: 'Objektif Asisten Manager' },
-            { label: 'Target', value: targetLabel },
+            { label: t('timeline.detailType'), value: t('timeline.catAssistantManager') },
+            { label: t('timeline.detailTarget'), value: targetLabel },
             {
-              label: 'Progres',
+              label: t('timeline.detailProgressLabel'),
               value: `${prog.totalProgress} / ${prog.highestTarget}`,
             },
             {
-              label: 'Batas Waktu',
-              value: formatAssistantObjectiveDeadline(obj),
+              label: t('timeline.detailDeadline'),
+              value: formatAssistantObjectiveDeadline(obj, t),
             },
             ...(obj.sponsorName
-              ? [{ label: 'Sponsor', value: obj.sponsorName }]
+              ? [{ label: t('timeline.detailSponsor'), value: obj.sponsorName }]
               : []),
           ],
         });
@@ -468,23 +489,35 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
           ? obj.completedGameDate.trim()
           : '';
         if (!closedIso) return;
-        const statusLabel = obj.status === 'SUCCEEDED' ? 'Berhasil' : 'Gagal';
+        const statusLabel =
+          obj.status === 'SUCCEEDED'
+            ? t('timeline.statusSucceeded')
+            : t('timeline.statusFailed');
         list.push({
           id: `obj_asst_closed_${obj.id}`,
           date: closedIso,
           category: 'OBJECTIVE',
-          categoryLabel: 'Objektif Asisten',
-          title: `Objektif asisten ${statusLabel.toLowerCase()}: ${obj.title}`,
-          description: `Ditutup pada ${formatGameDateLabel(closedIso)} · Status ${statusLabel}`,
+          categoryLabel: t('timeline.catAssistant'),
+          title: t('timeline.titleAssistantClosed', {
+            status: statusLabel.toLowerCase(),
+            title: obj.title,
+          }),
+          description: t('timeline.descClosed', {
+            date: formatGameDateLabel(closedIso, t),
+            status: statusLabel,
+          }),
           targetTab: 'ASSISTANT_OBJECTIVES',
-          actionLabel: 'Buka Objektif Asisten Manager',
+          actionLabel: t('timeline.actionOpenAssistant'),
           isPastHint: true,
           detailRows: [
-            { label: 'Jenis', value: 'Objektif Asisten Manager' },
-            { label: 'Status', value: statusLabel },
-            { label: 'Tanggal Ditutup', value: formatGameDateLabel(closedIso) },
+            { label: t('timeline.detailType'), value: t('timeline.catAssistantManager') },
+            { label: t('timeline.detailStatus'), value: statusLabel },
+            {
+              label: t('timeline.detailClosedDate'),
+              value: formatGameDateLabel(closedIso, t),
+            },
             ...(obj.sponsorName
-              ? [{ label: 'Sponsor', value: obj.sponsorName }]
+              ? [{ label: t('timeline.detailSponsor'), value: obj.sponsorName }]
               : []),
           ],
         });
@@ -496,7 +529,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
       const promoDate = (player.statusPromotionDate || '').trim();
       if (!isValidIsoDate(promoDate)) return;
       const targetStatus = player.targetStatusOnPromotion || 'HGN';
-      const catLabel = getCategoryLabelIndonesian(player.category);
+      const catLabel = getCategoryLabel(player.category);
       const targetTab: MainTabId =
         player.category === 'U21'
           ? 'U21'
@@ -508,19 +541,29 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
         id: `hg_${player.id}`,
         date: promoDate,
         category: 'HOMEGROWN',
-        categoryLabel: 'Homegrown',
-        title: `Naik status ${targetStatus}: ${player.name}`,
-        description: `${player.position} · ${catLabel} · Status saat ini ${player.status}`,
+        categoryLabel: t('timeline.catHomegrown'),
+        title: t('timeline.titlePromotion', {
+          status: targetStatus,
+          name: player.name,
+        }),
+        description: t('timeline.descPromotion', {
+          position: player.position,
+          category: catLabel,
+          status: player.status,
+        }),
         targetTab,
-        actionLabel: `Buka ${catLabel}`,
+        actionLabel: t('timeline.actionOpenCategory', { category: catLabel }),
         detailRows: [
-          { label: 'Pemain', value: `${player.name} (${player.position})` },
-          { label: 'Kategori', value: catLabel },
-          { label: 'Status Saat Ini', value: player.status },
-          { label: 'Naik Menjadi', value: targetStatus },
-          { label: 'Tanggal Promosi', value: formatGameDateLabel(promoDate) },
+          { label: t('timeline.detailPlayer'), value: `${player.name} (${player.position})` },
+          { label: t('timeline.detailCategory'), value: catLabel },
+          { label: t('timeline.detailCurrentStatus'), value: player.status },
+          { label: t('timeline.detailPromoteTo'), value: targetStatus },
+          {
+            label: t('timeline.detailPromotionDate'),
+            value: formatGameDateLabel(promoDate, t),
+          },
           ...(player.joinedSeason
-            ? [{ label: 'Musim Bergabung', value: player.joinedSeason }]
+            ? [{ label: t('timeline.detailJoinedSeason'), value: player.joinedSeason }]
             : []),
         ],
       });
@@ -535,33 +578,44 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
         id: `aff_${club.id}`,
         date: endIso,
         category: 'AFFILIATE',
-        categoryLabel: 'Klub Afiliasi',
+        categoryLabel: t('timeline.catAffiliate'),
         title: ended
-          ? `Kontrak afiliasi berakhir: ${club.clubName}`
-          : `Akhir kontrak afiliasi: ${club.clubName}`,
-        description: `Level ${club.level} · ${club.partnershipTypeName} · Hubungan ${club.relationship}`,
+          ? t('timeline.titleAffiliateEnded', { club: club.clubName })
+          : t('timeline.titleAffiliateEnding', { club: club.clubName }),
+        description: t('timeline.descAffiliate', {
+          level: club.level,
+          type: club.partnershipTypeName,
+          relationship: club.relationship,
+        }),
         targetTab: 'AFFILIATE',
-        actionLabel: 'Buka Klub Afiliasi',
+        actionLabel: t('timeline.actionOpenAffiliate'),
         isPastHint: ended,
         detailRows: [
-          { label: 'Klub Mitra', value: club.clubName },
+          { label: t('timeline.detailPartnerClub'), value: club.clubName },
           {
-            label: 'Jenis Kemitraan',
-            value: `${club.partnershipTypeName} (Level ${club.level})`,
+            label: t('timeline.detailPartnershipType'),
+            value: t('timeline.partnershipValue', {
+              type: club.partnershipTypeName,
+              level: club.level,
+            }),
           },
           {
-            label: 'Mode Periode',
+            label: t('timeline.detailPeriodMode'),
             value:
               club.periodMode === 'DATES'
                 ? `${formatShortIdDate(club.startDate)} – ${formatShortIdDate(
                     club.endDate
                   )}`
-                : `${club.durationSeasons || 1} musim (mulai ${
-                    club.startSeasonYear || '-'
-                  })`,
+                : t('timeline.periodSeasons', {
+                    count: club.durationSeasons || 1,
+                    start: club.startSeasonYear || '-',
+                  }),
           },
-          { label: 'Estimasi Berakhir', value: formatGameDateLabel(endIso) },
-          ...(club.notes ? [{ label: 'Catatan', value: club.notes }] : []),
+          {
+            label: t('timeline.detailEstimatedEnd'),
+            value: formatGameDateLabel(endIso, t),
+          },
+          ...(club.notes ? [{ label: t('timeline.detailNotes'), value: club.notes }] : []),
         ],
       });
     });
@@ -579,37 +633,52 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
         id: `inj_${rec.id}`,
         date: returnIso,
         category: 'INJURY',
-        categoryLabel: 'Cedera',
-        title: `Kembali dari cedera: ${rec.playerName}`,
-        description: `${rec.injuryName} (${rec.playerPosition}) · Durasi ${rec.newDurationDays} hari${
-          rec.daysSaved > 0 ? ` (hemat ${rec.daysSaved} hr)` : ''
-        }`,
+        categoryLabel: t('timeline.catInjury'),
+        title: t('timeline.titleReturnFromInjury', { name: rec.playerName }),
+        description: t('timeline.descInjury', {
+          injury: rec.injuryName,
+          position: rec.playerPosition,
+          days: rec.newDurationDays,
+          saved:
+            rec.daysSaved > 0
+              ? t('timeline.descInjurySaved', { days: rec.daysSaved })
+              : '',
+        }),
         targetTab: 'MEDICAL_CENTER',
-        actionLabel: 'Buka Medical Center',
+        actionLabel: t('timeline.actionOpenMedical'),
         detailRows: [
           {
-            label: 'Pemain',
+            label: t('timeline.detailPlayer'),
             value: `${rec.playerName} (${rec.playerPosition})`,
           },
-          { label: 'Jenis Cedera', value: `${rec.injuryName} — ${rec.injuryTypeName}` },
           {
-            label: 'Tanggal Cedera',
-            value: formatGameDateLabel(rec.injuryDate),
+            label: t('timeline.detailInjuryType'),
+            value: t('timeline.injuryTypeValue', {
+              name: rec.injuryName,
+              type: rec.injuryTypeName,
+            }),
           },
           {
-            label: 'Perkiraan Kembali',
-            value: formatGameDateLabel(returnIso),
+            label: t('timeline.detailInjuryDate'),
+            value: formatGameDateLabel(rec.injuryDate, t),
           },
           {
-            label: 'Efektivitas Medical',
+            label: t('timeline.detailEstimatedReturn'),
+            value: formatGameDateLabel(returnIso, t),
+          },
+          {
+            label: t('timeline.detailMedicalEffectiveness'),
             value:
               rec.daysSaved > 0
-                ? `${rec.newDurationDays} hari (berkurang ${rec.daysSaved} hari)`
-                : `${rec.newDurationDays} hari`,
+                ? t('timeline.medicalReduced', {
+                    days: rec.newDurationDays,
+                    saved: rec.daysSaved,
+                  })
+                : t('timeline.medicalDays', { days: rec.newDurationDays }),
           },
           {
-            label: 'Status di Game',
-            value: rec.isAppliedInGame ? 'Sudah diterapkan' : 'Belum diterapkan',
+            label: t('timeline.detailGameStatus'),
+            value: rec.isAppliedInGame ? t('timeline.applied') : t('timeline.notApplied'),
           },
         ],
       });
@@ -660,37 +729,42 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
             ? day.opponents.map((o) => o.opponentClub).join(', ')
             : dayMatches.map((m) => m.opponentClub).join(', ');
 
+        const dayTitle = day.title || t('timeline.titleWorldTourDay', { day: day.dayNumber });
         const participantText =
           participantNames.length > 0
-            ? `${participantNames.length} pemain tampil (${participantNames
-                .slice(0, 3)
-                .join(', ')}${participantNames.length > 3 ? ', ...' : ''})`
+            ? t('timeline.descParticipants', {
+                count: participantNames.length,
+                names: `${participantNames
+                  .slice(0, 3)
+                  .join(', ')}${participantNames.length > 3 ? ', ...' : ''}`,
+              })
             : players.length > 0
-            ? `${players.length} pemain skuad berpotensi tampil`
-            : 'Jadwal World Tour';
+            ? t('timeline.descParticipantsPotential', { count: players.length })
+            : t('timeline.descWorldTourSchedule');
 
         list.push({
           id: `wt_day_${day.id}`,
           date: scheduleIso,
           category: 'COMPETITION',
-          categoryLabel: 'Kompetisi',
-          title: `World Tour ${day.title || `Hari ${day.dayNumber}`}${
-            opponentSummary ? ` vs ${opponentSummary}` : ''
-          }`,
+          categoryLabel: t('timeline.catCompetition'),
+          title: t('timeline.titleWorldTour', {
+            title: dayTitle,
+            opponents: opponentSummary ? ` vs ${opponentSummary}` : '',
+          }),
           description: participantText,
           targetTab: 'WORLD_TOUR',
-          actionLabel: 'Buka World Tour',
+          actionLabel: t('timeline.actionOpenWorldTour'),
           isPastHint: Boolean(worldTourData.isCompleted) || dayMatches.length > 0,
           detailRows: [
-            { label: 'Agenda', value: day.title || `Hari ${day.dayNumber}` },
-            { label: 'Tanggal', value: formatGameDateLabel(scheduleIso) },
-            { label: 'Lawan', value: opponentSummary || '-' },
+            { label: t('timeline.detailAgenda'), value: dayTitle },
+            { label: t('timeline.detailDate'), value: formatGameDateLabel(scheduleIso, t) },
+            { label: t('timeline.detailOpponent'), value: opponentSummary || '-' },
             {
-              label: 'Pemain Berpartisipasi',
+              label: t('timeline.detailParticipants'),
               value:
                 participantNames.length > 0
                   ? participantNames.join(', ')
-                  : 'Belum ada statistik pertandingan tercatat',
+                  : t('timeline.noMatchStats'),
             },
           ],
         });
@@ -700,8 +774,8 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
     // 6. Latihan (Training Camp / Gym) & Bonus Nutritionist Musim Depan
     const attributeCap = trainingData?.settings?.attributeCap ?? null;
     const branches: Array<{ branch: TrainingCenterBranch; label: string }> = [
-      { branch: 'CAMP', label: 'Training Camp' },
-      { branch: 'GYM', label: 'Gym' },
+      { branch: 'CAMP', label: t('timeline.trainingCamp') },
+      { branch: 'GYM', label: t('timeline.gym') },
     ];
 
     branches.forEach(({ branch, label }) => {
@@ -728,21 +802,41 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
               id: `tr_ready_${branch}_${asg.id}`,
               date: readyDate <= effectiveGameDate ? effectiveGameDate : readyDate,
               category: 'TRAINING',
-              categoryLabel: 'Latihan',
-              title: `Poin ${asg.attributeName} siap diterapkan: ${asg.playerName}`,
-              description: `${label} Slot #${asg.slotIndex} · +${progress.pendingToApply} siap dimasukkan (${asg.initialValue} → ${progress.estimatedCurrentValue})`,
+              categoryLabel: t('timeline.catTraining'),
+              title: t('timeline.titleTrainingPointsReady', {
+                attribute: asg.attributeName,
+                name: asg.playerName,
+              }),
+              description: t('timeline.descTrainingReady', {
+                facility: label,
+                slot: asg.slotIndex,
+                pending: progress.pendingToApply,
+                initial: asg.initialValue,
+                current: progress.estimatedCurrentValue,
+              }),
               targetTab: 'TRAINING_CENTER',
-              actionLabel: 'Buka Training Center',
+              actionLabel: t('timeline.actionOpenTraining'),
               detailRows: [
                 {
-                  label: 'Pemain',
+                  label: t('timeline.detailPlayer'),
                   value: `${asg.playerName} (${asg.playerPosition})`,
                 },
-                { label: 'Fasilitas', value: `${label} — Slot #${asg.slotIndex}` },
-                { label: 'Target Latihan', value: asg.attributeName },
                 {
-                  label: 'Status',
-                  value: `+${progress.pendingToApply} siap diterapkan di game`,
+                  label: t('timeline.detailFacility'),
+                  value: t('timeline.facilitySlot', {
+                    label,
+                    slot: asg.slotIndex,
+                  }),
+                },
+                {
+                  label: t('timeline.detailTrainingTarget'),
+                  value: asg.attributeName,
+                },
+                {
+                  label: t('timeline.detailStatus'),
+                  value: t('timeline.statusReadyApply', {
+                    pending: progress.pendingToApply,
+                  }),
                 },
               ],
             });
@@ -756,29 +850,37 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
                 id: `tr_next_${branch}_${asg.id}`,
                 date: nextDate,
                 category: 'TRAINING',
-                categoryLabel: 'Latihan',
-                title: `Target +1 ${asg.attributeName}: ${asg.playerName}`,
-                description: `${label} Slot #${asg.slotIndex} · Estimasi naik menjadi ${
-                  progress.estimatedCurrentValue + 1
-                }`,
+                categoryLabel: t('timeline.catTraining'),
+                title: t('timeline.titleTrainingTarget', {
+                  attribute: asg.attributeName,
+                  name: asg.playerName,
+                }),
+                description: t('timeline.descTrainingEstimate', {
+                  facility: label,
+                  slot: asg.slotIndex,
+                  value: progress.estimatedCurrentValue + 1,
+                }),
                 targetTab: 'TRAINING_CENTER',
-                actionLabel: 'Buka Training Center',
+                actionLabel: t('timeline.actionOpenTraining'),
                 detailRows: [
                   {
-                    label: 'Pemain',
+                    label: t('timeline.detailPlayer'),
                     value: `${asg.playerName} (${asg.playerPosition})`,
                   },
                   {
-                    label: 'Fasilitas',
-                    value: `${label} — Slot #${asg.slotIndex}`,
+                    label: t('timeline.detailFacility'),
+                    value: t('timeline.facilitySlot', {
+                      label,
+                      slot: asg.slotIndex,
+                    }),
                   },
-                  { label: 'Atribut', value: asg.attributeName },
+                  { label: t('timeline.detailAttribute'), value: asg.attributeName },
                   {
-                    label: 'Tanggal Pencapaian',
-                    value: formatGameDateLabel(nextDate),
+                    label: t('timeline.detailAchievementDate'),
+                    value: formatGameDateLabel(nextDate, t),
                   },
                   {
-                    label: 'Estimasi Nilai',
+                    label: t('timeline.detailEstimatedValue'),
                     value: `${progress.estimatedCurrentValue} → ${
                       progress.estimatedCurrentValue + 1
                     }`,
@@ -796,35 +898,51 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
           if (completionDate && isValidIsoDate(completionDate)) {
             const kindText =
               progress.trainingType === 'POSITION'
-                ? `Posisi baru ${asg.attributeName}`
+                ? t('timeline.kindNewPosition', { position: asg.attributeName })
                 : asg.attributeName;
             list.push({
               id: `tr_done_${branch}_${asg.id}`,
               date: completionDate,
               category: 'TRAINING',
-              categoryLabel: 'Latihan',
-              title: `Selesai latihan ${kindText}: ${asg.playerName}`,
-              description: `${label} Slot #${asg.slotIndex} · Durasi ${progress.targetDurationMonths} bulan`,
+              categoryLabel: t('timeline.catTraining'),
+              title: t('timeline.titleTrainingDone', {
+                kind: kindText,
+                name: asg.playerName,
+              }),
+              description: t('timeline.descTrainingDuration', {
+                facility: label,
+                slot: asg.slotIndex,
+                months: progress.targetDurationMonths,
+              }),
               targetTab: 'TRAINING_CENTER',
-              actionLabel: 'Buka Training Center',
+              actionLabel: t('timeline.actionOpenTraining'),
               detailRows: [
                 {
-                  label: 'Pemain',
+                  label: t('timeline.detailPlayer'),
                   value: `${asg.playerName} (${asg.playerPosition})`,
                 },
-                { label: 'Fasilitas', value: `${label} — Slot #${asg.slotIndex}` },
-                { label: 'Program', value: kindText },
                 {
-                  label: 'Tanggal Selesai',
-                  value: formatGameDateLabel(completionDate),
+                  label: t('timeline.detailFacility'),
+                  value: t('timeline.facilitySlot', {
+                    label,
+                    slot: asg.slotIndex,
+                  }),
+                },
+                { label: t('timeline.detailProgram'), value: kindText },
+                {
+                  label: t('timeline.detailCompletionDate'),
+                  value: formatGameDateLabel(completionDate, t),
                 },
                 {
-                  label: 'Status',
+                  label: t('timeline.detailStatus'),
                   value: asg.isApplied
-                    ? 'Sudah diterapkan'
+                    ? t('timeline.applied')
                     : progress.isCompleted
-                    ? 'Selesai — siap diterapkan'
-                    : `Berjalan (${progress.monthsElapsed}/${progress.targetDurationMonths} bln)`,
+                    ? t('timeline.statusDoneApply')
+                    : t('timeline.statusRunning', {
+                        elapsed: progress.monthsElapsed,
+                        total: progress.targetDurationMonths,
+                      }),
                 },
               ],
             });
@@ -845,7 +963,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
     if (unlockedNutriIds.size > 0 && players.length > 0) {
       const currentAgeRef = getEffectiveAgeReferenceDate(currentSeason);
       const nextSeasonDate = advanceDateByOneYear(currentAgeRef);
-      const nextSeasonLabel = getNextSeasonLabel(currentSeason.seasonYear);
+      const nextSeasonLabel = getNextSeasonLabel(currentSeason.seasonYear, t);
       const curStartYear = parseSeasonStartYear(currentSeason.seasonYear);
 
       const eligibleNextSeason = players
@@ -883,40 +1001,52 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
           .join(', ');
         const moreCount =
           eligibleNextSeason.length > 3
-            ? ` +${eligibleNextSeason.length - 3} lainnya`
+            ? t('timeline.descNutriMore', {
+                count: eligibleNextSeason.length - 3,
+              })
             : '';
         list.push({
           id: `nutri_next_${currentSeason.id}`,
           date: nextSeasonDate,
           category: 'TRAINING',
-          categoryLabel: 'Latihan & Nutritionist',
-          title: `Bonus Nutritionist musim ${nextSeasonLabel} (${eligibleNextSeason.length} pemain)`,
-          description: `Siap diterapkan awal musim depan untuk ${preview}${moreCount}`,
+          categoryLabel: t('timeline.catTrainingNutritionist'),
+          title: t('timeline.titleNutriBonus', {
+            season: nextSeasonLabel,
+            count: eligibleNextSeason.length,
+          }),
+          description: t('timeline.descNutriReady', { preview, more: moreCount }),
           targetTab: 'NUTRITIONIST',
-          actionLabel: 'Buka Nutritionist',
+          actionLabel: t('timeline.actionOpenNutritionist'),
           detailRows: [
-            { label: 'Program', value: 'Bonus Awal Musim Nutritionist' },
-            { label: 'Musim Target', value: nextSeasonLabel },
+            { label: t('timeline.detailProgram'), value: t('timeline.nutriBonusProgram') },
+            { label: t('timeline.detailTargetSeason'), value: nextSeasonLabel },
             {
-              label: 'Tanggal Acuan',
-              value: formatGameDateLabel(nextSeasonDate),
+              label: t('timeline.detailReferenceDate'),
+              value: formatGameDateLabel(nextSeasonDate, t),
             },
             {
-              label: 'Jumlah Pemain Layak',
-              value: `${eligibleNextSeason.length} pemain`,
+              label: t('timeline.detailEligibleCount'),
+              value: t('timeline.eligibleCountValue', {
+                count: eligibleNextSeason.length,
+              }),
             },
             {
-              label: 'Daftar Pemain',
+              label: t('timeline.detailPlayerList'),
               value: eligibleNextSeason
                 .slice(0, 8)
-                .map(
-                  (e) =>
-                    `${e.player.name} (${e.nextAge} thn — ${e.slot.name})`
+                .map((e) =>
+                  t('timeline.nutriPlayerEntry', {
+                    name: e.player.name,
+                    age: e.nextAge,
+                    slot: e.slot.name,
+                  })
                 )
                 .join(', ')
                 .concat(
                   eligibleNextSeason.length > 8
-                    ? ` (+${eligibleNextSeason.length - 8} lagi)`
+                    ? t('timeline.nutriPlusMore', {
+                        count: eligibleNextSeason.length - 8,
+                      })
                     : ''
                 ),
             },
@@ -941,6 +1071,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
     currentSeason,
     seasons,
     effectiveGameDate,
+    t,
   ]);
 
   const categoryCounts = useMemo(() => {
@@ -976,21 +1107,21 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
 
   const filterChips: Array<{ id: TimelineFilter; label: string }> = useMemo(() => {
     const base: Array<{ id: TimelineFilter; label: string }> = [
-      { id: 'ALL', label: 'Semua' },
-      { id: 'OBJECTIVE', label: 'Objektif' },
-      { id: 'INJURY', label: 'Cedera' },
-      { id: 'AFFILIATE', label: 'Afiliasi' },
-      { id: 'HOMEGROWN', label: 'Homegrown' },
-      { id: 'TRAINING', label: 'Latihan' },
+      { id: 'ALL', label: t('timeline.filterAll') },
+      { id: 'OBJECTIVE', label: t('timeline.filterObjective') },
+      { id: 'INJURY', label: t('timeline.filterInjury') },
+      { id: 'AFFILIATE', label: t('timeline.filterAffiliate') },
+      { id: 'HOMEGROWN', label: t('timeline.filterHomegrown') },
+      { id: 'TRAINING', label: t('timeline.filterTraining') },
     ];
     if (categoryCounts.COMPETITION > 0) {
-      base.push({ id: 'COMPETITION', label: 'Kompetisi' });
+      base.push({ id: 'COMPETITION', label: t('timeline.filterCompetition') });
     }
     return base;
-  }, [categoryCounts.COMPETITION]);
+  }, [categoryCounts.COMPETITION, t]);
 
   if (loading && !ownerData && !medicalData && !trainingData) {
-    return <WorkspaceSkeleton label="Memuat jadwal Linimasa" />;
+    return <WorkspaceSkeleton label={t('timeline.loading')} />;
   }
 
   const renderEventRow = (ev: TimelineEventEntry, isPast: boolean) => {
@@ -1038,12 +1169,14 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
             {/* Clean Unboxed Metadata Line */}
             <div className="flex flex-wrap items-center gap-x-[var(--space-8)] gap-y-[2px] text-[length:var(--fs-xs)]">
               <span className="font-bold tabular-nums text-[var(--app-text)]">
-                {formatGameDateLabel(ev.date)}
+                {formatGameDateLabel(ev.date, t)}
               </span>
               <Badge tone={visual.tone}>{ev.categoryLabel}</Badge>
-              {isToday && <Badge tone="accent">Hari ini</Badge>}
+              {isToday && <Badge tone="accent">{t('timeline.today')}</Badge>}
               {isPast && (
-                <span className="text-[var(--app-text-muted)]">· Sudah lewat</span>
+                <span className="text-[var(--app-text-muted)]">
+                  {t('timeline.pastSuffix')}
+                </span>
               )}
             </div>
 
@@ -1057,7 +1190,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
           </div>
 
           <div className="flex items-center gap-[var(--space-4)] text-[length:var(--fs-xs)] font-semibold text-[var(--app-text-muted)] group-hover:text-[var(--club-accent-text)] shrink-0 self-end sm:self-center">
-            <span>Detail</span>
+            <span>{t('timeline.detail')}</span>
             <ChevronRight className="w-4 h-4 transition-transform duration-[var(--dur-fast)] group-hover:translate-x-0.5" />
           </div>
         </button>
@@ -1070,26 +1203,29 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
       <PageHero
         breadcrumbs={[
           { label: currentSave.club },
-          { label: 'Skuad' },
-          { label: 'Linimasa' },
+          { label: t('squad.breadcrumbRoot') },
+          { label: t('nav.timeline') },
         ]}
         clubName={currentSave.club}
         identity={currentSave.identity}
-        title="Linimasa"
-        subtitle="Kronologi peristiwa penting menurut tanggal game — memantau jadwal yang akan datang maupun riwayat yang sudah lewat."
-        eyebrow={`Jadwal Karier · ${currentSave.club} · Musim ${currentSeason.seasonYear}`}
+        title={t('nav.timeline')}
+        subtitle={t('timeline.subtitle')}
+        eyebrow={t('timeline.eyebrow', {
+          club: currentSave.club,
+          season: currentSeason.seasonYear,
+        })}
         moduleGroup="squad"
         icon={<CalendarDays className="w-5 h-5" />}
       />
 
       {/* Ringkasan KPI Linimasa */}
-      <section aria-label="Ringkasan jadwal linimasa">
+      <section aria-label={t('timeline.kpiSectionAria')}>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--space-12)]">
           <StaggerItem index={0}>
             <KpiCard
               accentCategory="squad"
-              label="Tanggal Game Sekarang"
-              value={formatGameDateLabel(effectiveGameDate)}
+              label={t('timeline.kpiCurrentDate')}
+              value={formatGameDateLabel(effectiveGameDate, t)}
               icon={<Calendar className="w-4 h-4" />}
               iconCategory="squad"
             />
@@ -1097,11 +1233,11 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
           <StaggerItem index={1}>
             <KpiCard
               accentCategory="success"
-              label="Jadwal Mendatang"
+              label={t('timeline.kpiUpcoming')}
               numericValue={upcomingEvents.length}
               hint={
                 activeFilter === 'ALL'
-                  ? 'Semua kategori'
+                  ? t('timeline.kpiAllCategories')
                   : filterChips.find((c) => c.id === activeFilter)?.label
               }
               icon={<ArrowRight className="w-4 h-4" />}
@@ -1111,9 +1247,9 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
           <StaggerItem index={2}>
             <KpiCard
               accentCategory="club"
-              label="Sudah Lewat"
+              label={t('timeline.kpiPast')}
               numericValue={pastEvents.length}
-              hint="Riwayat sebelum hari ini"
+              hint={t('timeline.kpiPastHint')}
               icon={<Trophy className="w-4 h-4" />}
               iconCategory="club"
             />
@@ -1125,7 +1261,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
         <AppAlert
           tone="danger"
           icon={<AlertTriangle className="w-5 h-5" />}
-          title="Gagal memuat sebagian data Linimasa"
+          title={t('timeline.loadErrorTitle')}
           action={
             <Button
               type="button"
@@ -1134,7 +1270,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
               onClick={() => setReloadNonce((n) => n + 1)}
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Muat Ulang</span>
+              <span>{t('timeline.reload')}</span>
             </Button>
           }
         >
@@ -1145,7 +1281,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
       {/* Filter Jenis Peristiwa */}
       <div
         role="tablist"
-        aria-label="Filter jenis peristiwa linimasa"
+        aria-label={t('timeline.filterAria')}
         className="flex flex-wrap items-center gap-[var(--space-8)]"
       >
         {filterChips.map((chip) => {
@@ -1169,8 +1305,8 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
       {filteredEvents.length === 0 ? (
         <EmptyState
           icon={<Calendar className="w-6 h-6" />}
-          title="Belum ada jadwal mendatang"
-          description="Belum ada jadwal mendatang. Tambah pemain atau objektif untuk mulai melihat linimasa."
+          title={t('timeline.emptyTitle')}
+          description={t('timeline.emptyDescription')}
           action={
             <>
               <Button
@@ -1178,7 +1314,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
                 variant="primary"
                 onClick={() => onNavigateTab('SQUAD')}
               >
-                <span>Buka Halaman Skuad</span>
+                <span>{t('timeline.openSquad')}</span>
                 <ArrowRight className="w-4 h-4" />
               </Button>
               <Button
@@ -1187,7 +1323,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
                 onClick={() => onNavigateTab('OWNER_OBJECTIVES')}
               >
                 <Target className="w-4 h-4" />
-                <span>Buka Objektif</span>
+                <span>{t('timeline.openObjectives')}</span>
               </Button>
             </>
           }
@@ -1195,7 +1331,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
       ) : (
         <Card
           as="section"
-          aria-label="Daftar peristiwa linimasa"
+          aria-label={t('timeline.listAria')}
           padding="lg"
         >
           <div className="relative">
@@ -1220,10 +1356,12 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
               />
               <div className="flex flex-wrap items-center gap-[var(--space-12)]">
                 <div className="inline-flex items-center gap-[var(--space-8)] text-[length:var(--fs-xs)] sm:text-[length:var(--fs-sm)] font-extrabold text-[var(--club-accent-text)]">
-                  <span>Sekarang</span>
+                  <span>{t('timeline.now')}</span>
                   <span aria-hidden="true">·</span>
                   <span className="tabular-nums">
-                    Hari ini ({formatGameDateLabel(effectiveGameDate)})
+                    {t('timeline.todayWithDate', {
+                      date: formatGameDateLabel(effectiveGameDate, t),
+                    })}
                   </span>
                 </div>
                 <div
@@ -1243,8 +1381,8 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
                 <EmptyState
                   variant="inline"
                   icon={<Calendar className="w-6 h-6" />}
-                  title="Belum ada jadwal mendatang"
-                  description="Belum ada jadwal mendatang. Tambah pemain atau objektif untuk mulai melihat linimasa."
+                  title={t('timeline.emptyTitle')}
+                  description={t('timeline.emptyDescription')}
                   action={
                     <>
                       <Button
@@ -1252,7 +1390,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
                         variant="primary"
                         onClick={() => onNavigateTab('SQUAD')}
                       >
-                        <span>Buka Halaman Skuad</span>
+                        <span>{t('timeline.openSquad')}</span>
                         <ArrowRight className="w-4 h-4" />
                       </Button>
                       <Button
@@ -1261,7 +1399,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
                         onClick={() => onNavigateTab('OWNER_OBJECTIVES')}
                       >
                         <Target className="w-4 h-4" />
-                        <span>Buka Objektif</span>
+                        <span>{t('timeline.openObjectives')}</span>
                       </Button>
                     </>
                   }
@@ -1281,7 +1419,8 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
         subtitle={
           selectedEvent
             ? `${selectedEvent.categoryLabel} · ${formatGameDateLabel(
-                selectedEvent.date
+                selectedEvent.date,
+                t
               )}`
             : ''
         }
@@ -1314,7 +1453,7 @@ export const LinimasaView: React.FC<LinimasaViewProps> = ({
                 onClick={() => setSelectedEvent(null)}
                 className="w-full sm:w-auto"
               >
-                Tutup
+                {t('common.close')}
               </Button>
               <Button
                 type="button"
