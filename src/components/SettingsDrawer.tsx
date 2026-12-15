@@ -61,7 +61,6 @@ const FEATURE_GROUPS: ReadonlyArray<{
     items: [
       { key: 'affiliateClub', label: 'Klub Afiliasi' },
       { key: 'worldTour', label: 'World Tour' },
-      { key: 'timeline', label: 'Linimasa' },
     ],
   },
   {

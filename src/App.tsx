@@ -1071,7 +1071,6 @@ const MainApp: React.FC = () => {
       WORLD_TOUR: 'worldTour',
       OWNER_OBJECTIVES: 'ownerObjectives',
       ASSISTANT_OBJECTIVES: 'managerObjectives',
-      TIMELINE: 'timeline',
     };
     const key = map[activeTab];
     if (key && !isFeatureEnabled(currentSave, key)) {

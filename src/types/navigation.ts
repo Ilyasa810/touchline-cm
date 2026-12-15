@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Home,
-  CalendarDays,
   Layers,
   Shield,
   Users,
@@ -20,7 +19,6 @@ import {
 
 export type MainTabId =
   | 'HOME'
-  | 'TIMELINE'
   | 'SQUAD'
   | 'REGISTRATION'
   | 'U21'
@@ -130,7 +128,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     titleKey: 'navGroups.squad',
     items: [
       { id: 'HOME', labelKey: 'nav.home', shortLabelKey: 'navShort.home', Icon: Home },
-      { id: 'TIMELINE', labelKey: 'nav.timeline', shortLabelKey: 'navShort.timeline', Icon: CalendarDays },
       { id: 'SQUAD', labelKey: 'nav.squad', shortLabelKey: 'navShort.squad', Icon: Layers },
       { id: 'REGISTRATION', labelKey: 'nav.registration', shortLabelKey: 'navShort.registration', Icon: Shield },
       { id: 'U21', labelKey: 'nav.u21', Icon: Users },

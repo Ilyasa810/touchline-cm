@@ -26,7 +26,6 @@ const TAB_FEATURE_MAP: Partial<Record<MainTabId, EnabledFeatureKey>> = {
   WORLD_TOUR: 'worldTour',
   OWNER_OBJECTIVES: 'ownerObjectives',
   ASSISTANT_OBJECTIVES: 'managerObjectives',
-  TIMELINE: 'timeline',
 };
 
 function isTabVisible(tabId: MainTabId, enabledFeatures?: EnabledFeatures): boolean {
