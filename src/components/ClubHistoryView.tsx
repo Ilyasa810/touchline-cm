@@ -21,6 +21,7 @@ import {
   verifyClubProfile,
 } from '../services/db';
 import { formatFirestoreError } from '../lib/firebase';
+import { useLanguage } from '../context/LanguageContext';
 import { DatePicker } from './DatePicker';
 import { ClubFinanceSection } from './ClubFinanceSection';
 import {
@@ -78,12 +79,6 @@ import {
   ArrowRight,
 } from 'lucide-react';
 
-const CLUB_TITLE_COLUMNS: ColumnDef[] = [
-  { id: 'kompetisi', label: 'Nama Kompetisi', locked: true },
-  { id: 'jumlah', label: 'Jumlah Trofi', defaultVisible: true },
-  { id: 'tahun', label: 'Daftar Tahun Juara', defaultVisible: true },
-];
-
 interface ClubHistoryViewProps {
   currentSave: CareerSave;
   currentSeason: Season;
@@ -103,6 +98,17 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
   onSubTabChange,
   financeRefreshKey = 0,
 }) => {
+  const { t } = useLanguage();
+  const CLUB_TITLE_COLUMNS: ColumnDef[] = [
+    { id: 'kompetisi', label: t('clubProfile.summary.competitionName'), locked: true },
+    {
+      id: 'jumlah',
+      label: t('clubProfile.summary.trophyCount'),
+      defaultVisible: true,
+    },
+    { id: 'tahun', label: t('clubProfile.summary.yearsList'), defaultVisible: true },
+  ];
+
   const [internalSubTab, setInternalSubTab] =
     useState<ClubProfileSubTab>('SUMMARY');
   const activeSubTab = controlledSubTab ?? internalSubTab;
@@ -260,7 +266,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
     setElapsedSeconds(0);
     setAiError(null);
     setRawAiErrorDetails(null);
-    setSuccessMessage('Penyusunan draf AI dibatalkan.');
+    setSuccessMessage(t('clubProfile.summary.cancelMessage'));
     setTimeout(() => setSuccessMessage(null), 3500);
   };
 
@@ -290,7 +296,9 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
         if (isCancelledRef.current) return;
 
         if (attempt > 0) {
-          setRetryStatus(`Mencoba lagi (${attempt}/3)...`);
+          setRetryStatus(
+            t('clubProfile.summary.retryStatus', { attempt })
+          );
           const waitMs = delays[attempt - 1] || 10000;
           await new Promise((resolve) => {
             const timeoutId = setTimeout(resolve, waitMs);
@@ -314,7 +322,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
             } catch {
               // ignore
             }
-            reject(new Error('Batas waktu 45 detik per panggilan ke Gemini terlampaui (timeout).'));
+            reject(new Error('AI_TIMEOUT'));
           }, 45000);
         });
 
@@ -402,7 +410,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
           // Save to Firestore immediately
           const saved = await saveClubProfile(newProfile);
           setProfile(saved);
-          setSuccessMessage('Draf berhasil disusun oleh AI. Harap periksa dan verifikasi data.');
+          setSuccessMessage(t('clubProfile.summary.aiDraftSaved'));
           setTimeout(() => setSuccessMessage(null), 5000);
           setRetryStatus(null);
           setIsGeneratingAi(false);
@@ -416,8 +424,13 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
           if (isCancelledRef.current) return;
 
           const errStr = String(err?.message || err || '');
-          if (timedOut || errStr.includes('Batas waktu') || errStr.includes('timeout')) {
-            lastRawMsg = 'Batas waktu 45 detik per panggilan ke Gemini terlampaui (timeout).';
+          if (
+            timedOut ||
+            errStr.includes('AI_TIMEOUT') ||
+            errStr.includes('Batas waktu') ||
+            errStr.includes('timeout')
+          ) {
+            lastRawMsg = t('clubProfile.summary.aiTimeout');
           } else {
             lastRawMsg = lastRawMsg || err?.message || String(err);
           }
@@ -442,8 +455,10 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
       if (isCancelledRef.current) return;
 
       // Jika seluruh percobaan selesai atau gagal total
-      setAiError('Layanan AI sedang sibuk atau lambat. Coba lagi nanti atau isi manual.');
-      setRawAiErrorDetails(lastRawMsg || 'Tidak ada detail pesan error dari server.');
+      setAiError(t('clubProfile.summary.aiBusy'));
+      setRawAiErrorDetails(
+        lastRawMsg || t('clubProfile.summary.noErrorDetails')
+      );
       setRetryStatus(null);
       setIsGeneratingAi(false);
     } finally {
@@ -469,7 +484,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
         tanggalTerakhirDiperiksa: today,
       };
       setProfile(updated);
-      setSuccessMessage('Status klub berhasil ditandai sebagai "Terverifikasi".');
+      setSuccessMessage(t('clubProfile.summary.markedVerified'));
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err) {
       setError(formatFirestoreError(err));
@@ -514,7 +529,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
     if (!editForm) return;
 
     if (!editForm.nama.trim()) {
-      setEditError('Nama klub wajib diisi.');
+      setEditError(t('clubProfile.summary.errorNameRequired'));
       return;
     }
 
@@ -525,7 +540,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
       const saved = await saveClubProfile(editForm);
       setProfile(saved);
       setIsEditModalOpen(false);
-      setSuccessMessage('Data sejarah & prestasi klub berhasil disimpan.');
+      setSuccessMessage(t('clubProfile.summary.savedMessage'));
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err) {
       setEditError(formatFirestoreError(err));
@@ -576,6 +591,13 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
     };
   }, [affiliateClubsData]);
 
+  const ownerTrustZoneLabel =
+    ownerTrustStats.zone.zone === 'LOW'
+      ? t('home.trustLow')
+      : ownerTrustStats.zone.zone === 'HIGH'
+        ? t('home.trustHigh')
+        : t('home.trustMedium');
+
   const {
     isVisible: isTitleColVisible,
     toggleColumn: toggleTitleCol,
@@ -594,13 +616,13 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
       <PageHeroBand
         moduleGroup="club"
         eyebrow={currentSave.name}
-        title="Profil Klub"
+        title={t('clubProfile.title')}
         subtitle={
           <>
             <span className="font-semibold text-[var(--app-text)]">
               {profile?.nama || currentSave.club}
             </span>{' '}
-            &middot; {currentSave.league} &middot; Musim{' '}
+            &middot; {currentSave.league} &middot; {t('header.seasonPrefix')}{' '}
             <span className="tabular-nums">{currentSeason.seasonYear}</span>
           </>
         }
@@ -608,24 +630,24 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
         actions={
           <div
             role="tablist"
-            aria-label="Bagian Profil Klub"
+            aria-label={t('clubProfile.tabsAria')}
             className="flex overflow-x-auto max-w-full p-1 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] gap-1"
           >
             {(
               [
                 {
                   id: 'SUMMARY',
-                  label: 'Ringkasan',
+                  label: t('clubProfile.tabs.summary'),
                   Icon: LayoutDashboard,
                 },
                 {
                   id: 'FINANCE',
-                  label: 'Keuangan',
+                  label: t('clubProfile.tabs.finance'),
                   Icon: Wallet,
                 },
                 {
                   id: 'HISTORY',
-                  label: 'Sejarah & Prestasi',
+                  label: t('clubProfile.tabs.history'),
                   Icon: Trophy,
                 },
               ] as {
@@ -657,10 +679,10 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
         }
         stats={[
           {
-            label: 'Transfer Budget',
+            label: t('clubProfile.summary.transferBudget'),
             value: financeData.hasInitialBalance
               ? formatClubFinanceCurrency(currentTransferBalance, financeCurrency)
-              : 'Belum diatur',
+              : t('clubProfile.summary.notSet'),
             numericValue: financeData.hasInitialBalance
               ? currentTransferBalance
               : undefined,
@@ -671,11 +693,13 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                 : 'accent',
             icon: <Wallet className="w-3.5 h-3.5" />,
             hint: financeData.hasInitialBalance
-              ? `Musim ${currentSeason.seasonYear}`
-              : 'Atur di tab Keuangan',
+              ? t('clubProfile.finance.balanceSeason', {
+                  season: currentSeason.seasonYear,
+                })
+              : t('clubProfile.summary.setInFinanceTab'),
           },
           {
-            label: 'Kepercayaan Owner',
+            label: t('clubProfile.summary.ownerTrust'),
             value: `${ownerTrustStats.trustValue} / ${ownerTrustStats.trustMax}`,
             numericValue: ownerTrustStats.trustValue,
             formatValue: (n) => `${Math.round(n)} / ${ownerTrustStats.trustMax}`,
@@ -686,18 +710,25 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                 ? 'warning'
                 : 'danger',
             icon: <Target className="w-3.5 h-3.5" />,
-            hint: ownerTrustStats.zone.label,
+            hint: ownerTrustZoneLabel,
           },
           {
-            label: 'Klub Afiliasi Aktif',
-            value: `${affiliateStats.activeCount} klub`,
+            label: t('clubProfile.summary.activeAffiliateClubs'),
+            value: t('clubProfile.summary.clubCount', {
+              count: affiliateStats.activeCount,
+            }),
             numericValue: affiliateStats.activeCount,
-            formatValue: (n) => `${Math.round(n)} klub`,
+            formatValue: (n) =>
+              t('clubProfile.summary.clubCount', { count: Math.round(n) }),
             icon: <Handshake className="w-3.5 h-3.5" />,
             hint:
               totalGelar > 0
-                ? `${totalGelar} trofi tercatat`
-                : `${affiliateStats.totalCount} kemitraan tercatat`,
+                ? t('clubProfile.summary.trophiesRecorded', {
+                    count: totalGelar,
+                  })
+                : t('clubProfile.summary.partnershipsRecorded', {
+                    count: affiliateStats.totalCount,
+                  }),
           },
         ]}
       />
@@ -709,7 +740,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
             <AppAlert
               tone="danger"
               icon={<AlertTriangle className="w-4 h-4 shrink-0" />}
-              title="Gagal Memuat Ringkasan Klub"
+              title={t('clubProfile.summary.loadErrorTitle')}
             >
               <span className="font-mono text-[11px] break-words">
                 {overviewError}
@@ -718,7 +749,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
           )}
 
           {loadingOverview ? (
-            <WorkspaceSkeleton label="Memuat ringkasan klub" />
+            <WorkspaceSkeleton label={t('clubProfile.summary.loading')} />
           ) : (
             <>
               {/* Kartu Info Klub */}
@@ -727,7 +758,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                   <div className="flex items-center gap-2.5">
                     <Building2 className="w-4 h-4 text-[var(--club-accent-text)]" />
                     <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-                      Informasi Klub
+                      {t('clubProfile.summary.infoTitle')}
                     </h2>
                   </div>
                   <AppButton
@@ -738,14 +769,14 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     className="self-start sm:self-auto"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
-                    <span>Edit Info Klub</span>
+                    <span>{t('clubProfile.summary.editInfo')}</span>
                   </AppButton>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="space-y-1 min-w-0">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                      Nama Klub
+                      {t('clubProfile.summary.clubName')}
                     </span>
                     <span
                       className="text-sm font-bold text-[var(--app-text)] block truncate"
@@ -757,7 +788,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
 
                   <div className="space-y-1 min-w-0">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                      Liga
+                      {t('clubProfile.summary.league')}
                     </span>
                     <span
                       className="text-sm font-bold text-[var(--app-text)] block truncate"
@@ -769,7 +800,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
 
                   <div className="space-y-1">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                      Musim Aktif
+                      {t('clubProfile.summary.activeSeason')}
                     </span>
                     <span className="text-sm font-bold text-[var(--club-accent-text)] tabular-nums block">
                       {currentSeason.seasonYear}
@@ -778,12 +809,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
 
                   <div className="space-y-1">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                      Tahun Berdiri
+                      {t('clubProfile.summary.foundedYear')}
                     </span>
                     <span className="text-sm font-semibold text-[var(--app-text)] tabular-nums block">
                       {profile?.tahunBerdiri || (
                         <span className="text-[var(--app-text-muted)] font-normal">
-                          Belum diisi
+                          {t('clubProfile.summary.notFilled')}
                         </span>
                       )}
                     </span>
@@ -791,12 +822,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
 
                   <div className="space-y-1 min-w-0">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                      Kota
+                      {t('clubProfile.summary.city')}
                     </span>
                     <span className="text-sm font-semibold text-[var(--app-text)] block break-words">
                       {profile?.kota || (
                         <span className="text-[var(--app-text-muted)] font-normal">
-                          Belum diisi
+                          {t('clubProfile.summary.notFilled')}
                         </span>
                       )}
                     </span>
@@ -804,12 +835,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
 
                   <div className="space-y-1 min-w-0">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                      Stadion
+                      {t('clubProfile.summary.stadium')}
                     </span>
                     <span className="text-sm font-semibold text-[var(--app-text)] block break-words">
                       {profile?.stadion || (
                         <span className="text-[var(--app-text-muted)] font-normal">
-                          Belum diisi
+                          {t('clubProfile.summary.notFilled')}
                         </span>
                       )}
                     </span>
@@ -817,12 +848,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
 
                   <div className="space-y-1 sm:col-span-2 min-w-0">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                      Julukan
+                      {t('clubProfile.summary.nickname')}
                     </span>
                     <span className="text-sm font-semibold text-[var(--app-text)] block break-words">
                       {profile?.julukan || (
                         <span className="text-[var(--app-text-muted)] font-normal">
-                          Belum diisi
+                          {t('clubProfile.summary.notFilled')}
                         </span>
                       )}
                     </span>
@@ -862,17 +893,17 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           {currentTransferBalance < 0 && (
                             <p className="text-[11px] text-amber-600 dark:text-amber-300 flex items-center gap-1">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                              <span>Saldo berada di bawah nol</span>
+                              <span>{t('clubProfile.summary.balanceBelowZero')}</span>
                             </p>
                           )}
                         </>
                       ) : (
                         <div className="space-y-1">
                           <div className="text-xl font-bold text-[var(--app-text-secondary)]">
-                            Belum diatur
+                            {t('clubProfile.summary.notSet')}
                           </div>
                           <p className="text-xs text-[var(--app-text-muted)]">
-                            Atur saldo awal di bagian Keuangan untuk mulai mencatat mutasi budget.
+                            {t('clubProfile.summary.budgetNotSetHelp')}
                           </p>
                         </div>
                       )}
@@ -883,7 +914,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       onClick={() => setSubTab('FINANCE')}
                       className="min-h-[36px] text-xs font-bold text-[var(--club-accent-text)] hover:underline flex items-center gap-1 cursor-pointer self-start group"
                     >
-                      <span>Buka Keuangan</span>
+                      <span>{t('clubProfile.summary.openFinance')}</span>
                       <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
                     </button>
                   </div>
@@ -895,7 +926,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     <div className="space-y-2.5">
                       <span className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-muted)] flex items-center gap-1.5">
                         <Target className="w-4 h-4 text-[var(--club-accent-text)]" />
-                        <span>Kepercayaan Owner</span>
+                        <span>{t('clubProfile.summary.ownerTrust')}</span>
                       </span>
 
                       <div className="flex items-baseline justify-between gap-2">
@@ -908,7 +939,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                         <span
                           className={`text-xs font-bold ${ownerTrustStats.zone.textClass}`}
                         >
-                          {ownerTrustStats.zone.label}
+                          {ownerTrustZoneLabel}
                         </span>
                       </div>
 
@@ -927,8 +958,13 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     </div>
 
                     <span className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                      Skala {ownerTrustStats.trustMin} – {ownerTrustStats.trustMax}
-                      {!ownerTrustStats.initialized ? ' (nilai awal bawaan)' : ''}
+                      {t('clubProfile.summary.trustScale', {
+                        min: ownerTrustStats.trustMin,
+                        max: ownerTrustStats.trustMax,
+                      })}
+                      {!ownerTrustStats.initialized
+                        ? t('clubProfile.summary.trustDefault')
+                        : ''}
                     </span>
                   </div>
                 </StaggerItem>
@@ -939,25 +975,27 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     <div className="space-y-2">
                       <span className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-muted)] flex items-center gap-1.5">
                         <Handshake className="w-4 h-4 text-[var(--club-accent-text)]" />
-                        <span>Klub Afiliasi Aktif</span>
+                        <span>{t('clubProfile.summary.activeAffiliateClubs')}</span>
                       </span>
 
                       <div className="text-2xl sm:text-3xl font-black text-[var(--app-text)] tabular-nums">
                         <AnimatedNumber value={affiliateStats.activeCount} />
                         <span className="text-sm font-semibold text-[var(--app-text-muted)] ml-1.5">
-                          klub aktif
+                          {t('clubProfile.summary.activeClubsSuffix')}
                         </span>
                       </div>
 
                       <p className="text-xs text-[var(--app-text-secondary)]">
                         {affiliateStats.totalCount > 0
-                          ? `Total ${affiliateStats.totalCount} kemitraan tercatat di save ini.`
-                          : 'Belum ada kemitraan klub afiliasi yang aktif.'}
+                          ? t('clubProfile.summary.totalPartnerships', {
+                              count: affiliateStats.totalCount,
+                            })
+                          : t('clubProfile.summary.noActivePartnerships')}
                       </p>
                     </div>
 
                     <span className="text-[11px] text-[var(--app-text-muted)]">
-                      Data tersinkron dari halaman Klub Afiliasi
+                      {t('clubProfile.summary.syncedFromAffiliate')}
                     </span>
                   </div>
                 </StaggerItem>
@@ -971,7 +1009,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
       {activeSubTab === 'FINANCE' && (
         <div key="tab-FINANCE" className="app-page-enter">
           {loadingOverview ? (
-            <WorkspaceSkeleton label="Memuat data keuangan klub" />
+            <WorkspaceSkeleton label={t('clubProfile.summary.financeLoading')} />
           ) : (
             <ClubFinanceSection
               currentSave={currentSave}
@@ -1003,14 +1041,18 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
             <AppAlert
               tone="danger"
               icon={<AlertTriangle className="w-4 h-4 shrink-0" />}
-              title="Gagal Memproses Data"
+              title={t('clubProfile.summary.processErrorTitle')}
             >
               <span className="font-mono text-[11px] break-words">{error}</span>
             </AppAlert>
           )}
 
           {loading ? (
-            <WorkspaceSkeleton label={`Memuat profil sejarah klub ${currentSave.club}`} />
+            <WorkspaceSkeleton
+              label={t('clubProfile.summary.historyLoading', {
+                club: currentSave.club,
+              })}
+            />
           ) : (
             <>
               {/* State A: Belum Ada Data Klub */}
@@ -1028,7 +1070,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       {currentSave.club}
                     </h2>
                     <p className="text-xs sm:text-sm text-[var(--app-text-muted)] leading-relaxed">
-                      Belum ada profil sejarah &amp; prestasi untuk klub ini di database. Anda dapat meminta AI untuk menyusun draf awal secara otomatis atau mengisi data secara manual.
+                      {t('clubProfile.summary.noProfileDescription')}
                     </p>
                   </div>
 
@@ -1037,11 +1079,14 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     <AppAlert
                       tone="warning"
                       icon={<ShieldAlert className="w-4 h-4 shrink-0" />}
-                      title="Peringatan Akurasi Data"
+                      title={t('clubProfile.summary.aiDisclaimerTitle')}
                     >
                       <span className="text-xs">
-                        Data dari AI bisa keliru. Cek ke sumber resmi klub atau liga. Draf yang dihasilkan akan otomatis ditandai sebagai{' '}
-                        <strong>&quot;Belum diverifikasi&quot;</strong> sampai Anda memeriksanya.
+                        {t('clubProfile.summary.aiDisclaimerPrefix')}
+                        <strong>
+                          &quot;{t('clubProfile.summary.statusUnverified')}&quot;
+                        </strong>
+                        {t('clubProfile.summary.aiDisclaimerSuffix')}
                       </span>
                     </AppAlert>
                   </div>
@@ -1071,7 +1116,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                               onClick={handleOpenEditModal}
                             >
                               <Edit2 className="w-3.5 h-3.5" />
-                              <span>Isi Manual</span>
+                              <span>{t('clubProfile.summary.manualFill')}</span>
                             </AppButton>
 
                             {rawAiErrorDetails && (
@@ -1083,12 +1128,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                                 {showRawDetails ? (
                                   <>
                                     <ChevronUp className="w-3.5 h-3.5" />
-                                    <span>Sembunyikan detail</span>
+                                    <span>{t('clubProfile.summary.hideDetails')}</span>
                                   </>
                                 ) : (
                                   <>
                                     <ChevronDown className="w-3.5 h-3.5" />
-                                    <span>Lihat detail</span>
+                                    <span>{t('clubProfile.summary.showDetails')}</span>
                                   </>
                                 )}
                               </button>
@@ -1098,7 +1143,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           {showRawDetails && rawAiErrorDetails && (
                             <div className="p-3 rounded-xl bg-[var(--app-surface)] border border-rose-500/40 font-mono text-[11px] break-words max-h-40 overflow-y-auto">
                               <span className="text-[10px] opacity-75 block mb-1 uppercase font-sans font-bold">
-                                Pesan Error Asli:
+                                {t('clubProfile.summary.rawErrorLabel')}
                               </span>
                               {rawAiErrorDetails}
                             </div>
@@ -1121,14 +1166,19 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           <Loader2 className="w-4 h-4 animate-spin" />
                           <span>
                             {retryStatus
-                              ? `${retryStatus} (${elapsedSeconds} dtk)`
-                              : `Menyusun draf... ${elapsedSeconds} dtk`}
+                              ? t('clubProfile.summary.retryWithSeconds', {
+                                  status: retryStatus,
+                                  seconds: elapsedSeconds,
+                                })
+                              : t('clubProfile.summary.generatingDraft', {
+                                  seconds: elapsedSeconds,
+                                })}
                           </span>
                         </>
                       ) : (
                         <>
                           <Sparkles className="w-4 h-4" />
-                          <span>Buat draf dengan AI</span>
+                          <span>{t('clubProfile.summary.createAiDraft')}</span>
                         </>
                       )}
                     </AppButton>
@@ -1141,7 +1191,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                         className="w-full sm:w-auto"
                       >
                         <X className="w-3.5 h-3.5" />
-                        <span>Batalkan</span>
+                        <span>{t('clubProfile.summary.cancel')}</span>
                       </AppButton>
                     )}
 
@@ -1153,7 +1203,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       className="w-full sm:w-auto"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
-                      <span>Isi Manual</span>
+                      <span>{t('clubProfile.summary.manualFill')}</span>
                     </AppButton>
                   </div>
                 </div>
@@ -1177,7 +1227,9 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                         <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-xs text-[var(--app-text-muted)]">
                           {profile.julukan && (
                             <div className="flex items-center gap-1">
-                              <span>Julukan:</span>
+                              <span>
+                                {t('clubProfile.summary.nickname')}:
+                              </span>
                               <span className="text-[var(--app-text)] font-medium break-words">
                                 {profile.julukan}
                               </span>
@@ -1185,7 +1237,9 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           )}
                           {profile.tahunBerdiri && (
                             <div className="flex items-center gap-1">
-                              <span>Berdiri:</span>
+                              <span>
+                                {t('clubProfile.summary.foundedLabel')}
+                              </span>
                               <span className="text-[var(--app-text)] font-medium tabular-nums">
                                 {profile.tahunBerdiri}
                               </span>
@@ -1201,7 +1255,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           )}
                           {profile.stadion && (
                             <div className="flex items-center gap-1">
-                              <span>Stadion:</span>
+                              <span>{t('clubProfile.summary.stadium')}:</span>
                               <span className="text-[var(--app-text)] font-medium">
                                 {profile.stadion}
                               </span>
@@ -1218,7 +1272,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                             icon={<CheckCircle2 className="w-3.5 h-3.5" />}
                             className="px-3 py-1 text-xs"
                           >
-                            <span>Terverifikasi</span>
+                            <span>{t('clubProfile.summary.verified')}</span>
                             {profile.tanggalTerakhirDiperiksa && (
                               <span className="text-[10px] opacity-80 font-normal tabular-nums ml-1">
                                 ({profile.tanggalTerakhirDiperiksa})
@@ -1231,7 +1285,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                             icon={<AlertTriangle className="w-3.5 h-3.5" />}
                             className="px-3 py-1 text-xs"
                           >
-                            Belum diverifikasi
+                            {t('clubProfile.summary.unverified')}
                           </StatusBadge>
                         )}
 
@@ -1242,10 +1296,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                               variant="primary"
                               size="sm"
                               onClick={handleMarkVerified}
-                              title="Simpan status sebagai terverifikasi dengan tanggal hari ini"
+                              title={t('clubProfile.summary.markVerifiedTitle')}
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Tandai terverifikasi</span>
+                              <span>
+                                {t('clubProfile.summary.markVerifiedButton')}
+                              </span>
                             </AppButton>
                           )}
 
@@ -1254,10 +1310,10 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                             variant="outline"
                             size="sm"
                             onClick={handleOpenEditModal}
-                            title="Edit semua field profil klub"
+                            title={t('clubProfile.summary.editAllTitle')}
                           >
                             <Edit2 className="w-3.5 h-3.5" />
-                            <span>Edit Data</span>
+                            <span>{t('clubProfile.summary.editData')}</span>
                           </AppButton>
 
                           <AppButton
@@ -1266,7 +1322,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                             size="sm"
                             onClick={handleGenerateAiDraft}
                             disabled={isGeneratingAi}
-                            title="Perbarui draf ulang dengan AI"
+                            title={t('clubProfile.summary.regenerateTitle')}
                           >
                             <RotateCcw
                               className={`w-3.5 h-3.5 ${
@@ -1278,9 +1334,14 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                             <span>
                               {isGeneratingAi
                                 ? retryStatus
-                                  ? `${retryStatus} (${elapsedSeconds} dtk)`
-                                  : `Menyusun draf... ${elapsedSeconds} dtk`
-                                : 'Draf Ulang AI'}
+                                  ? t('clubProfile.summary.retryWithSeconds', {
+                                      status: retryStatus,
+                                      seconds: elapsedSeconds,
+                                    })
+                                  : t('clubProfile.summary.generatingDraft', {
+                                      seconds: elapsedSeconds,
+                                    })
+                                : t('clubProfile.summary.regenerateAi')}
                             </span>
                           </AppButton>
 
@@ -1290,10 +1351,10 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                               variant="danger"
                               size="sm"
                               onClick={handleCancelAiDraft}
-                              title="Batalkan proses penyusunan draf AI"
+                              title={t('clubProfile.summary.cancelAiTitle')}
                             >
                               <X className="w-3.5 h-3.5" />
-                              <span>Batalkan</span>
+                              <span>{t('clubProfile.summary.cancel')}</span>
                             </AppButton>
                           )}
                         </div>
@@ -1324,7 +1385,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                               onClick={handleOpenEditModal}
                             >
                               <Edit2 className="w-3.5 h-3.5" />
-                              <span>Isi Manual</span>
+                              <span>{t('clubProfile.summary.manualFill')}</span>
                             </AppButton>
 
                             {rawAiErrorDetails && (
@@ -1336,12 +1397,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                                 {showRawDetails ? (
                                   <>
                                     <ChevronUp className="w-3.5 h-3.5" />
-                                    <span>Sembunyikan detail</span>
+                                    <span>{t('clubProfile.summary.hideDetails')}</span>
                                   </>
                                 ) : (
                                   <>
                                     <ChevronDown className="w-3.5 h-3.5" />
-                                    <span>Lihat detail</span>
+                                    <span>{t('clubProfile.summary.showDetails')}</span>
                                   </>
                                 )}
                               </button>
@@ -1351,7 +1412,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           {showRawDetails && rawAiErrorDetails && (
                             <div className="p-3 rounded-xl bg-[var(--app-surface)] border border-rose-500/40 font-mono text-[11px] break-words max-h-40 overflow-y-auto">
                               <span className="text-[10px] opacity-75 block mb-1 uppercase font-sans font-bold">
-                                Pesan Error Asli:
+                                {t('clubProfile.summary.rawErrorLabel')}
                               </span>
                               {rawAiErrorDetails}
                             </div>
@@ -1365,9 +1426,9 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       <AppAlert
                         tone="warning"
                         icon={<ShieldAlert className="w-4 h-4 shrink-0" />}
-                        title="Peringatan Validasi"
+                        title={t('clubProfile.summary.validationWarningTitle')}
                       >
-                        Data dari AI bisa keliru. Cek ke sumber resmi klub atau liga.
+                        {t('clubProfile.summary.validationWarningBody')}
                       </AppAlert>
                     )}
                   </div>
@@ -1378,11 +1439,13 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       <div className="flex items-center gap-2">
                         <BookOpen className="w-4 h-4 text-[var(--club-accent-text)]" />
                         <h3 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-                          Ringkasan Sejarah
+                          {t('clubProfile.summary.summaryTitle')}
                         </h3>
                       </div>
                       <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border border-[var(--app-border)] font-mono tabular-nums shrink-0">
-                        {countWords(profile.ringkasanSejarah)} / 80 kata
+                        {t('clubProfile.summary.wordCount', {
+                          count: countWords(profile.ringkasanSejarah),
+                        })}
                       </span>
                     </div>
 
@@ -1392,7 +1455,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       </p>
                     ) : (
                       <p className="text-xs text-[var(--app-text-muted)] italic">
-                        Belum ada ringkasan sejarah yang dimasukkan. Klik &quot;Edit Data&quot; untuk menambahkan.
+                        {t('clubProfile.summary.noSummary')}
                       </p>
                     )}
                   </div>
@@ -1403,12 +1466,14 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       <div className="flex items-center gap-2">
                         <Trophy className="w-4 h-4 text-[var(--club-accent-text)]" />
                         <h3 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-                          Daftar Gelar Juara
+                          {t('clubProfile.summary.titlesTitle')}
                         </h3>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge tone="accent" className="tabular-nums">
-                          Total: {totalGelar} Trofi
+                          {t('clubProfile.summary.totalTrophies', {
+                            count: totalGelar,
+                          })}
                         </StatusBadge>
                         {profile.daftarGelar.length > 0 && (
                           <>
@@ -1431,8 +1496,8 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     {profile.daftarGelar.length === 0 ? (
                       <AppEmptyState
                         icon={<Trophy className="w-6 h-6" />}
-                        title="Belum ada data gelar"
-                        description='Belum ada data gelar yang dicatat. Klik "Edit Data" untuk menambahkan kompetisi dan tahun juara.'
+                        title={t('clubProfile.summary.noTitlesTitle')}
+                        description={t('clubProfile.summary.noTitlesDescription')}
                         className="border-dashed shadow-none"
                       />
                     ) : (
@@ -1458,7 +1523,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                                 </div>
                                 <div className="text-xs text-[var(--app-text-secondary)] leading-relaxed font-mono break-words">
                                   <span className="text-[var(--app-text-muted)] font-sans text-[11px] uppercase tracking-wider mr-1.5">
-                                    Tahun:
+                                    {t('clubProfile.summary.yearLabel')}
                                   </span>
                                   {gelar.daftarTahun || '-'}
                                 </div>
@@ -1473,16 +1538,16 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                             <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border-b border-[var(--app-border)] uppercase tracking-wider text-[11px]">
                               <tr>
                                 <th className={`${isTitleCompact ? 'py-2 px-3' : 'py-3 px-4'} font-semibold`}>
-                                  Nama Kompetisi
+                                  {t('clubProfile.summary.competitionName')}
                                 </th>
                                 {isTitleColVisible('jumlah') && (
                                   <th className={`${isTitleCompact ? 'py-2 px-3' : 'py-3 px-4'} font-semibold text-center w-28`}>
-                                    Jumlah
+                                    {t('clubProfile.summary.amount')}
                                   </th>
                                 )}
                                 {isTitleColVisible('tahun') && (
                                   <th className={`${isTitleCompact ? 'py-2 px-3' : 'py-3 px-4'} font-semibold`}>
-                                    Daftar Tahun Juara
+                                    {t('clubProfile.summary.yearsList')}
                                   </th>
                                 )}
                               </tr>
@@ -1533,17 +1598,19 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       <div className="flex items-center gap-2">
                         <Calendar className="w-4 h-4 text-[var(--club-accent-text)]" />
                         <h3 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-                          Posisi Liga Musim-Musim Terakhir (5 Musim)
+                          {t('clubProfile.summary.leaguePositionsTitle')}
                         </h3>
                       </div>
                       <span className="text-[11px] text-[var(--app-text-muted)]">
-                        Divisi: {profile.liga}
+                        {t('clubProfile.summary.division', {
+                          league: profile.liga,
+                        })}
                       </span>
                     </div>
 
                     {profile.posisiLigaMusimTerakhir.length === 0 ? (
                       <div className="py-8 text-center text-[var(--app-text-muted)] text-xs italic">
-                        Belum ada data posisi liga musim terakhir. Klik &quot;Edit Data&quot; untuk menambahkan.
+                        {t('clubProfile.summary.noLeaguePositions')}
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 pt-1">
@@ -1563,7 +1630,9 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                               }`}
                             >
                               <span className="text-xs text-[var(--app-text-muted)] font-medium mb-1 tabular-nums">
-                                Musim {pos.musim}
+                                {t('clubProfile.summary.season', {
+                                  season: pos.musim,
+                                })}
                               </span>
                               <div className="text-lg font-black text-[var(--app-text)] flex items-center gap-1 tabular-nums">
                                 {isJuara && (
@@ -1571,13 +1640,15 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                                 )}
                                 <span>
                                   {typeof pos.posisi === 'number'
-                                    ? `Posisi #${pos.posisi}`
+                                    ? t('clubProfile.summary.positionHash', {
+                                        position: pos.posisi,
+                                      })
                                     : pos.posisi || '-'}
                                 </span>
                               </div>
                               {isJuara && (
                                 <span className="text-[10px] text-amber-600 dark:text-amber-300 font-bold uppercase tracking-wider mt-1">
-                                  Juara Liga
+                                  {t('clubProfile.summary.leagueChampion')}
                                 </span>
                               )}
                             </div>
@@ -1593,18 +1664,19 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       <Info className="w-4 h-4 shrink-0 mt-0.5" />
                       <div className="break-words min-w-0">
                         <span className="font-semibold text-[var(--app-text)]">
-                          Sumber Catatan:
+                          {t('clubProfile.summary.sourceNotes')}
                         </span>{' '}
                         <span>
-                          {profile.sumber || 'Tidak ada catatan sumber khusus.'}
+                          {profile.sumber || t('clubProfile.summary.noSourceNotes')}
                         </span>
                       </div>
                     </div>
 
                     <div className="text-[11px] shrink-0 tabular-nums">
-                      Terakhir diperiksa:{' '}
+                      {t('clubProfile.summary.lastChecked')}{' '}
                       <span className="text-[var(--app-text)] font-medium">
-                        {profile.tanggalTerakhirDiperiksa || 'Belum diperiksa'}
+                        {profile.tanggalTerakhirDiperiksa ||
+                          t('clubProfile.summary.notChecked')}
                       </span>
                     </div>
                   </div>
@@ -1620,7 +1692,11 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
         isOpen={isEditModalOpen && Boolean(editForm)}
         onClose={() => setIsEditModalOpen(false)}
         closeDisabled={savingEdit}
-        title={editForm ? `Edit Profil & Prestasi: ${editForm.nama}` : 'Edit Profil Klub'}
+        title={
+          editForm
+            ? t('clubProfile.summary.editTitle', { club: editForm.nama })
+            : t('clubProfile.summary.editProfileTitle')
+        }
         icon={<Edit2 className="w-4 h-4 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-3xl"
         footer={
@@ -1631,7 +1707,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
               onClick={() => setIsEditModalOpen(false)}
               disabled={savingEdit}
             >
-              Batal
+              {t('clubProfile.summary.cancel')}
             </AppButton>
             <AppButton
               type="submit"
@@ -1642,12 +1718,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
               {savingEdit ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Menyimpan...</span>
+                  <span>{t('clubProfile.summary.saving')}</span>
                 </>
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  <span>Simpan Perubahan</span>
+                  <span>{t('clubProfile.summary.saveChanges')}</span>
                 </>
               )}
             </AppButton>
@@ -1674,13 +1750,14 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
             {/* Profil Dasar */}
             <div className="space-y-3">
               <h4 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-                1. Informasi Pokok Klub
+                {t('clubProfile.summary.section1')}
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1">
-                    Nama Klub <span className="text-rose-500">*</span>
+                    {t('clubProfile.summary.clubName')}{' '}
+                    <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -1695,7 +1772,8 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1">
-                    Liga <span className="text-rose-500">*</span>
+                    {t('clubProfile.summary.league')}{' '}
+                    <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -1710,7 +1788,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1">
-                    Tahun Berdiri
+                    {t('clubProfile.summary.foundedYear')}
                   </label>
                   <input
                     type="text"
@@ -1722,14 +1800,14 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                         tahunBerdiri: e.target.value ? e.target.value : null,
                       })
                     }
-                    placeholder="Contoh: 1880"
+                    placeholder={t('clubProfile.summary.foundedPlaceholder')}
                     className={`${APP_INPUT_CLS} tabular-nums`}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1">
-                    Julukan Klub
+                    {t('clubProfile.summary.nickname')}
                   </label>
                   <input
                     type="text"
@@ -1737,14 +1815,14 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     onChange={(e) =>
                       setEditForm({ ...editForm, julukan: e.target.value })
                     }
-                    placeholder="Contoh: The Citizens, Los Blancos"
+                    placeholder={t('clubProfile.summary.nicknamePlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1">
-                    Kota
+                    {t('clubProfile.summary.city')}
                   </label>
                   <input
                     type="text"
@@ -1752,14 +1830,14 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     onChange={(e) =>
                       setEditForm({ ...editForm, kota: e.target.value })
                     }
-                    placeholder="Contoh: Manchester, Madrid"
+                    placeholder={t('clubProfile.summary.cityPlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1">
-                    Stadion
+                    {t('clubProfile.summary.stadium')}
                   </label>
                   <input
                     type="text"
@@ -1767,7 +1845,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     onChange={(e) =>
                       setEditForm({ ...editForm, stadion: e.target.value })
                     }
-                    placeholder="Contoh: Etihad Stadium, Santiago Bernabéu"
+                    placeholder={t('clubProfile.summary.stadiumPlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                 </div>
@@ -1778,7 +1856,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
             <div className="space-y-1.5 pt-3 border-t border-[var(--app-border)]">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-                  2. Ringkasan Sejarah (Maksimal 80 kata)
+                  {t('clubProfile.summary.summarySection')}
                 </label>
                 <span
                   className={`text-[11px] font-mono tabular-nums ${
@@ -1787,7 +1865,9 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                       : 'text-[var(--app-text-muted)]'
                   }`}
                 >
-                  {countWords(editForm.ringkasanSejarah)} / 80 kata
+                  {t('clubProfile.summary.wordCount', {
+                    count: countWords(editForm.ringkasanSejarah),
+                  })}
                 </span>
               </div>
               <textarea
@@ -1796,12 +1876,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                   setEditForm({ ...editForm, ringkasanSejarah: e.target.value })
                 }
                 rows={4}
-                placeholder="Ringkasan sejarah berdirinya klub, era kejayaan, dan filosofi..."
+                placeholder={t('clubProfile.summary.summaryPlaceholder')}
                 className={`${APP_TEXTAREA_CLS} resize-none`}
               />
               {countWords(editForm.ringkasanSejarah) > 80 && (
                 <p className="text-[11px] text-rose-500 font-medium">
-                  Peringatan: Ringkasan sejarah melebihi batas maksimal 80 kata.
+                  {t('clubProfile.summary.summaryTooLong')}
                 </p>
               )}
             </div>
@@ -1810,7 +1890,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
             <div className="space-y-2 pt-3 border-t border-[var(--app-border)]">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-                  3. Daftar Gelar Juara
+                  {t('clubProfile.summary.titlesSection')}
                 </h4>
                 <AppButton
                   type="button"
@@ -1832,7 +1912,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                   }
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Gelar</span>
+                  <span>{t('clubProfile.summary.addTitle')}</span>
                 </AppButton>
               </div>
 
@@ -1850,7 +1930,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                         updated[idx].namaKompetisi = e.target.value;
                         setEditForm({ ...editForm, daftarGelar: updated });
                       }}
-                      placeholder="Nama kompetisi (misal: Premier League)"
+                      placeholder={t('clubProfile.summary.competitionPlaceholder')}
                       className={`${APP_INPUT_CLS} sm:flex-1`}
                       required
                     />
@@ -1865,7 +1945,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           updated[idx].jumlah = parseInt(e.target.value, 10) || 1;
                           setEditForm({ ...editForm, daftarGelar: updated });
                         }}
-                        placeholder="Jml"
+                        placeholder={t('clubProfile.summary.amountShort')}
                         className={`${APP_INPUT_CLS} !w-20 text-center tabular-nums shrink-0`}
                         required
                       />
@@ -1877,7 +1957,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           updated[idx].daftarTahun = e.target.value;
                           setEditForm({ ...editForm, daftarGelar: updated });
                         }}
-                        placeholder="Tahun (misal: 2012, 2014, 2018)"
+                        placeholder={t('clubProfile.summary.yearsPlaceholder')}
                         className={`${APP_INPUT_CLS} flex-1`}
                       />
                       <button
@@ -1889,7 +1969,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           setEditForm({ ...editForm, daftarGelar: updated });
                         }}
                         className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer shrink-0"
-                        title="Hapus baris gelar"
+                        title={t('clubProfile.summary.deleteTitleRow')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1903,7 +1983,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
             <div className="space-y-2 pt-3 border-t border-[var(--app-border)]">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-                  4. Posisi Liga 5 Musim Terakhir
+                  {t('clubProfile.summary.positionsSection')}
                 </h4>
                 <AppButton
                   type="button"
@@ -1924,7 +2004,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                   }
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Musim</span>
+                  <span>{t('clubProfile.summary.addSeason')}</span>
                 </AppButton>
               </div>
 
@@ -1960,7 +2040,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                           posisiLigaMusimTerakhir: updated,
                         });
                       }}
-                      placeholder="Posisi (misal: 1)"
+                      placeholder={t('clubProfile.summary.positionPlaceholder')}
                       className={`${APP_INPUT_CLS} flex-1`}
                       required
                     />
@@ -1976,7 +2056,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                         });
                       }}
                       className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer shrink-0"
-                      title="Hapus posisi musim"
+                      title={t('clubProfile.summary.deleteSeasonPosition')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1988,13 +2068,13 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
             {/* Status Verifikasi, Tanggal & Sumber */}
             <div className="space-y-3 pt-3 border-t border-[var(--app-border)]">
               <h4 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-                5. Status Verifikasi &amp; Sumber
+                {t('clubProfile.summary.statusSection')}
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1">
-                    Status Verifikasi
+                    {t('clubProfile.summary.verificationStatus')}
                   </label>
                   <select
                     value={editForm.statusVerifikasi}
@@ -2006,14 +2086,18 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     }
                     className={`${APP_SELECT_CLS} w-full`}
                   >
-                    <option value="belum diverifikasi">Belum diverifikasi</option>
-                    <option value="terverifikasi">Terverifikasi</option>
+                    <option value="belum diverifikasi">
+                      {t('clubProfile.summary.statusUnverified')}
+                    </option>
+                    <option value="terverifikasi">
+                      {t('clubProfile.summary.verified')}
+                    </option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1">
-                    Tanggal Terakhir Diperiksa
+                    {t('clubProfile.summary.lastCheckedDate')}
                   </label>
                   <DatePicker
                     value={editForm.tanggalTerakhirDiperiksa || ''}
@@ -2025,15 +2109,15 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                     }
                     clearable={true}
                     size="sm"
-                    label="Tanggal Terakhir Diperiksa"
-                    ariaLabel="Tanggal Terakhir Diperiksa"
+                    label={t('clubProfile.summary.lastCheckedDate')}
+                    ariaLabel={t('clubProfile.summary.lastCheckedDate')}
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1">
-                  Sumber Data (Teks Bebas)
+                  {t('clubProfile.summary.sourceData')}
                 </label>
                 <input
                   type="text"
@@ -2041,7 +2125,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
                   onChange={(e) =>
                     setEditForm({ ...editForm, sumber: e.target.value })
                   }
-                  placeholder="Contoh: Arsip resmi Premier League, website resmi klub..."
+                  placeholder={t('clubProfile.summary.sourcePlaceholder')}
                   className={APP_INPUT_CLS}
                 />
               </div>

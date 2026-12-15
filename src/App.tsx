@@ -14,7 +14,7 @@ import React, {
 } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
-import { LanguageProvider } from './context/LanguageContext';
+import { LanguageProvider, useT } from './context/LanguageContext';
 import { AuthScreen } from './components/AuthScreen';
 import { Header } from './components/Header';
 import { SidebarNav } from './components/SidebarNav';
@@ -256,6 +256,7 @@ function readInitialClubProfileSubTab(): ClubProfileSubTab {
 }
 
 const MainApp: React.FC = () => {
+  const t = useT();
   const { user, isGuest, exitGuestMode, loading: authLoading } = useAuth();
   const { setActiveClubColors, showToast } = useTheme();
   const userId = user?.uid ?? (isGuest ? 'guest' : null);
@@ -406,11 +407,11 @@ const MainApp: React.FC = () => {
     }
 
     if (activeTab === 'HISTORY') {
-      document.title = 'Profil Klub - EA FC Career Companion';
+      document.title = `${t('clubProfile.title')} - EA FC Career Companion`;
     } else {
       document.title = 'EA FC Career Companion';
     }
-  }, [activeTab, registrationPath, clubProfileSubTab]);
+  }, [activeTab, registrationPath, clubProfileSubTab, t]);
 
   // Listen to browser hashchange (e.g. direct navigation, legacy bookmark, or back/forward)
   useEffect(() => {

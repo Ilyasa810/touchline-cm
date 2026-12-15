@@ -39,7 +39,8 @@ export function formatClubFinanceCurrency(
 
 export function formatCompactCurrencyAxis(
   amount: number,
-  currency = '€'
+  currency = '€',
+  t?: (key: string, params?: Record<string, string | number>) => string
 ): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
   const abs = Math.abs(safe);
@@ -56,21 +57,28 @@ export function formatCompactCurrencyAxis(
   }
   if (abs >= 1_000) {
     const num = (abs / 1_000).toFixed(0);
-    return `${sign}${cur}${num}rb`;
+    const suffix =
+      t?.('clubProfile.finance.axisThousands') ?? 'rb';
+    return `${sign}${cur}${num}${suffix}`;
   }
   return `${sign}${cur}${abs}`;
 }
 
 export function parseIndonesianMoneyInput(
   raw: string,
-  options?: { allowNegative?: boolean; allowZero?: boolean }
+  options?: { allowNegative?: boolean; allowZero?: boolean },
+  t?: (key: string, params?: Record<string, string | number>) => string
 ): ParsedMoneyResult {
   const allowNegative = Boolean(options?.allowNegative);
   const allowZero = Boolean(options?.allowZero);
+  const tr = (key: string) => t?.(key) ?? key;
 
   const trimmed = (raw || '').trim();
   if (!trimmed) {
-    return { value: null, error: 'Masukkan nominal angka terlebih dahulu.' };
+    return {
+      value: null,
+      error: tr('clubProfile.finance.parse.empty'),
+    };
   }
 
   let working = trimmed
@@ -90,7 +98,7 @@ export function parseIndonesianMoneyInput(
   if (sign < 0 && !allowNegative) {
     return {
       value: null,
-      error: 'Nominal tidak boleh negatif pada mode ini.',
+      error: tr('clubProfile.finance.parse.negativeNotAllowed'),
     };
   }
 
@@ -123,8 +131,7 @@ export function parseIndonesianMoneyInput(
   if (!/^[0-9.,]+$/.test(numberPart) || !/\d/.test(numberPart)) {
     return {
       value: null,
-      error:
-        'Format angka tidak dikenali. Contoh valid: 2,5 juta, 2.5M, 500rb, atau 2500000.',
+      error: tr('clubProfile.finance.parse.invalidFormat'),
     };
   }
 
@@ -182,16 +189,25 @@ export function parseIndonesianMoneyInput(
 
   const parsed = Number(normalizedNumberStr);
   if (!Number.isFinite(parsed)) {
-    return { value: null, error: 'Nominal tidak valid.' };
+    return {
+      value: null,
+      error: tr('clubProfile.finance.parse.invalidAmount'),
+    };
   }
 
   const finalValue = Math.round(sign * parsed * multiplier);
   if (!Number.isSafeInteger(finalValue) || Math.abs(finalValue) > 100_000_000_000) {
-    return { value: null, error: 'Nominal terlalu besar atau di luar batas wajar.' };
+    return {
+      value: null,
+      error: tr('clubProfile.finance.parse.tooLarge'),
+    };
   }
 
   if (!allowZero && finalValue === 0) {
-    return { value: null, error: 'Nominal harus lebih besar dari 0.' };
+    return {
+      value: null,
+      error: tr('clubProfile.finance.parse.mustBePositive'),
+    };
   }
 
   return { value: finalValue, error: null };

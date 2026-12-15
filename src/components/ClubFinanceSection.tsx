@@ -64,15 +64,7 @@ import {
   recalculateFinanceLedger,
 } from '../utils/clubFinance';
 import { formatShortIdDate } from '../utils/medicalCenter';
-
-const FINANCE_LEDGER_COLUMNS: ColumnDef[] = [
-  { id: 'date', label: 'Tanggal Game', locked: true },
-  { id: 'type', label: 'Jenis', defaultVisible: true },
-  { id: 'delta', label: 'Perubahan', defaultVisible: true },
-  { id: 'balanceAfter', label: 'Saldo Sesudahnya', defaultVisible: true },
-  { id: 'note', label: 'Catatan', defaultVisible: true },
-  { id: 'season', label: 'Musim', defaultVisible: true },
-];
+import { useLanguage } from '../context/LanguageContext';
 
 interface ClubFinanceSectionProps {
   currentSave: CareerSave;
@@ -95,6 +87,44 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
   externalGameDate,
   onFinanceUpdated,
 }) => {
+  const { t } = useLanguage();
+  const FINANCE_LEDGER_COLUMNS: ColumnDef[] = [
+    { id: 'date', label: t('clubProfile.finance.columns.gameDate'), locked: true },
+    { id: 'type', label: t('clubProfile.finance.columns.type'), defaultVisible: true },
+    { id: 'delta', label: t('clubProfile.finance.columns.delta'), defaultVisible: true },
+    {
+      id: 'balanceAfter',
+      label: t('clubProfile.finance.columns.balanceAfter'),
+      defaultVisible: true,
+    },
+    { id: 'note', label: t('clubProfile.finance.columns.note'), defaultVisible: true },
+    { id: 'season', label: t('clubProfile.finance.columns.season'), defaultVisible: true },
+  ];
+  const getChangeTypeLabel = (value: string): string => {
+    switch (value) {
+      case 'Saldo awal':
+        return t('clubProfile.finance.changeTypes.initial');
+      case 'Pembelian pemain':
+        return t('clubProfile.finance.changeTypes.purchase');
+      case 'Penjualan pemain':
+        return t('clubProfile.finance.changeTypes.sale');
+      case 'Sponsor atau hadiah':
+        return t('clubProfile.finance.changeTypes.sponsor');
+      case 'Sanksi atau denda':
+        return t('clubProfile.finance.changeTypes.sanction');
+      case 'Biaya fasilitas':
+        return t('clubProfile.finance.changeTypes.facility');
+      case 'Kejadian tak terduga':
+        return t('clubProfile.finance.changeTypes.unexpected');
+      case 'Koreksi dari game':
+        return t('clubProfile.finance.changeTypes.gameCorrection');
+      case 'Lainnya':
+        return t('clubProfile.finance.changeTypes.other');
+      default:
+        return value;
+    }
+  };
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -208,20 +238,28 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
   const parsedInitialPreview = useMemo(
     () =>
-      parseIndonesianMoneyInput(initialAmountInput, {
-        allowNegative: true,
-        allowZero: true,
-      }),
-    [initialAmountInput]
+      parseIndonesianMoneyInput(
+        initialAmountInput,
+        {
+          allowNegative: true,
+          allowZero: true,
+        },
+        t
+      ),
+    [initialAmountInput, t]
   );
 
   const parsedActionPreview = useMemo(
     () =>
-      parseIndonesianMoneyInput(amountInput, {
-        allowNegative: actionMode === 'CORRECTION',
-        allowZero: actionMode === 'CORRECTION',
-      }),
-    [amountInput, actionMode]
+      parseIndonesianMoneyInput(
+        amountInput,
+        {
+          allowNegative: actionMode === 'CORRECTION',
+          allowZero: actionMode === 'CORRECTION',
+        },
+        t
+      ),
+    [amountInput, actionMode, t]
   );
 
   const correctionDeltaPreview = useMemo(() => {
@@ -257,11 +295,15 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
   const parsedEditPreview = useMemo(
     () =>
-      parseIndonesianMoneyInput(editAmountInput, {
-        allowNegative: editKind === 'INITIAL' || editKind === 'CORRECTION',
-        allowZero: editKind === 'INITIAL' || editKind === 'CORRECTION',
-      }),
-    [editAmountInput, editKind]
+      parseIndonesianMoneyInput(
+        editAmountInput,
+        {
+          allowNegative: editKind === 'INITIAL' || editKind === 'CORRECTION',
+          allowZero: editKind === 'INITIAL' || editKind === 'CORRECTION',
+        },
+        t
+      ),
+    [editAmountInput, editKind, t]
   );
 
   // All change types available for filtering (catalog + historical labels)
@@ -360,12 +402,16 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
   const handleSaveInitialBalance = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const parsed = parseIndonesianMoneyInput(initialAmountInput, {
-      allowNegative: true,
-      allowZero: true,
-    });
+    const parsed = parseIndonesianMoneyInput(
+      initialAmountInput,
+      {
+        allowNegative: true,
+        allowZero: true,
+      },
+      t
+    );
     if (parsed.value === null) {
-      setError(parsed.error || 'Masukkan nominal saldo awal yang valid.');
+      setError(parsed.error || t('clubProfile.finance.errorInitialAmount'));
       return;
     }
 
@@ -397,7 +443,9 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
       setInitialAmountInput('');
       setInitialNoteInput('');
       showTempSuccess(
-        `Saldo awal ditetapkan sebesar ${formatClubFinanceCurrency(parsed.value, currency)}.`
+        t('clubProfile.finance.successInitial', {
+          amount: formatClubFinanceCurrency(parsed.value, currency),
+        })
       );
     } catch (err) {
       setError(formatFirestoreError(err));
@@ -409,13 +457,17 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
   const handleSubmitAction = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const parsed = parseIndonesianMoneyInput(amountInput, {
-      allowNegative: actionMode === 'CORRECTION',
-      allowZero: actionMode === 'CORRECTION',
-    });
+    const parsed = parseIndonesianMoneyInput(
+      amountInput,
+      {
+        allowNegative: actionMode === 'CORRECTION',
+        allowZero: actionMode === 'CORRECTION',
+      },
+      t
+    );
 
     if (parsed.value === null) {
-      setError(parsed.error || 'Masukkan nominal yang valid.');
+      setError(parsed.error || t('clubProfile.finance.errorAmount'));
       return;
     }
 
@@ -476,7 +528,9 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
       const delta = parsed.value - balanceBefore;
       if (delta === 0) {
         setError(
-          `Nilai di game sama dengan saldo tercatat (${formatClubFinanceCurrency(balanceBefore, currency)}). Tidak ada selisih untuk dicatat.`
+          t('clubProfile.finance.errorNoDifference', {
+            amount: formatClubFinanceCurrency(balanceBefore, currency),
+          })
         );
         return;
       }
@@ -509,7 +563,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
       );
       setAmountInput('');
       setNoteInput('');
-      showTempSuccess('Perubahan transfer budget berhasil dicatat.');
+      showTempSuccess(t('clubProfile.finance.successChangeSaved'));
     } catch (err) {
       setError(formatFirestoreError(err));
     } finally {
@@ -535,7 +589,9 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
         hasInitialRemaining
       );
       showTempSuccess(
-        `Perubahan terakhir (${latestUndoableEntry.changeType}) dibatalkan.`
+        t('clubProfile.finance.successUndone', {
+          type: getChangeTypeLabel(latestUndoableEntry.changeType),
+        })
       );
     } catch (err) {
       setError(formatFirestoreError(err));
@@ -581,7 +637,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
       try {
         await persistFinanceUpdate(updated, financeData.changeTypes, true);
         setEditingEntry(null);
-        showTempSuccess('Catatan saldo awal musim berhasil diperbarui.');
+        showTempSuccess(t('clubProfile.finance.successCarryoverUpdated'));
       } catch (err) {
         setEditError(formatFirestoreError(err));
       } finally {
@@ -590,17 +646,21 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
       return;
     }
 
-    const parsed = parseIndonesianMoneyInput(editAmountInput, {
-      allowNegative: editKind === 'INITIAL' || editKind === 'CORRECTION',
-      allowZero: editKind === 'INITIAL' || editKind === 'CORRECTION',
-    });
+    const parsed = parseIndonesianMoneyInput(
+      editAmountInput,
+      {
+        allowNegative: editKind === 'INITIAL' || editKind === 'CORRECTION',
+        allowZero: editKind === 'INITIAL' || editKind === 'CORRECTION',
+      },
+      t
+    );
 
     if (parsed.value === null) {
-      setEditError(parsed.error || 'Nominal tidak valid.');
+      setEditError(parsed.error || t('clubProfile.finance.errorAmount'));
       return;
     }
     if (editKind === 'CORRECTION' && parsed.value === 0) {
-      setEditError('Selisih koreksi tidak boleh 0.');
+      setEditError(t('clubProfile.finance.errorCorrectionZero'));
       return;
     }
 
@@ -673,7 +733,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
     try {
       await persistFinanceUpdate(updatedEntries, financeData.changeTypes, true);
       setEditingEntry(null);
-      showTempSuccess('Entri keuangan diperbarui dan seluruh saldo sesudahnya dihitung ulang.');
+      showTempSuccess(t('clubProfile.finance.successEntryUpdated'));
     } catch (err) {
       setEditError(formatFirestoreError(err));
     } finally {
@@ -697,7 +757,9 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
         hasManual
       );
       showTempSuccess(
-        `Entri "${deleteTarget.changeType}" dihapus dan saldo dihitung ulang.`
+        t('clubProfile.finance.successEntryDeleted', {
+          type: getChangeTypeLabel(deleteTarget.changeType),
+        })
       );
       setDeleteTarget(null);
     } catch (err) {
@@ -712,19 +774,19 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
     setTypeManagerError(null);
     const cleaned = newTypeName.trim();
     if (!cleaned) {
-      setTypeManagerError('Masukkan nama jenis perubahan.');
+      setTypeManagerError(t('clubProfile.finance.errorTypeNameRequired'));
       return;
     }
     if (cleaned.toLowerCase() === 'saldo awal') {
-      setTypeManagerError('"Saldo awal" dicadangkan oleh sistem.');
+      setTypeManagerError(t('clubProfile.finance.errorReservedType'));
       return;
     }
     if (
       financeData.changeTypes.some(
-        (t) => t.toLowerCase() === cleaned.toLowerCase()
+        (type) => type.toLowerCase() === cleaned.toLowerCase()
       )
     ) {
-      setTypeManagerError('Jenis perubahan tersebut sudah ada.');
+      setTypeManagerError(t('clubProfile.finance.errorTypeExists'));
       return;
     }
     const nextTypes = [...financeData.changeTypes, cleaned];
@@ -732,7 +794,11 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
     try {
       await persistFinanceUpdate(recalculatedEntries, nextTypes);
       setNewTypeName('');
-      showTempSuccess(`Jenis "${cleaned}" ditambahkan.`);
+      showTempSuccess(
+        t('clubProfile.finance.successTypeAdded', {
+          type: getChangeTypeLabel(cleaned),
+        })
+      );
     } catch (err) {
       setTypeManagerError(formatFirestoreError(err));
     } finally {
@@ -745,23 +811,23 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
     const oldName = financeData.changeTypes[idx];
     const nextName = editingTypeValue.trim();
     if (!nextName) {
-      setTypeManagerError('Nama jenis tidak boleh kosong.');
+      setTypeManagerError(t('clubProfile.finance.errorTypeNameEmpty'));
       return;
     }
     if (nextName.toLowerCase() === 'saldo awal') {
-      setTypeManagerError('"Saldo awal" dicadangkan oleh sistem.');
+      setTypeManagerError(t('clubProfile.finance.errorReservedType'));
       return;
     }
     if (
       financeData.changeTypes.some(
-        (t, i) => i !== idx && t.toLowerCase() === nextName.toLowerCase()
+        (type, i) => i !== idx && type.toLowerCase() === nextName.toLowerCase()
       )
     ) {
-      setTypeManagerError('Jenis dengan nama tersebut sudah ada.');
+      setTypeManagerError(t('clubProfile.finance.errorTypeDuplicate'));
       return;
     }
-    const nextTypes = financeData.changeTypes.map((t, i) =>
-      i === idx ? nextName : t
+    const nextTypes = financeData.changeTypes.map((type, i) =>
+      i === idx ? nextName : type
     );
     const nextEntries = recalculatedEntries.map((entry) =>
       entry.changeType === oldName ? { ...entry, changeType: nextName } : entry
@@ -773,7 +839,12 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
       if (typeFilter === oldName) setTypeFilter(nextName);
       setEditingTypeIdx(null);
       setEditingTypeValue('');
-      showTempSuccess(`Jenis "${oldName}" diubah menjadi "${nextName}".`);
+      showTempSuccess(
+        t('clubProfile.finance.successTypeRenamed', {
+          old: getChangeTypeLabel(oldName),
+          new: getChangeTypeLabel(nextName),
+        })
+      );
     } catch (err) {
       setTypeManagerError(formatFirestoreError(err));
     } finally {
@@ -784,7 +855,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
   const handleDeleteChangeType = async (idx: number) => {
     setTypeManagerError(null);
     if (financeData.changeTypes.length <= 1) {
-      setTypeManagerError('Minimal harus tersisa satu jenis perubahan.');
+      setTypeManagerError(t('clubProfile.finance.errorMinOneType'));
       return;
     }
     const removed = financeData.changeTypes[idx];
@@ -795,7 +866,11 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
       if (selectedChangeType === removed) {
         setSelectedChangeType(nextTypes[0]);
       }
-      showTempSuccess(`Jenis "${removed}" dihapus.`);
+      showTempSuccess(
+        t('clubProfile.finance.successTypeDeleted', {
+          type: getChangeTypeLabel(removed),
+        })
+      );
     } catch (err) {
       setTypeManagerError(formatFirestoreError(err));
     } finally {
@@ -809,7 +884,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
     setSaving(true);
     try {
       await persistFinanceUpdate(recalculatedEntries, defaults);
-      showTempSuccess('Daftar jenis perubahan dikembalikan ke bawaan.');
+      showTempSuccess(t('clubProfile.finance.successTypesReset'));
     } catch (err) {
       setTypeManagerError(formatFirestoreError(err));
     } finally {
@@ -877,7 +952,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
       const value = minVal + ratio * span;
       return {
         y: mapY(value),
-        label: formatCompactCurrencyAxis(value, currency),
+        label: formatCompactCurrencyAxis(value, currency, t),
       };
     });
 
@@ -900,7 +975,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
       zeroLineY,
       baselineY,
     };
-  }, [filteredChronologicalEntries, currency]);
+  }, [filteredChronologicalEntries, currency, t]);
 
   const activeHoveredPoint =
     chartModel &&
@@ -929,13 +1004,13 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
         <AppAlert
           tone="danger"
           icon={<AlertTriangle className="w-4 h-4 shrink-0" />}
-          title="Gagal Memproses Data Keuangan"
+          title={t('clubProfile.finance.loadErrorTitle')}
           action={
             <button
               type="button"
               onClick={() => setError(null)}
               className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl opacity-80 hover:opacity-100 cursor-pointer"
-              aria-label="Tutup pesan error"
+              aria-label={t('clubProfile.finance.closeErrorAria')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -955,10 +1030,10 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               </div>
               <div className="min-w-0">
                 <h2 className="text-base sm:text-lg font-bold text-[var(--app-text)]">
-                  Atur Saldo Awal Transfer Budget
+                  {t('clubProfile.finance.initialTitle')}
                 </h2>
                 <p className="text-xs text-[var(--app-text-muted)] mt-0.5 break-words">
-                  Catat saldo transfer budget Anda saat ini satu kali. Pergantian musim berikutnya akan meneruskan saldo akhir secara otomatis.
+                  {t('clubProfile.finance.initialDescription')}
                 </p>
               </div>
             </div>
@@ -970,7 +1045,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
           >
             <div className="md:col-span-5">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Nominal Saldo Awal ({currency})
+                {t('clubProfile.finance.initialAmountLabel', { currency })}
               </label>
               <input
                 type="text"
@@ -983,7 +1058,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                     );
                   }
                 }}
-                placeholder="Contoh: 25 juta, 12.5M, atau 25.000.000"
+                placeholder={t('clubProfile.finance.initialAmountPlaceholder')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
                 required
               />
@@ -991,11 +1066,12 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                 {initialAmountInput.trim() ? (
                   parsedInitialPreview.value !== null ? (
                     <span className="text-emerald-600 dark:text-emerald-400 font-medium tabular-nums">
-                      Terbaca:{' '}
-                      {formatClubFinanceCurrency(
-                        parsedInitialPreview.value,
-                        currency
-                      )}
+                      {t('clubProfile.finance.parsed', {
+                        value: formatClubFinanceCurrency(
+                          parsedInitialPreview.value,
+                          currency
+                        ),
+                      })}
                     </span>
                   ) : (
                     <span className="text-rose-500">
@@ -1004,7 +1080,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   )
                 ) : (
                   <span className="text-[var(--app-text-muted)]">
-                    Mendukung 2,5 juta / 2.5M / 500rb / 500k / angka utuh.
+                    {t('clubProfile.finance.initialHelp')}
                   </span>
                 )}
               </div>
@@ -1012,28 +1088,28 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
             <div className="md:col-span-3">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Tanggal Game
+                {t('clubProfile.finance.columns.gameDate')}
               </label>
               <DatePicker
                 value={initialDateInput}
                 onChange={(iso) => setInitialDateInput(iso || externalGameDate)}
                 size="md"
-                label="Tanggal Saldo Awal"
-                ariaLabel="Tanggal Saldo Awal"
+                label={t('clubProfile.finance.initialDateLabel')}
+                ariaLabel={t('clubProfile.finance.initialDateLabel')}
               />
               <div className="mt-1 min-h-[16px]" />
             </div>
 
             <div className="md:col-span-4">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Catatan (Opsional)
+                {t('clubProfile.finance.noteOptional')}
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={initialNoteInput}
                   onChange={(e) => setInitialNoteInput(e.target.value)}
-                  placeholder="Misal: Budget awal karier"
+                  placeholder={t('clubProfile.finance.initialNotePlaceholder')}
                   className={`${APP_INPUT_CLS} flex-1`}
                 />
                 <AppButton
@@ -1047,7 +1123,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   ) : (
                     <Save className="w-4 h-4" />
                   )}
-                  <span>Simpan Saldo</span>
+                  <span>{t('clubProfile.finance.saveBalance')}</span>
                 </AppButton>
               </div>
               <div className="mt-1 min-h-[16px]" />
@@ -1062,10 +1138,12 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
                   <Wallet className="w-4 h-4 text-[var(--club-accent-text)]" />
-                  <span>Transfer Budget</span>
+                  <span>{t('clubProfile.summary.transferBudget')}</span>
                 </div>
                 <span className="text-[11px] text-[var(--app-text-muted)] font-medium tabular-nums">
-                  Musim {currentSeason.seasonYear}
+                  {t('clubProfile.finance.balanceSeason', {
+                    season: currentSeason.seasonYear,
+                  })}
                 </span>
               </div>
 
@@ -1086,22 +1164,19 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                 <AppAlert
                   tone="warning"
                   icon={<AlertTriangle className="w-4 h-4 shrink-0" />}
-                  title={`Saldo Minus (${formatClubFinanceCurrency(
-                    currentBalance,
-                    currency
-                  )})`}
+                  title={t('clubProfile.finance.negativeBalanceTitle', {
+                    value: formatClubFinanceCurrency(currentBalance, currency),
+                  })}
                 >
                   <span className="text-xs">
-                    Transfer budget tercatat berada di bawah nol. Catatan minus tetap dihitung otomatis pada entri berikutnya.
+                    {t('clubProfile.finance.negativeBalanceBody')}
                   </span>
                 </AppAlert>
               )}
 
               <p className="text-[11px] text-[var(--app-text-muted)] flex items-start gap-1.5 leading-relaxed">
                 <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>
-                  Aplikasi hanya mencatat dan menghitung buku kas. Perubahan transfer budget di dalam game EA FC tetap Anda perbarui secara manual.
-                </span>
+                <span>{t('clubProfile.finance.accountingOnly')}</span>
               </p>
             </div>
 
@@ -1114,12 +1189,19 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                 disabled={saving || !latestUndoableEntry}
                 title={
                   latestUndoableEntry
-                    ? `Batalkan: ${latestUndoableEntry.changeType} (${formatClubFinanceCurrency(latestUndoableEntry.delta, currency, true)})`
-                    : 'Belum ada perubahan untuk dibatalkan'
+                    ? t('clubProfile.finance.undoWith', {
+                        type: getChangeTypeLabel(latestUndoableEntry.changeType),
+                        amount: formatClubFinanceCurrency(
+                          latestUndoableEntry.delta,
+                          currency,
+                          true
+                        ),
+                      })
+                    : t('clubProfile.finance.undoNone')
                 }
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Batalkan terakhir</span>
+                <span>{t('clubProfile.finance.undoLast')}</span>
               </AppButton>
 
               <AppButton
@@ -1132,7 +1214,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                 }}
               >
                 <Tag className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                <span>Kelola Jenis</span>
+                <span>{t('clubProfile.finance.manageTypes')}</span>
               </AppButton>
             </div>
           </div>
@@ -1141,7 +1223,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
           <div className={`lg:col-span-7 ${APP_CARD_CLS} p-4 sm:p-6 space-y-4`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--app-border)]">
               <h3 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-                Catat Perubahan Budget
+                {t('clubProfile.finance.recordChangeTitle')}
               </h3>
               <div className="grid grid-cols-3 sm:inline-flex p-1 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] gap-1">
                 <button
@@ -1154,7 +1236,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   }`}
                 >
                   <Plus className="w-3.5 h-3.5 shrink-0" />
-                  <span>Tambah</span>
+                  <span>{t('clubProfile.finance.add')}</span>
                 </button>
                 <button
                   type="button"
@@ -1166,7 +1248,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   }`}
                 >
                   <Minus className="w-3.5 h-3.5 shrink-0" />
-                  <span>Kurangi</span>
+                  <span>{t('clubProfile.finance.subtract')}</span>
                 </button>
                 <button
                   type="button"
@@ -1178,7 +1260,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                  <span>Ubah nilai</span>
+                  <span>{t('clubProfile.finance.changeValue')}</span>
                 </button>
               </div>
             </div>
@@ -1188,8 +1270,8 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
                     {actionMode === 'CORRECTION'
-                      ? `Nilai Terbaru di Game (${currency})`
-                      : `Nominal (${currency})`}
+                      ? t('clubProfile.finance.latestValueLabel', { currency })
+                      : t('clubProfile.finance.amountLabel', { currency })}
                   </label>
                   <input
                     type="text"
@@ -1204,8 +1286,8 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                     }}
                     placeholder={
                       actionMode === 'CORRECTION'
-                        ? 'Misal: 18,4 juta atau 18.400.000'
-                        : 'Misal: 2,5 juta, 500rb, atau 2500000'
+                        ? t('clubProfile.finance.correctionPlaceholder')
+                        : t('clubProfile.finance.amountPlaceholder')
                     }
                     className={`${APP_INPUT_CLS} tabular-nums`}
                     required
@@ -1215,34 +1297,26 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                       parsedActionPreview.value !== null ? (
                         actionMode === 'CORRECTION' && correctionDeltaPreview ? (
                           <span className="text-cyan-600 dark:text-cyan-300 font-medium tabular-nums">
-                            Selisih:{' '}
-                            <strong
-                              className={
-                                correctionDeltaPreview.delta >= 0
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
-                              }
-                            >
-                              {formatClubFinanceCurrency(
+                            {t('clubProfile.finance.difference', {
+                              value: formatClubFinanceCurrency(
                                 correctionDeltaPreview.delta,
                                 currency,
                                 true
-                              )}
-                            </strong>{' '}
-                            (dari{' '}
-                            {formatClubFinanceCurrency(
-                              correctionDeltaPreview.balanceBefore,
-                              currency
-                            )}
-                            )
+                              ),
+                              before: formatClubFinanceCurrency(
+                                correctionDeltaPreview.balanceBefore,
+                                currency
+                              ),
+                            })}
                           </span>
                         ) : (
                           <span className="text-emerald-600 dark:text-emerald-400 font-medium tabular-nums">
-                            Terbaca:{' '}
-                            {formatClubFinanceCurrency(
-                              parsedActionPreview.value,
-                              currency
-                            )}
+                            {t('clubProfile.finance.parsed', {
+                              value: formatClubFinanceCurrency(
+                                parsedActionPreview.value,
+                                currency
+                              ),
+                            })}
                           </span>
                         )
                       ) : (
@@ -1252,7 +1326,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                       )
                     ) : (
                       <span className="text-[var(--app-text-muted)]">
-                        Bisa ketik 2,5 juta, 2.5M, 500rb, 500k, atau angka penuh.
+                        {t('clubProfile.finance.amountHelp')}
                       </span>
                     )}
                   </div>
@@ -1260,7 +1334,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                    Tanggal Game
+                    {t('clubProfile.finance.columns.gameDate')}
                   </label>
                   <DatePicker
                     value={actionDateInput}
@@ -1268,14 +1342,14 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                       setActionDateInput(iso || externalGameDate)
                     }
                     size="sm"
-                    label="Tanggal Perubahan Budget"
-                    ariaLabel="Tanggal Perubahan Budget"
+                    label={t('clubProfile.finance.changeDateLabel')}
+                    ariaLabel={t('clubProfile.finance.changeDateLabel')}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                    Jenis Perubahan
+                    {t('clubProfile.finance.changeTypeLabel')}
                   </label>
                   <select
                     value={selectedChangeType}
@@ -1284,7 +1358,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   >
                     {financeData.changeTypes.map((typeLabel) => (
                       <option key={typeLabel} value={typeLabel}>
-                        {typeLabel}
+                        {getChangeTypeLabel(typeLabel)}
                       </option>
                     ))}
                   </select>
@@ -1292,13 +1366,13 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                    Catatan (Opsional)
+                    {t('clubProfile.finance.noteOptional')}
                   </label>
                   <input
                     type="text"
                     value={noteInput}
                     onChange={(e) => setNoteInput(e.target.value)}
-                    placeholder="Contoh: Jual striker cadangan / Koreksi usai update"
+                    placeholder={t('clubProfile.finance.notePlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                 </div>
@@ -1328,10 +1402,10 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   )}
                   <span>
                     {actionMode === 'ADD'
-                      ? 'Simpan Pemasukan'
+                      ? t('clubProfile.finance.saveIncome')
                       : actionMode === 'SUBTRACT'
-                        ? 'Simpan Pengeluaran'
-                        : 'Catat Koreksi Saldo'}
+                        ? t('clubProfile.finance.saveExpense')
+                        : t('clubProfile.finance.saveCorrection')}
                   </span>
                 </AppButton>
               </div>
@@ -1348,13 +1422,16 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-[var(--club-accent-text)]" />
                 <h3 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-                  Ringkasan{' '}
-                  {seasonFilter === 'ALL'
-                    ? 'Seluruh Musim'
-                    : `Musim ${
-                        seasons.find((s) => s.id === seasonFilter)?.seasonYear ||
-                        currentSeason.seasonYear
-                      }`}
+                  {t('clubProfile.finance.summaryTitle', {
+                    scope:
+                      seasonFilter === 'ALL'
+                        ? t('clubProfile.finance.allSeasons')
+                        : t('clubProfile.finance.seasonScope', {
+                            season:
+                              seasons.find((s) => s.id === seasonFilter)
+                                ?.seasonYear || currentSeason.seasonYear,
+                          }),
+                  })}
                 </h3>
               </div>
 
@@ -1368,13 +1445,15 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                 <select
                   value={seasonFilter}
                   onChange={(e) => setSeasonFilter(e.target.value)}
-                  aria-label="Filter musim keuangan"
+                  aria-label={t('clubProfile.finance.filterSeasonAria')}
                   className={`${APP_SELECT_CLS} w-full md:w-auto`}
                 >
-                  <option value="ALL">Semua musim</option>
+                  <option value="ALL">{t('clubProfile.finance.allSeasonsOption')}</option>
                   {seasons.map((s) => (
                     <option key={s.id} value={s.id}>
-                      Musim {s.seasonYear}
+                      {t('clubProfile.finance.seasonScope', {
+                        season: s.seasonYear,
+                      })}
                     </option>
                   ))}
                 </select>
@@ -1382,13 +1461,13 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                 <select
                   value={typeFilter}
                   onChange={(e) => setTypeFilter(e.target.value)}
-                  aria-label="Filter jenis perubahan keuangan"
+                  aria-label={t('clubProfile.finance.filterTypeAria')}
                   className={`${APP_SELECT_CLS} w-full md:w-auto`}
                 >
-                  <option value="ALL">Semua jenis</option>
-                  {filterTypeOptions.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                  <option value="ALL">{t('clubProfile.finance.allTypesOption')}</option>
+                  {filterTypeOptions.map((typeOption) => (
+                    <option key={typeOption} value={typeOption}>
+                      {getChangeTypeLabel(typeOption)}
                     </option>
                   ))}
                 </select>
@@ -1398,7 +1477,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                  Saldo Awal
+                  {t('clubProfile.finance.initialBalance')}
                 </span>
                 <span className="text-lg sm:text-xl font-black text-[var(--app-text)] tabular-nums mt-1 block">
                   <AnimatedNumber
@@ -1411,7 +1490,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] flex items-center gap-1">
                   <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Total Masuk</span>
+                  <span>{t('clubProfile.finance.totalIn')}</span>
                 </span>
                 <span className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-1 block">
                   <AnimatedNumber
@@ -1426,7 +1505,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] flex items-center gap-1">
                   <TrendingDown className="w-3.5 h-3.5 text-rose-500" />
-                  <span>Total Keluar</span>
+                  <span>{t('clubProfile.finance.totalOut')}</span>
                 </span>
                 <span className="text-lg sm:text-xl font-black text-rose-600 dark:text-rose-400 tabular-nums mt-1 block">
                   <AnimatedNumber
@@ -1438,7 +1517,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
               <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                  Saldo Akhir
+                  {t('clubProfile.finance.endingBalance')}
                 </span>
                 <span
                   className={`text-lg sm:text-xl font-black tabular-nums mt-1 block ${
@@ -1461,10 +1540,12 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[var(--app-border)]">
               <div>
                 <h3 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-                  Grafik Pergerakan Saldo
+                  {t('clubProfile.finance.chartTitle')}
                 </h3>
                 <p className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                  Perkembangan transfer budget berdasarkan filter yang dipilih ({filteredChronologicalEntries.length} titik data). Ketuk atau arahkan kursor ke titik untuk detail.
+                  {t('clubProfile.finance.chartDescription', {
+                    count: filteredChronologicalEntries.length,
+                  })}
                 </p>
               </div>
               {activeHoveredPoint && (
@@ -1473,7 +1554,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                     {formatShortIdDate(activeHoveredPoint.entry.gameDate)}
                   </span>
                   <span className="font-semibold text-[var(--app-text)]">
-                    {activeHoveredPoint.entry.changeType}
+                    {getChangeTypeLabel(activeHoveredPoint.entry.changeType)}
                   </span>
                   <span
                     className={`font-bold ${
@@ -1493,7 +1574,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
             {!chartModel ? (
               <div className="py-10 text-center text-xs text-[var(--app-text-muted)]">
-                Tidak ada data yang cocok dengan filter saat ini untuk ditampilkan pada grafik.
+                {t('clubProfile.finance.noChartData')}
               </div>
             ) : (
               <div className="w-full">
@@ -1502,7 +1583,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   preserveAspectRatio="xMidYMid meet"
                   className="w-full h-44 sm:h-52 select-none"
                   role="img"
-                  aria-label="Grafik garis pergerakan saldo transfer budget"
+                  aria-label={t('clubProfile.finance.chartAria')}
                   onMouseLeave={() => setHoveredPointIdx(null)}
                 >
                   <defs>
@@ -1639,7 +1720,9 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
             <div className="p-4 sm:p-5 border-b border-[var(--app-border)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider tabular-nums">
-                  Riwayat Perubahan Saldo ({searchedLedgerEntries.length})
+                  {t('clubProfile.finance.historyTitle', {
+                    count: searchedLedgerEntries.length,
+                  })}
                 </h3>
                 <div className="flex flex-wrap items-center gap-2">
                   <AppButton
@@ -1652,7 +1735,9 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   >
                     <ArrowUpDown className="w-3.5 h-3.5" />
                     <span>
-                      {sortOrder === 'DESC' ? 'Terbaru' : 'Kronologis'}
+                      {sortOrder === 'DESC'
+                        ? t('clubProfile.finance.newest')
+                        : t('clubProfile.finance.chronological')}
                     </span>
                   </AppButton>
                   <TableDensityControl
@@ -1675,7 +1760,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   type="text"
                   value={ledgerSearch}
                   onChange={(e) => setLedgerSearch(e.target.value)}
-                  placeholder="Cari jenis perubahan, catatan, atau tanggal..."
+                  placeholder={t('clubProfile.finance.searchPlaceholder')}
                   className={`${APP_INPUT_CLS} !pl-10`}
                 />
               </div>
@@ -1684,8 +1769,8 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
             {searchedLedgerEntries.length === 0 ? (
               <AppEmptyState
                 icon={<Wallet className="w-6 h-6" />}
-                title="Tidak ada catatan keuangan"
-                description="Tidak ada catatan keuangan yang sesuai dengan filter atau pencarian saat ini."
+                title={t('clubProfile.finance.emptyTitle')}
+                description={t('clubProfile.finance.emptyDescription')}
                 className="border-none shadow-none rounded-none"
               />
             ) : (
@@ -1705,13 +1790,13 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 className="text-sm font-bold text-[var(--app-text)] truncate max-w-[200px]"
-                                title={entry.changeType}
+                                title={getChangeTypeLabel(entry.changeType)}
                               >
-                                {entry.changeType}
+                                {getChangeTypeLabel(entry.changeType)}
                               </span>
                               {entry.isCarryoverInitial && (
                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border border-[var(--app-border)]">
-                                  otomatis
+                                  {t('clubProfile.finance.autoBadge')}
                                 </span>
                               )}
                             </div>
@@ -1719,22 +1804,26 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                               {entry.gameDate
                                 ? formatShortIdDate(entry.gameDate)
                                 : '-'}{' '}
-                              &middot; Musim {entry.seasonYear || '-'}
+                              {t('clubProfile.finance.seasonInline', {
+                                season: entry.seasonYear || '-',
+                              })}
                             </span>
                           </div>
 
                           <ResponsiveActionMenu
-                            ariaLabel={`Aksi ${entry.changeType}`}
+                            ariaLabel={t('clubProfile.finance.actionMenuAria', {
+                              type: getChangeTypeLabel(entry.changeType),
+                            })}
                             items={[
                               {
                                 id: 'edit',
-                                label: 'Edit Entri',
+                                label: t('clubProfile.finance.editEntry'),
                                 icon: <Edit2 className="w-3.5 h-3.5" />,
                                 onClick: () => handleOpenEditModal(entry),
                               },
                               {
                                 id: 'delete',
-                                label: 'Hapus Entri',
+                                label: t('clubProfile.finance.deleteEntry'),
                                 icon: <Trash2 className="w-3.5 h-3.5" />,
                                 tone: 'danger',
                                 onClick: () => setDeleteTarget(entry),
@@ -1746,7 +1835,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                         <div className="grid grid-cols-2 gap-2 text-xs bg-[var(--app-surface-2)] p-2.5 rounded-xl border border-[var(--app-border)] tabular-nums">
                           <div>
                             <span className="text-[10px] uppercase tracking-wider text-[var(--app-text-muted)] block">
-                              Perubahan
+                              {t('clubProfile.finance.deltaShort')}
                             </span>
                             <span
                               className={`font-bold ${
@@ -1761,7 +1850,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                             >
                               {isInitial
                                 ? entry.isCarryoverInitial
-                                  ? 'Terusan'
+                                  ? t('clubProfile.finance.carriedOver')
                                   : formatClubFinanceCurrency(
                                       entry.amount,
                                       currency
@@ -1775,7 +1864,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                           </div>
                           <div className="text-right">
                             <span className="text-[10px] uppercase tracking-wider text-[var(--app-text-muted)] block">
-                              Saldo Sesudah
+                              {t('clubProfile.finance.balanceAfterShort')}
                             </span>
                             <span
                               className={`font-bold ${
@@ -1808,28 +1897,28 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border-b border-[var(--app-border)] uppercase tracking-wider text-[11px]">
                       <tr>
-                        <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold`}>Tanggal Game</th>
+                        <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold`}>{t('clubProfile.finance.columns.gameDate')}</th>
                         {isLedgerColVisible('type') && (
-                          <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold`}>Jenis</th>
+                          <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold`}>{t('clubProfile.finance.columns.type')}</th>
                         )}
                         {isLedgerColVisible('delta') && (
                           <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold text-right`}>
-                            Perubahan
+                            {t('clubProfile.finance.columns.delta')}
                           </th>
                         )}
                         {isLedgerColVisible('balanceAfter') && (
                           <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold text-right`}>
-                            Saldo Sesudahnya
+                            {t('clubProfile.finance.columns.balanceAfter')}
                           </th>
                         )}
                         {isLedgerColVisible('note') && (
-                          <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold`}>Catatan</th>
+                          <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold`}>{t('clubProfile.finance.columns.note')}</th>
                         )}
                         {isLedgerColVisible('season') && (
-                          <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold`}>Musim</th>
+                          <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold`}>{t('clubProfile.finance.columns.season')}</th>
                         )}
                         <th className={`${isLedgerCompact ? 'py-2 px-3' : 'py-3 px-3.5'} font-semibold text-right w-24`}>
-                          Aksi
+                          {t('clubProfile.finance.actions')}
                         </th>
                       </tr>
                     </thead>
@@ -1852,10 +1941,10 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                             </td>
                             {isLedgerColVisible('type') && (
                               <td className={`${cellPad} font-semibold whitespace-nowrap`}>
-                                {entry.changeType}
+                                {getChangeTypeLabel(entry.changeType)}
                                 {entry.isCarryoverInitial && (
                                   <span className="ml-1.5 text-[10px] font-normal text-[var(--app-text-muted)]">
-                                    (otomatis)
+                                    {t('clubProfile.finance.autoSuffix')}
                                   </span>
                                 )}
                               </td>
@@ -1874,7 +1963,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                               >
                                 {isInitial
                                   ? entry.isCarryoverInitial
-                                    ? 'Terusan'
+                                    ? t('clubProfile.finance.carriedOver')
                                     : formatClubFinanceCurrency(
                                         entry.amount,
                                         currency
@@ -1921,7 +2010,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                                   type="button"
                                   onClick={() => handleOpenEditModal(entry)}
                                   className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer"
-                                  title="Edit entri"
+                                  title={t('clubProfile.finance.editEntryTitle')}
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1929,7 +2018,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                                   type="button"
                                   onClick={() => setDeleteTarget(entry)}
                                   className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer"
-                                  title="Hapus entri"
+                                  title={t('clubProfile.finance.deleteEntryTitle')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1947,7 +2036,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   visibleCount={visibleLedgerCount}
                   step={20}
                   onLoadMore={setVisibleLedgerCount}
-                  itemLabel="transaksi"
+                  itemLabel={t('clubProfile.finance.itemLabel')}
                 />
               </>
             )}
@@ -1962,7 +2051,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
           setIsManageTypesOpen(false);
           setEditingTypeIdx(null);
         }}
-        title="Kelola Jenis Perubahan Budget"
+        title={t('clubProfile.finance.manageTypesTitle')}
         icon={<Tag className="w-4 h-4 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-lg"
         mobileVariant="bottom-sheet"
@@ -1976,7 +2065,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               disabled={saving}
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Pulihkan Bawaan</span>
+              <span>{t('clubProfile.finance.restoreDefaults')}</span>
             </AppButton>
             <AppButton
               type="button"
@@ -1984,7 +2073,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               size="sm"
               onClick={() => setIsManageTypesOpen(false)}
             >
-              Tutup
+              {t('common.close')}
             </AppButton>
           </div>
         }
@@ -1999,7 +2088,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               type="text"
               value={newTypeName}
               onChange={(e) => setNewTypeName(e.target.value)}
-              placeholder="Tambah jenis baru (misal: Hadiah turnamen)"
+              placeholder={t('clubProfile.finance.newTypePlaceholder')}
               className={`${APP_INPUT_CLS} flex-1`}
             />
             <AppButton
@@ -2010,7 +2099,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               className="shrink-0 w-full sm:w-auto"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Tambah</span>
+              <span>{t('clubProfile.finance.add')}</span>
             </AppButton>
           </div>
 
@@ -2036,7 +2125,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                       onClick={() => handleSaveRenameType(idx)}
                       disabled={saving}
                     >
-                      Simpan
+                      {t('common.save')}
                     </AppButton>
                     <AppButton
                       type="button"
@@ -2047,13 +2136,13 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                         setEditingTypeValue('');
                       }}
                     >
-                      Batal
+                      {t('common.cancel')}
                     </AppButton>
                   </div>
                 ) : (
                   <>
                     <span className="text-[var(--app-text)] font-medium truncate">
-                      {typeLabel}
+                      {getChangeTypeLabel(typeLabel)}
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
@@ -2063,7 +2152,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                           setEditingTypeValue(typeLabel);
                         }}
                         className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)] cursor-pointer"
-                        title="Ubah nama jenis"
+                        title={t('clubProfile.finance.renameTypeTitle')}
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
@@ -2072,7 +2161,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                         onClick={() => handleDeleteChangeType(idx)}
                         disabled={saving || financeData.changeTypes.length <= 1}
                         className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer disabled:opacity-40"
-                        title="Hapus jenis"
+                        title={t('clubProfile.finance.deleteTypeTitle')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -2090,7 +2179,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
         isOpen={Boolean(editingEntry)}
         onClose={() => setEditingEntry(null)}
         closeDisabled={saving}
-        title="Edit Entri Keuangan"
+        title={t('clubProfile.finance.editEntryModalTitle')}
         icon={<Edit2 className="w-4 h-4 text-[var(--club-accent-text)]" />}
         maxWidthClass="md:max-w-lg"
         footer={
@@ -2101,7 +2190,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               onClick={() => setEditingEntry(null)}
               disabled={saving}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="submit"
@@ -2114,7 +2203,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              <span>Simpan &amp; Hitung Ulang</span>
+              <span>{t('clubProfile.finance.saveRecalculate')}</span>
             </AppButton>
           </div>
         }
@@ -2129,25 +2218,25 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
             {editingEntry.isCarryoverInitial ? (
               <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text-secondary)] break-words">
-                Entri saldo awal musim ini diteruskan otomatis dari saldo akhir musim sebelumnya (
+                {t('clubProfile.finance.carryoverHelpPrefix')}
                 <strong className="text-[var(--app-text)] tabular-nums">
                   {formatClubFinanceCurrency(editingEntry.amount, currency)}
                 </strong>
-                ). Anda dapat mengubah tanggal atau catatannya.
+                {t('clubProfile.finance.carryoverHelpSuffix')}
               </div>
             ) : (
               <>
                 {editingEntry.kind !== 'INITIAL' && (
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                      Arah Perubahan
+                      {t('clubProfile.finance.direction')}
                     </label>
                     <div className="grid grid-cols-3 gap-2">
                       {(
                         [
-                          { id: 'ADD', label: 'Tambah (+)' },
-                          { id: 'SUBTRACT', label: 'Kurangi (-)' },
-                          { id: 'CORRECTION', label: 'Koreksi (+/-)' },
+                          { id: 'ADD', label: t('clubProfile.finance.addPlus') },
+                          { id: 'SUBTRACT', label: t('clubProfile.finance.subtractMinus') },
+                          { id: 'CORRECTION', label: t('clubProfile.finance.correctionPlusMinus') },
                         ] as { id: ClubFinanceEntryKind; label: string }[]
                       ).map((opt) => (
                         <button
@@ -2171,10 +2260,10 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
                       {editKind === 'INITIAL'
-                        ? `Saldo Awal (${currency})`
+                        ? t('clubProfile.finance.initialAmountEdit', { currency })
                         : editKind === 'CORRECTION'
-                          ? `Selisih Koreksi (${currency})`
-                          : `Nominal (${currency})`}
+                          ? t('clubProfile.finance.correctionAmountEdit', { currency })
+                          : t('clubProfile.finance.amountEdit', { currency })}
                     </label>
                     <input
                       type="text"
@@ -2199,11 +2288,13 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                         }`}
                       >
                         {parsedEditPreview.value !== null
-                          ? `Terbaca: ${formatClubFinanceCurrency(
-                              parsedEditPreview.value,
-                              currency,
-                              editKind === 'CORRECTION'
-                            )}`
+                          ? t('clubProfile.finance.parsed', {
+                              value: formatClubFinanceCurrency(
+                                parsedEditPreview.value,
+                                currency,
+                                editKind === 'CORRECTION'
+                              ),
+                            })
                           : parsedEditPreview.error}
                       </span>
                     )}
@@ -2211,7 +2302,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                      Musim
+                      {t('clubProfile.finance.season')}
                     </label>
                     <select
                       value={editSeasonId}
@@ -2220,7 +2311,9 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                     >
                       {seasons.map((s) => (
                         <option key={s.id} value={s.id}>
-                          Musim {s.seasonYear}
+                          {t('clubProfile.finance.seasonScope', {
+                            season: s.seasonYear,
+                          })}
                         </option>
                       ))}
                     </select>
@@ -2232,21 +2325,21 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                  Tanggal Game
+                  {t('clubProfile.finance.columns.gameDate')}
                 </label>
                 <DatePicker
                   value={editDateInput}
                   onChange={(iso) => setEditDateInput(iso || editDateInput)}
                   size="sm"
-                  label="Edit Tanggal Entri"
-                  ariaLabel="Edit Tanggal Entri"
+                  label={t('clubProfile.finance.editDateLabel')}
+                  ariaLabel={t('clubProfile.finance.editDateLabel')}
                 />
               </div>
 
               {editKind !== 'INITIAL' && !editingEntry.isCarryoverInitial && (
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                    Jenis Perubahan
+                    {t('clubProfile.finance.changeTypeLabel')}
                   </label>
                   <select
                     value={editChangeType}
@@ -2259,7 +2352,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
                       .filter(Boolean)
                       .map((typeLabel) => (
                         <option key={typeLabel} value={typeLabel}>
-                          {typeLabel}
+                          {getChangeTypeLabel(typeLabel)}
                         </option>
                       ))}
                   </select>
@@ -2269,7 +2362,7 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Catatan
+                {t('clubProfile.finance.note')}
               </label>
               <input
                 type="text"
@@ -2287,15 +2380,16 @@ export const ClubFinanceSection: React.FC<ClubFinanceSectionProps> = ({
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDeleteEntry}
-        title="Hapus Entri Keuangan"
+        title={t('clubProfile.finance.deleteModalTitle')}
         message={
           deleteTarget
-            ? `Hapus entri "${deleteTarget.changeType}" pada ${formatShortIdDate(
-                deleteTarget.gameDate
-              )}? Seluruh saldo sesudahnya akan dihitung ulang otomatis.`
+            ? t('clubProfile.finance.deleteModalMessage', {
+                type: getChangeTypeLabel(deleteTarget.changeType),
+                date: formatShortIdDate(deleteTarget.gameDate),
+              })
             : ''
         }
-        confirmLabel="Hapus Entri"
+        confirmLabel={t('clubProfile.finance.confirmDelete')}
         isDestructive={true}
       />
     </div>
