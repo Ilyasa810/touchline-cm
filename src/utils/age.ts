@@ -15,6 +15,21 @@ const INDONESIAN_MONTHS = [
   'Desember',
 ];
 
+const MONTH_KEYS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+
 /**
  * Mengembalikan tanggal hari ini dalam format YYYY-MM-DD (waktu lokal).
  */
@@ -181,14 +196,20 @@ export function calculateAgeOnDate(
 }
 
 /**
- * Memformat YYYY-MM-DD menjadi tampilan Indonesia lengkap, misal "15 Juli 2008".
+ * Memformat YYYY-MM-DD menjadi tampilan lengkap, misal "15 Juli 2008".
+ * Jika translator (`t`) diberikan, nama bulan mengikuti bahasa aktif.
  */
-export function formatBirthDateDisplay(dateIso: string): string {
+export function formatBirthDateDisplay(
+  dateIso: string,
+  t?: (key: string, params?: Record<string, string | number>) => string
+): string {
   if (!isValidIsoDate(dateIso)) return dateIso || '-';
   const [yStr, mStr, dStr] = dateIso.trim().split('-');
   const monthIdx = parseInt(mStr, 10) - 1;
   const day = parseInt(dStr, 10);
-  const monthName = INDONESIAN_MONTHS[monthIdx] || mStr;
+  const monthName = t
+    ? t(`datePicker.months.${MONTH_KEYS[monthIdx] ?? 'january'}`)
+    : INDONESIAN_MONTHS[monthIdx] || mStr;
   return `${day} ${monthName} ${yStr}`;
 }
 

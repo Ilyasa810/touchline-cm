@@ -21,6 +21,7 @@
 - [x] `src/components/RulesEditorModal.tsx`
 - [x] `src/components/EuropeanRulesModal.tsx`
 - [x] `src/utils/europeanRegistration.ts`
+- [x] `src/utils/age.ts` (`formatBirthDateDisplay`; pesan validasi `parseBirthDateInput` di luar scope)
 - [x] `src/components/ClubThemePopover.tsx`
 - [x] `src/components/ui/DesignSystem.tsx`
 - [x] `src/components/ClubHistoryView.tsx`

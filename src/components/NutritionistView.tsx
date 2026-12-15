@@ -18,6 +18,7 @@ import {
   resolvePlayerAge,
   formatBirthDateDisplay,
 } from '../utils/age';
+import { useLanguage } from '../context/LanguageContext';
 import { ConfirmModal } from './ConfirmModal';
 import { PlayerNameBadges } from './PlayerNameBadges';
 import {
@@ -104,17 +105,23 @@ function formatEuro(amount: number): string {
   return `€${Math.round(amount).toLocaleString('id-ID')}`;
 }
 
-function formatAgeRange(minAge: number | null, maxAge: number | null): string {
+type Translator = (key: string, params?: Record<string, string | number>) => string;
+
+function formatAgeRange(
+  t: Translator,
+  minAge: number | null,
+  maxAge: number | null
+): string {
   if (minAge !== null && maxAge !== null) {
-    return `Usia ${minAge} – ${maxAge} thn`;
+    return t('nutritionist.ageRange.between', { min: minAge, max: maxAge });
   }
   if (minAge === null && maxAge !== null) {
-    return `Usia ≤ ${maxAge} thn`;
+    return t('nutritionist.ageRange.max', { max: maxAge });
   }
   if (minAge !== null && maxAge === null) {
-    return `Usia ≥ ${minAge} thn`;
+    return t('nutritionist.ageRange.min', { min: minAge });
   }
-  return 'Semua pemain (tanpa batas usia)';
+  return t('nutritionist.ageRange.all');
 }
 
 function formatBonusList(bonuses: NutritionistBonus[]): string {
@@ -207,6 +214,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
   players,
   onEditPlayer,
 }) => {
+  const { t, formatDate } = useLanguage();
   const [data, setData] = useState<NutritionistData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -224,27 +232,27 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
   // Column visibility
   const SEASON_COLUMNS: ColumnDef[] = useMemo(
     () => [
-      { id: 'player', label: 'Nama Pemain', locked: true },
-      { id: 'age', label: 'Usia' },
-      { id: 'joined', label: 'Musim Bergabung' },
-      { id: 'slot', label: 'Slot yang Berlaku' },
-      { id: 'bonuses', label: 'Bonus Diterapkan' },
-      { id: 'applied', label: 'Sudah diterapkan', locked: true },
+      { id: 'player', label: t('nutritionist.columns.player'), locked: true },
+      { id: 'age', label: t('nutritionist.columns.age') },
+      { id: 'joined', label: t('nutritionist.columns.joinedSeason') },
+      { id: 'slot', label: t('nutritionist.columns.applicableSlot') },
+      { id: 'bonuses', label: t('nutritionist.columns.bonusesApplied') },
+      { id: 'applied', label: t('nutritionist.columns.applied'), locked: true },
     ],
-    []
+    [t]
   );
   const seasonCols = useColumnVisibility('nutri_season_cols', SEASON_COLUMNS);
 
   const UNLOCK_COLUMNS: ColumnDef[] = useMemo(
     () => [
-      { id: 'slot', label: 'Slot Saat Dibuka', locked: true },
-      { id: 'cost', label: 'Biaya Dibayar' },
-      { id: 'bonuses', label: 'Bonus Saat Itu' },
-      { id: 'method', label: 'Cara Buka' },
-      { id: 'season', label: 'Musim' },
-      { id: 'date', label: 'Tanggal' },
+      { id: 'slot', label: t('nutritionist.columns.slotAtUnlock'), locked: true },
+      { id: 'cost', label: t('nutritionist.columns.costPaid') },
+      { id: 'bonuses', label: t('nutritionist.columns.bonusesThen') },
+      { id: 'method', label: t('nutritionist.columns.method') },
+      { id: 'season', label: t('nutritionist.columns.season') },
+      { id: 'date', label: t('nutritionist.columns.date') },
     ],
-    []
+    [t]
   );
   const unlockCols = useColumnVisibility('nutri_unlock_cols', UNLOCK_COLUMNS);
   const { density: nutriDensity, setDensity: setNutriDensity, isCompact: isNutriCompact } =
@@ -283,7 +291,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
     type: 'RESET_ALL_SLOTS',
     title: '',
     message: '',
-    confirmLabel: 'Konfirmasi',
+    confirmLabel: t('common.confirm'),
   });
 
   // Load data Nutritionist (milik save)
@@ -414,11 +422,19 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
       const nextBonusSig = nextSlot ? formatBonusList(nextSlot.bonuses) : '-';
 
       const prevDesc = prevSlot
-        ? `Slot ${prevSlot.slotNumber} (${prevSlot.name}): ${prevBonusSig}`
-        : 'Tidak ada slot berlaku';
+        ? t('nutritionist.warnings.slotDetail', {
+            number: prevSlot.slotNumber,
+            name: prevSlot.name,
+            bonuses: prevBonusSig,
+          })
+        : t('nutritionist.warnings.noApplicableSlot');
       const nextDesc = nextSlot
-        ? `Slot ${nextSlot.slotNumber} (${nextSlot.name}): ${nextBonusSig}`
-        : 'Tidak ada slot berlaku';
+        ? t('nutritionist.warnings.slotDetail', {
+            number: nextSlot.slotNumber,
+            name: nextSlot.name,
+            bonuses: nextBonusSig,
+          })
+        : t('nutritionist.warnings.noApplicableSlot');
 
       if (prevSlot?.id !== nextSlot?.id || prevBonusSig !== nextBonusSig) {
         warnings.push({
@@ -545,7 +561,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
 
     const cleanName = slotNameInput.trim();
     if (!cleanName) {
-      setSlotModalError('Nama kelompok umur tidak boleh kosong.');
+      setSlotModalError(t('nutritionist.validation.nameRequired'));
       return;
     }
 
@@ -553,37 +569,40 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
     const parsedMaxAge = slotMaxAgeInput.trim() === '' ? null : Number(slotMaxAgeInput.trim());
 
     if (parsedMinAge !== null && (isNaN(parsedMinAge) || parsedMinAge < 0)) {
-      setSlotModalError('Batas usia minimum harus berupa angka positif atau 0.');
+      setSlotModalError(t('nutritionist.validation.minAgeInvalid'));
       return;
     }
     if (parsedMaxAge !== null && (isNaN(parsedMaxAge) || parsedMaxAge < 0)) {
-      setSlotModalError('Batas usia maksimum harus berupa angka positif atau 0.');
+      setSlotModalError(t('nutritionist.validation.maxAgeInvalid'));
       return;
     }
     if (parsedMinAge !== null && parsedMaxAge !== null && parsedMinAge > parsedMaxAge) {
       setSlotModalError(
-        `Batas usia minimum (${parsedMinAge}) tidak boleh lebih besar dari batas usia maksimum (${parsedMaxAge}).`
+        t('nutritionist.validation.minGreaterThanMax', {
+          min: parsedMinAge,
+          max: parsedMaxAge,
+        })
       );
       return;
     }
 
     const parsedUnlockCost = Number(slotUnlockCostInput.trim() === '' ? '0' : slotUnlockCostInput);
     if (isNaN(parsedUnlockCost) || parsedUnlockCost < 0) {
-      setSlotModalError('Biaya buka sekali bayar tidak boleh negatif.');
+      setSlotModalError(t('nutritionist.validation.unlockCostNegative'));
       return;
     }
 
     const parsedRecurringCost =
       slotRecurringCostInput.trim() === '' ? null : Number(slotRecurringCostInput.trim());
     if (parsedRecurringCost !== null && (isNaN(parsedRecurringCost) || parsedRecurringCost < 0)) {
-      setSlotModalError('Nominal biaya berkala tidak boleh negatif.');
+      setSlotModalError(t('nutritionist.validation.recurringCostNegative'));
       return;
     }
 
     // Validasi bonus rows
     for (const b of slotBonusesInput) {
       if (!b.attribute.trim()) {
-        setSlotModalError('Nama atribut pada setiap baris bonus wajib diisi (atau hapus baris yang kosong).');
+        setSlotModalError(t('nutritionist.validation.bonusAttributeRequired'));
         return;
       }
     }
@@ -636,7 +655,9 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
     const ok = await persistNutritionist(
       nextData,
       true,
-      editingSlot ? `Slot "${cleanName}" berhasil diperbarui.` : `Slot "${cleanName}" berhasil ditambahkan.`
+      editingSlot
+        ? t('nutritionist.toast.slotUpdated', { name: cleanName })
+        : t('nutritionist.toast.slotAdded', { name: cleanName })
     );
     if (ok) {
       setIsSlotModalOpen(false);
@@ -667,7 +688,10 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
         slots: renumbered,
       },
       true,
-      `Urutan slot "${temp.name}" digeser menjadi Slot ${targetIdx + 1}.`
+      t('nutritionist.toast.slotMoved', {
+        name: temp.name,
+        number: targetIdx + 1,
+      })
     );
   };
 
@@ -699,7 +723,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           // Riwayat pembukaan tetap utuh sesuai aturan!
         },
         true,
-        `Slot "${target.name}" berhasil dihapus. Riwayat pembukaan tetap terjaga.`
+        t('nutritionist.toast.slotDeleted', { name: target.name })
       );
     } else if (confirmState.type === 'RESET_SINGLE_SLOT' && confirmState.targetSlot) {
       const target = confirmState.targetSlot;
@@ -732,7 +756,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           slots: updatedSlots,
         },
         true,
-        `Slot "${preset.name}" berhasil dikembalikan ke nilai awal.`
+        t('nutritionist.toast.slotReset', { name: preset.name })
       );
     } else if (confirmState.type === 'RESET_ALL_SLOTS') {
       const resetSlots: NutritionistSlot[] = JSON.parse(JSON.stringify(DEFAULT_NUTRITIONIST_SLOTS));
@@ -743,7 +767,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           // Riwayat pembukaan tidak diubah!
         },
         true,
-        'Seluruh slot Nutritionist berhasil dikembalikan ke 5 nilai awal.'
+        t('nutritionist.toast.allReset')
       );
     } else if (confirmState.type === 'CANCEL_LAST_UNLOCK') {
       if (data.unlockHistory.length === 0) return;
@@ -756,7 +780,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           unlockHistory: nextHistory,
         },
         true,
-        `Pembukaan terakhir (${lastRecord.slotName}) berhasil dibatalkan.`
+        t('nutritionist.toast.lastUnlockCancelled', { name: lastRecord.slotName })
       );
     }
   };
@@ -792,7 +816,10 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
         unlockHistory: [...data.unlockHistory, newRecord],
       },
       true,
-      `Slot ${slotToUnlock.slotNumber} (${slotToUnlock.name}) berhasil dibuka!`
+      t('nutritionist.toast.slotUnlocked', {
+        number: slotToUnlock.slotNumber,
+        name: slotToUnlock.name,
+      })
     );
     if (ok) {
       setSlotToUnlock(null);
@@ -956,7 +983,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
         },
       },
       false,
-      'Status "Sudah diterapkan di game" untuk pemain terdampak telah direset.'
+      t('nutritionist.toast.affectedReset')
     );
     if (ok) {
       setAppliedWarnings([]);
@@ -970,28 +997,39 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
     );
 
     const lines: string[] = [
-      `=== NUTRITIONIST AWAL MUSIM ${currentSeason.seasonYear} (${currentSave.club}) ===`,
-      `Acuan usia: ${formatBirthDateDisplay(ageReferenceDate)}`,
+      t('nutritionist.copy.header', {
+        season: currentSeason.seasonYear,
+        club: currentSave.club,
+      }),
+      t('nutritionist.copy.ageReference', {
+        date: formatBirthDateDisplay(ageReferenceDate, t),
+      }),
     ];
 
     if (eligible.length === 0) {
-      lines.push('Belum ada pemain yang memenuhi syarat bonus Nutritionist pada filter ini.');
+      lines.push(t('nutritionist.copy.noEligible'));
     } else {
       eligible.forEach((row) => {
         const slot = row.applicableSlot!;
-        const catLabel =
-          row.player.category === 'FIRST_TEAM'
-            ? 'Skuad Utama'
-            : row.player.category === 'U21'
-            ? 'U21'
-            : 'Akademi';
-        const statusMark = row.isApplied ? '[Sudah diterapkan]' : '[Belum diterapkan]';
+        const catLabel = getCategoryLabel(row.player.category);
+        const statusMark = row.isApplied
+          ? t('nutritionist.copy.appliedMark')
+          : t('nutritionist.copy.notAppliedMark');
         const agePart =
           row.ageSource === 'MANUAL_AGE'
-            ? `${row.resolvedAge} th (usia manual)`
-            : `${row.resolvedAge} th`;
+            ? t('nutritionist.copy.ageManual', { age: row.resolvedAge ?? '' })
+            : t('nutritionist.copy.age', { age: row.resolvedAge ?? '' });
         lines.push(
-          `- ${row.player.name} (${agePart}, ${catLabel}, gabung ${row.player.joinedSeason}) | Slot ${slot.slotNumber} (${slot.name}) => ${row.bonusesText} ${statusMark}`
+          t('nutritionist.copy.row', {
+            name: row.player.name,
+            age: agePart,
+            category: catLabel,
+            season: row.player.joinedSeason ?? '',
+            number: slot.slotNumber,
+            slot: slot.name,
+            bonuses: row.bonusesText,
+            status: statusMark,
+          })
         );
       });
     }
@@ -1003,13 +1041,13 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
   };
 
   const getCategoryLabel = (cat: PlayerCategory) => {
-    if (cat === 'FIRST_TEAM') return 'Skuad Utama';
-    if (cat === 'U21') return 'U21';
-    return 'Akademi';
+    if (cat === 'FIRST_TEAM') return t('nutritionist.category.firstTeam');
+    if (cat === 'U21') return t('nutritionist.category.u21');
+    return t('nutritionist.category.academy');
   };
 
   if (loading) {
-    return <WorkspaceSkeleton label="Memuat data Nutritionist..." />;
+    return <WorkspaceSkeleton label={t('nutritionist.view.loading')} />;
   }
 
   const visibleReadyRows = searchedReadyRows.slice(0, readyVisibleCount);
@@ -1025,9 +1063,9 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
       <PageHeroBand
         moduleGroup="facilities"
         icon={<HeartPulse className="w-5 h-5" />}
-        eyebrow={`${currentSave.name} • Fasilitas Klub`}
-        title="Nutritionist & Perkembangan Usia"
-        subtitle={`Kelola slot kelompok umur serta hitung bonus awal musim untuk Musim ${currentSeason.seasonYear}.`}
+        eyebrow={t('nutritionist.view.eyebrow', { save: currentSave.name })}
+        title={t('nutritionist.view.title')}
+        subtitle={t('nutritionist.view.subtitle', { season: currentSeason.seasonYear })}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <AppButton
@@ -1037,7 +1075,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               onClick={handleOpenAddSlot}
             >
               <Plus className="w-4 h-4" />
-              <span>Tambah Slot</span>
+              <span>{t('nutritionist.view.addSlot')}</span>
             </AppButton>
 
             <AppButton
@@ -1049,44 +1087,45 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                   isOpen: true,
                   type: 'RESET_ALL_SLOTS',
                   targetSlot: null,
-                  title: 'Kembalikan Semua Slot ke Nilai Awal?',
-                  message:
-                    'Semua pengaturan slot (nama kelompok umur, batas usia, biaya, dan bonus) akan dikembalikan ke 5 slot bawaan awal. Riwayat pembukaan dan total pengeluaran tetap aman tidak berubah.',
-                  confirmLabel: 'Kembalikan Semua',
+                  title: t('nutritionist.view.resetAllTitle'),
+                  message: t('nutritionist.view.resetAllMessage'),
+                  confirmLabel: t('nutritionist.view.resetAllConfirm'),
                   isDestructive: true,
                 })
               }
             >
               <RotateCcw className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-              <span>Kembalikan Semua ke Nilai Awal</span>
+              <span>{t('nutritionist.view.resetAllButton')}</span>
             </AppButton>
           </div>
         }
         stats={[
           {
-            label: 'Slot Terbuka',
+            label: t('nutritionist.view.statUnlocked'),
             value: `${unlockedCount} / ${sortedSlots.length}`,
             numericValue: unlockedCount,
             formatValue: (v) => `${Math.round(v)} / ${sortedSlots.length}`,
-            hint: 'Slot dibuka berurutan sesuai nomor slot',
+            hint: t('nutritionist.view.statUnlockedHint'),
             icon: <Unlock className="w-4 h-4" />,
             tone: 'accent',
           },
           {
-            label: 'Total Pengeluaran',
+            label: t('nutritionist.view.statSpend'),
             value: formatEuro(totalExpenditureFromHistory),
             numericValue: totalExpenditureFromHistory,
             formatValue: (v) => formatEuro(v),
-            hint: 'Dihitung dari riwayat pembukaan slot',
+            hint: t('nutritionist.view.statSpendHint'),
             icon: <Coins className="w-4 h-4" />,
             tone: 'warning',
           },
           {
-            label: `Awal Musim ${currentSeason.seasonYear}`,
+            label: t('nutritionist.view.statSeasonStart', {
+              season: currentSeason.seasonYear,
+            }),
             value: `${seasonStats.appliedCount} / ${seasonStats.eligibleCount}`,
             numericValue: seasonStats.appliedCount,
             formatValue: (v) => `${Math.round(v)} / ${seasonStats.eligibleCount}`,
-            hint: 'Pemain berhak sudah diterapkan di game',
+            hint: t('nutritionist.view.statSeasonStartHint'),
             icon: <Users className="w-4 h-4" />,
             tone:
               seasonStats.eligibleCount > 0 && seasonStats.appliedCount === seasonStats.eligibleCount
@@ -1100,27 +1139,33 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-[var(--app-text-secondary)] flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-teal-500" />
-                  <span>Estimasi Biaya Berkala</span>
+                  <span>{t('nutritionist.view.recurringEstimate')}</span>
                 </span>
                 <span className="font-mono font-bold text-[var(--app-text)] tabular-nums">
                   {recurringEstimate.hasRecurring
-                    ? `~${formatEuro(recurringEstimate.combinedAnnualEstimate)}/thn`
-                    : 'Tidak ada'}
+                    ? t('nutritionist.view.perYearEstimate', {
+                        amount: formatEuro(recurringEstimate.combinedAnnualEstimate),
+                      })
+                    : t('nutritionist.view.none')}
                 </span>
               </div>
               <p className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
                 {recurringEstimate.hasRecurring
                   ? [
                       recurringEstimate.monthlyTotal > 0
-                        ? `${formatEuro(recurringEstimate.monthlyTotal)}/bulan`
+                        ? t('nutritionist.view.perMonth', {
+                            amount: formatEuro(recurringEstimate.monthlyTotal),
+                          })
                         : null,
                       recurringEstimate.yearlyTotal > 0
-                        ? `${formatEuro(recurringEstimate.yearlyTotal)}/tahun`
+                        ? t('nutritionist.view.perYear', {
+                            amount: formatEuro(recurringEstimate.yearlyTotal),
+                          })
                         : null,
                     ]
                       .filter(Boolean)
                       .join(' • ')
-                  : 'Opsional, isi biaya berkala pada slot jika digunakan'}
+                  : t('nutritionist.view.recurringHint')}
               </p>
             </div>
 
@@ -1133,7 +1178,9 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                     ? 'success'
                     : 'teal'
                 }
-                label={`Progres Penerapan Awal Musim ${currentSeason.seasonYear}`}
+                label={t('nutritionist.view.progressLabel', {
+                  season: currentSeason.seasonYear,
+                })}
                 rightLabel={
                   seasonStats.eligibleCount > 0
                     ? `${Math.round((seasonStats.appliedCount / seasonStats.eligibleCount) * 100)}%`
@@ -1150,13 +1197,13 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
         <AppAlert
           tone="danger"
           icon={<AlertCircle className="w-4 h-4 shrink-0" />}
-          title="Terjadi Kesalahan Penyimpanan (Firestore):"
+          title={t('nutritionist.view.errorTitle')}
           action={
             <button
               type="button"
               onClick={() => setError(null)}
               className="p-1 text-rose-700 dark:text-rose-300 hover:opacity-80 cursor-pointer"
-              aria-label="Tutup pesan galat"
+              aria-label={t('nutritionist.view.closeError')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1181,22 +1228,22 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
-            <span>Daftar Slot Nutritionist (Urutan Pembukaan)</span>
+            <span>{t('nutritionist.view.slotsTitle')}</span>
           </h2>
           <span className="text-[11px] text-[var(--app-text-muted)]">
-            Jika beberapa slot terbuka mencakup pemain, hanya slot bernomor tertinggi yang dipakai
+            {t('nutritionist.view.slotsNote')}
           </span>
         </div>
 
         {sortedSlots.length === 0 ? (
           <AppEmptyState
             icon={<Sparkles className="w-7 h-7" />}
-            title="Belum ada slot Nutritionist."
-            description="Tambahkan slot kelompok umur pertama untuk mengatur bonus perkembangan pemain."
+            title={t('nutritionist.view.noSlotsTitle')}
+            description={t('nutritionist.view.noSlotsDescription')}
             action={
               <AppButton type="button" variant="primary" size="md" onClick={handleOpenAddSlot}>
                 <Plus className="w-4 h-4" />
-                <span>Tambah Slot Baru</span>
+                <span>{t('nutritionist.view.addNewSlot')}</span>
               </AppButton>
             }
           />
@@ -1213,7 +1260,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                   ? [
                       {
                         id: 'up',
-                        label: 'Geser naik',
+                        label: t('nutritionist.view.menuMoveUp'),
                         icon: <ArrowUp className="w-3.5 h-3.5" />,
                         onClick: () => handleMoveSlot(slot.id, 'UP'),
                         disabled: saving,
@@ -1224,7 +1271,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                   ? [
                       {
                         id: 'down',
-                        label: 'Geser turun',
+                        label: t('nutritionist.view.menuMoveDown'),
                         icon: <ArrowDown className="w-3.5 h-3.5" />,
                         onClick: () => handleMoveSlot(slot.id, 'DOWN'),
                         disabled: saving,
@@ -1233,7 +1280,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                   : []),
                 {
                   id: 'edit',
-                  label: 'Edit slot',
+                  label: t('nutritionist.view.menuEdit'),
                   icon: <Edit2 className="w-3.5 h-3.5" />,
                   onClick: () => handleOpenEditSlot(slot),
                 },
@@ -1241,17 +1288,16 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                   ? [
                       {
                         id: 'reset',
-                        label: 'Kembalikan ke nilai awal',
+                        label: t('nutritionist.view.menuReset'),
                         icon: <RotateCcw className="w-3.5 h-3.5" />,
                         onClick: () =>
                           setConfirmState({
                             isOpen: true,
                             type: 'RESET_SINGLE_SLOT',
                             targetSlot: slot,
-                            title: `Kembalikan "${slot.name}" ke Nilai Awal?`,
-                            message:
-                              'Pengaturan nama, rentang usia, biaya, dan bonus untuk slot ini akan dikembalikan ke nilai bawaan awal. Riwayat pembukaan sebelumnya tidak akan berubah.',
-                            confirmLabel: 'Kembalikan Nilai Awal',
+                            title: t('nutritionist.view.resetSlotTitle', { name: slot.name }),
+                            message: t('nutritionist.view.resetSlotMessage'),
+                            confirmLabel: t('nutritionist.view.resetSlotConfirm'),
                             isDestructive: false,
                           }),
                       },
@@ -1259,7 +1305,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                   : []),
                 {
                   id: 'delete',
-                  label: 'Hapus slot',
+                  label: t('nutritionist.view.menuDelete'),
                   icon: <Trash2 className="w-3.5 h-3.5" />,
                   destructive: true,
                   onClick: () =>
@@ -1267,10 +1313,9 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                       isOpen: true,
                       type: 'DELETE_SLOT',
                       targetSlot: slot,
-                      title: `Hapus Slot "${slot.name}"?`,
-                      message:
-                        'Slot akan dihapus dari daftar aktif dan nomor slot lainnya akan disesuaikan ulang. Riwayat pembukaan yang sudah tercatat tetap aman tersimpan.',
-                      confirmLabel: 'Hapus Slot',
+                      title: t('nutritionist.view.deleteSlotTitle', { name: slot.name }),
+                      message: t('nutritionist.view.deleteSlotMessage'),
+                      confirmLabel: t('nutritionist.view.deleteSlotConfirm'),
                       isDestructive: true,
                     }),
                 },
@@ -1300,7 +1345,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                             {slot.name}
                           </h3>
                           <span className="text-[11px] text-[var(--app-text-muted)] block">
-                            {formatAgeRange(slot.minAge, slot.maxAge)}
+                            {formatAgeRange(t, slot.minAge, slot.maxAge)}
                           </span>
                         </div>
                       </div>
@@ -1319,24 +1364,34 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                         }
                         className="shrink-0"
                       >
-                        {isUnlocked ? 'Sudah dibuka' : isNext ? 'Bisa dibuka' : 'Terkunci'}
+                        {isUnlocked
+                          ? t('nutritionist.view.statusUnlocked')
+                          : isNext
+                          ? t('nutritionist.view.statusNext')
+                          : t('nutritionist.view.statusLocked')}
                       </StatusBadge>
                     </div>
 
                     {/* Biaya Buka & Biaya Berkala */}
                     <div className="p-2.5 rounded-xl bg-[var(--app-surface-2)]/80 border border-[var(--app-border)] space-y-1 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[var(--app-text-muted)]">Biaya buka (sekali bayar):</span>
+                        <span className="text-[var(--app-text-muted)]">
+                          {t('nutritionist.view.unlockCostLabel')}
+                        </span>
                         <span className="font-mono font-bold text-amber-700 dark:text-amber-300 tabular-nums">
                           {formatEuro(slot.unlockCost)}
                         </span>
                       </div>
                       {slot.recurringCost !== null && slot.recurringCost > 0 && (
                         <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="text-[var(--app-text-muted)]">Biaya berkala (info):</span>
+                          <span className="text-[var(--app-text-muted)]">
+                            {t('nutritionist.view.recurringCostLabel')}
+                          </span>
                           <span className="font-mono font-semibold text-sky-700 dark:text-sky-300 tabular-nums">
                             {formatEuro(slot.recurringCost)} /{' '}
-                            {slot.recurringPeriod === 'YEARLY' ? 'tahun' : 'bulan'}
+                            {slot.recurringPeriod === 'YEARLY'
+                              ? t('nutritionist.view.periodYear')
+                              : t('nutritionist.view.periodMonth')}
                           </span>
                         </div>
                       )}
@@ -1345,10 +1400,12 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                     {/* Daftar Bonus */}
                     <div>
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] block mb-1.5">
-                        Bonus Atribut:
+                        {t('nutritionist.view.bonusAttributes')}
                       </span>
                       {slot.bonuses.length === 0 ? (
-                        <span className="text-xs text-[var(--app-text-muted)] italic">Tidak ada bonus</span>
+                        <span className="text-xs text-[var(--app-text-muted)] italic">
+                          {t('nutritionist.view.noBonuses')}
+                        </span>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
                           {slot.bonuses.map((b) => (
@@ -1366,10 +1423,15 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                     {/* Info jika sudah dibuka */}
                     {isUnlocked && unlockRecord && (
                       <div className="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-2.5 py-1.5 tabular-nums">
-                        Dibuka di Musim {unlockRecord.seasonYear} •{' '}
+                        {t('nutritionist.view.unlockedInSeason', {
+                          season: unlockRecord.seasonYear,
+                        })}{' '}
+                        •{' '}
                         {unlockRecord.method === 'WORLD_TOUR_TOKEN'
-                          ? 'Gratis (Token World Tour)'
-                          : `Bayar ${formatEuro(unlockRecord.costPaid)}`}
+                          ? t('nutritionist.view.freeWorldTour')
+                          : t('nutritionist.view.paid', {
+                              amount: formatEuro(unlockRecord.costPaid),
+                            })}
                       </div>
                     )}
                   </div>
@@ -1381,7 +1443,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                         type="button"
                         disabled={index === 0 || saving}
                         onClick={() => handleMoveSlot(slot.id, 'UP')}
-                        title="Geser urutan naik"
+                        title={t('nutritionist.view.moveUpTitle')}
                         className="p-2 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] disabled:opacity-30 cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
@@ -1390,7 +1452,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                         type="button"
                         disabled={index === sortedSlots.length - 1 || saving}
                         onClick={() => handleMoveSlot(slot.id, 'DOWN')}
-                        title="Geser urutan turun"
+                        title={t('nutritionist.view.moveDownTitle')}
                         className="p-2 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] disabled:opacity-30 cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
@@ -1398,7 +1460,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenEditSlot(slot)}
-                        title="Edit slot"
+                        title={t('nutritionist.view.menuEdit')}
                         className="p-2 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--club-accent-text)] cursor-pointer"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
@@ -1411,14 +1473,13 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                               isOpen: true,
                               type: 'RESET_SINGLE_SLOT',
                               targetSlot: slot,
-                              title: `Kembalikan "${slot.name}" ke Nilai Awal?`,
-                              message:
-                                'Pengaturan nama, rentang usia, biaya, dan bonus untuk slot ini akan dikembalikan ke nilai bawaan awal. Riwayat pembukaan sebelumnya tidak akan berubah.',
-                              confirmLabel: 'Kembalikan Nilai Awal',
+                              title: t('nutritionist.view.resetSlotTitle', { name: slot.name }),
+                              message: t('nutritionist.view.resetSlotMessage'),
+                              confirmLabel: t('nutritionist.view.resetSlotConfirm'),
                               isDestructive: false,
                             })
                           }
-                          title="Kembalikan slot ini ke nilai awal"
+                          title={t('nutritionist.view.resetTooltip')}
                           className="p-2 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-amber-500 cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
@@ -1431,14 +1492,13 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                             isOpen: true,
                             type: 'DELETE_SLOT',
                             targetSlot: slot,
-                            title: `Hapus Slot "${slot.name}"?`,
-                            message:
-                              'Slot akan dihapus dari daftar aktif dan nomor slot lainnya akan disesuaikan ulang. Riwayat pembukaan yang sudah tercatat tetap aman tersimpan.',
-                            confirmLabel: 'Hapus Slot',
+                            title: t('nutritionist.view.deleteSlotTitle', { name: slot.name }),
+                            message: t('nutritionist.view.deleteSlotMessage'),
+                            confirmLabel: t('nutritionist.view.deleteSlotConfirm'),
                             isDestructive: true,
                           })
                         }
-                        title="Hapus slot"
+                        title={t('nutritionist.view.deleteTooltip')}
                         className="p-2 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-rose-500 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1446,7 +1506,10 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                     </div>
 
                     <div className="md:hidden">
-                      <ResponsiveActionMenu items={slotMenuItems} ariaLabel={`Aksi slot ${slot.name}`} />
+                      <ResponsiveActionMenu
+                        items={slotMenuItems}
+                        ariaLabel={t('nutritionist.view.slotActionsAria', { name: slot.name })}
+                      />
                     </div>
 
                     {isNext && (
@@ -1457,13 +1520,13 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                         onClick={() => handleOpenUnlockModal(slot)}
                       >
                         <Unlock className="w-3.5 h-3.5" />
-                        <span>Buka Slot</span>
+                        <span>{t('nutritionist.view.unlockSlot')}</span>
                       </AppButton>
                     )}
 
                     {!isUnlocked && !isNext && (
                       <span className="text-[11px] text-[var(--app-text-muted)] italic">
-                        Buka slot #{slot.slotNumber - 1} dulu
+                        {t('nutritionist.view.unlockFirst', { number: slot.slotNumber - 1 })}
                       </span>
                     )}
                   </div>
@@ -1482,10 +1545,22 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-[var(--app-text)] flex items-center gap-2">
               <Users className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
-              <span>Panel Awal Musim — Musim {currentSeason.seasonYear}</span>
+              <span>
+                {t('nutritionist.panel.title', { season: currentSeason.seasonYear })}
+              </span>
             </h2>
             <p className="text-xs text-[var(--app-text-muted)] mt-0.5 break-words">
-              Syarat: usia pemain (acuan <strong className="text-[var(--app-text)] tabular-nums">{formatBirthDateDisplay(ageReferenceDate)}</strong>) masuk rentang slot terbuka &amp; sudah berada di klub minimal 1 musim (<code className="text-[var(--app-text-secondary)]">Musim bergabung &lt; {currentSeason.seasonYear}</code>).
+              {t('nutritionist.panel.criteriaPrefix')}
+              <strong className="text-[var(--app-text)] tabular-nums">
+                {formatBirthDateDisplay(ageReferenceDate, t)}
+              </strong>
+              {t('nutritionist.panel.criteriaSuffix')}
+              <code className="text-[var(--app-text-secondary)]">
+                {t('nutritionist.panel.criteriaJoined', {
+                  season: currentSeason.seasonYear,
+                })}
+              </code>
+              ).
             </p>
           </div>
 
@@ -1499,12 +1574,14 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
             {copiedText ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="text-emerald-600 dark:text-emerald-400">Berhasil Disalin!</span>
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  {t('nutritionist.panel.copied')}
+                </span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                <span>Salin sebagai teks</span>
+                <span>{t('nutritionist.panel.copyAsText')}</span>
               </>
             )}
           </AppButton>
@@ -1512,7 +1589,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
 
         {/* Catatan bahwa aplikasi hanya mencatat & menghitung */}
         <AppAlert tone="info" icon={<Info className="w-4 h-4 shrink-0" />}>
-          Aplikasi hanya mencatat dan menghitung. Bonus Nutritionist tidak mengubah data pemain secara otomatis—terapkan secara manual di game lalu centang status di bawah.
+          {t('nutritionist.panel.info')}
         </AppAlert>
 
         {/* Peringatan jika perubahan slot memengaruhi pemain "Sudah diterapkan" */}
@@ -1523,10 +1600,12 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   <h3 className="font-bold text-amber-800 dark:text-amber-300 break-words">
-                    Perubahan slot memengaruhi {appliedWarnings.length} pemain yang sudah ditandai &ldquo;Sudah diterapkan di game&rdquo;
+                    {t('nutritionist.panel.warningsTitle', {
+                      count: appliedWarnings.length,
+                    })}
                   </h3>
                   <p className="text-amber-800/80 dark:text-amber-200/80 mt-0.5 break-words">
-                    Slot atau nilai bonus yang berlaku untuk pemain berikut baru saja berubah setelah Anda menandai mereka sebagai sudah diterapkan:
+                    {t('nutritionist.panel.warningsDescription')}
                   </p>
                 </div>
               </div>
@@ -1534,7 +1613,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 type="button"
                 onClick={() => setAppliedWarnings([])}
                 className="text-amber-700 dark:text-amber-300 hover:opacity-75 p-1 cursor-pointer shrink-0"
-                title="Tutup peringatan"
+                title={t('nutritionist.panel.closeWarning')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1562,7 +1641,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 size="sm"
                 onClick={handleUncheckAffectedPlayers}
               >
-                Batalkan Centang &ldquo;Sudah diterapkan&rdquo; untuk Pemain Terdampak
+                {t('nutritionist.panel.uncheckAffected')}
               </AppButton>
               <AppButton
                 type="button"
@@ -1570,7 +1649,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 size="sm"
                 onClick={() => setAppliedWarnings([])}
               >
-                Biarkan Saja
+                {t('nutritionist.panel.leaveAsIs')}
               </AppButton>
             </div>
           </div>
@@ -1584,7 +1663,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               type="text"
               value={seasonSearch}
               onChange={(e) => setSeasonSearch(e.target.value)}
-              placeholder="Cari pemain, slot, atau bonus..."
+              placeholder={t('nutritionist.panel.searchPlaceholder')}
               className={`${APP_INPUT_CLS} pl-8`}
             />
           </div>
@@ -1596,10 +1675,10 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
             >
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
-                  { key: 'ALL', label: 'Semua', count: players.length },
-                  { key: 'FIRST_TEAM', label: 'Skuad Utama', count: players.filter((p) => p.category === 'FIRST_TEAM').length },
-                  { key: 'U21', label: 'U21', count: players.filter((p) => p.category === 'U21').length },
-                  { key: 'ACADEMY', label: 'Akademi', count: players.filter((p) => p.category === 'ACADEMY').length },
+                  { key: 'ALL', label: t('nutritionist.panel.filterAll'), count: players.length },
+                  { key: 'FIRST_TEAM', label: t('nutritionist.category.firstTeam'), count: players.filter((p) => p.category === 'FIRST_TEAM').length },
+                  { key: 'U21', label: t('nutritionist.category.u21'), count: players.filter((p) => p.category === 'U21').length },
+                  { key: 'ACADEMY', label: t('nutritionist.category.academy'), count: players.filter((p) => p.category === 'ACADEMY').length },
                 ].map((tab) => (
                   <button
                     key={tab.key}
@@ -1645,10 +1724,12 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
             icon={<Users className="w-7 h-7" />}
             title={
               players.length === 0
-                ? `Belum ada pemain pada Musim ${currentSeason.seasonYear}.`
-                : 'Belum ada pemain yang cocok.'
+                ? t('nutritionist.panel.emptyNoPlayers', {
+                    season: currentSeason.seasonYear,
+                  })
+                : t('nutritionist.panel.emptyNoMatch')
             }
-            description="Lengkapi data tanggal lahir (atau usia manual) dan musim bergabung pemain atau ubah filter pencarian."
+            description={t('nutritionist.panel.emptyDescription')}
           />
         ) : (
           <>
@@ -1687,8 +1768,12 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                               {p.position}
                             </span>
                             <span>{getCategoryLabel(p.category)}</span>
-                            <span>· {row.resolvedAge} th</span>
-                            <span>· Gabung {p.joinedSeason}</span>
+                            <span>
+                              · {t('nutritionist.panel.yearsShort', { age: row.resolvedAge ?? '' })}
+                            </span>
+                            <span>
+                              · {t('nutritionist.panel.joinedLabel', { season: p.joinedSeason ?? '' })}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1702,7 +1787,9 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                           className="w-4 h-4 rounded accent-emerald-500 cursor-pointer disabled:opacity-30"
                         />
                         <span className="text-[11px] text-[var(--app-text-secondary)]">
-                          {row.isApplied ? 'Sudah' : 'Terapkan'}
+                          {row.isApplied
+                            ? t('nutritionist.panel.appliedShort')
+                            : t('nutritionist.panel.apply')}
                         </span>
                       </label>
                     </div>
@@ -1710,15 +1797,18 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       {!row.atClubOneSeason ? (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
-                          Belum 1 musim
+                          {t('nutritionist.panel.lessThanOneSeason')}
                         </span>
                       ) : row.applicableSlot ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 tabular-nums">
-                          Slot {row.applicableSlot.slotNumber} • {row.applicableSlot.name}
+                          {t('nutritionist.panel.slotBadge', {
+                            number: row.applicableSlot.slotNumber,
+                            name: row.applicableSlot.name,
+                          })}
                         </span>
                       ) : (
                         <span className="text-[var(--app-text-muted)] italic text-[11px]">
-                          Tidak ada slot terbuka yang cocok
+                          {t('nutritionist.panel.noMatchingSlot')}
                         </span>
                       )}
                     </div>
@@ -1745,12 +1835,22 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               <table className="w-full text-left text-xs">
                 <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border-b border-[var(--app-border)] uppercase tracking-wider text-[10px]">
                   <tr>
-                    <th className={nutriCell}>Nama Pemain</th>
-                    {seasonCols.isVisible('age') && <th className={nutriCellTight}>Usia</th>}
-                    {seasonCols.isVisible('joined') && <th className={nutriCellTight}>Musim Bergabung</th>}
-                    {seasonCols.isVisible('slot') && <th className={nutriCellTight}>Slot yang Berlaku</th>}
-                    {seasonCols.isVisible('bonuses') && <th className={nutriCell}>Bonus yang Harus Diterapkan</th>}
-                    <th className={`${nutriCell} text-center`}>Sudah diterapkan di game</th>
+                    <th className={nutriCell}>{t('nutritionist.columns.player')}</th>
+                    {seasonCols.isVisible('age') && (
+                      <th className={nutriCellTight}>{t('nutritionist.columns.age')}</th>
+                    )}
+                    {seasonCols.isVisible('joined') && (
+                      <th className={nutriCellTight}>{t('nutritionist.columns.joinedSeason')}</th>
+                    )}
+                    {seasonCols.isVisible('slot') && (
+                      <th className={nutriCellTight}>{t('nutritionist.columns.applicableSlot')}</th>
+                    )}
+                    {seasonCols.isVisible('bonuses') && (
+                      <th className={nutriCell}>{t('nutritionist.panel.bonusesToApply')}</th>
+                    )}
+                    <th className={`${nutriCell} text-center`}>
+                      {t('nutritionist.panel.tableAppliedHeader')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--app-border)] text-[var(--app-text-secondary)]">
@@ -1793,16 +1893,23 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                           <td className={`${nutriCellTight} font-medium tabular-nums`}>
                             {row.ageSource === 'BIRTH_DATE' && row.birthDate ? (
                               <span
-                                title={`Tanggal lahir: ${formatBirthDateDisplay(row.birthDate)} (${row.birthDate})`}
+                                title={t('nutritionist.panel.birthDateTitle', {
+                                  date: formatBirthDateDisplay(row.birthDate, t),
+                                  iso: row.birthDate,
+                                })}
                                 className="cursor-help border-b border-dotted border-[var(--app-border)]"
                               >
-                                {row.resolvedAge} th
+                                {t('nutritionist.panel.yearsShort', { age: row.resolvedAge ?? '' })}
                               </span>
                             ) : (
                               <div className="inline-flex items-center gap-1.5 flex-wrap">
-                                <span>{row.resolvedAge} th</span>
+                                <span>
+                                  {t('nutritionist.panel.yearsShort', {
+                                    age: row.resolvedAge ?? '',
+                                  })}
+                                </span>
                                 <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border border-[var(--app-border)]">
-                                  usia manual
+                                  {t('nutritionist.panel.manualAge')}
                                 </span>
                               </div>
                             )}
@@ -1818,14 +1925,19 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                         {seasonCols.isVisible('slot') && (
                           <td className={nutriCellTight}>
                             {!row.atClubOneSeason ? (
-                              <StatusBadge tone="warning">Belum 1 musim</StatusBadge>
+                              <StatusBadge tone="warning">
+                                {t('nutritionist.panel.lessThanOneSeason')}
+                              </StatusBadge>
                             ) : row.applicableSlot ? (
                               <StatusBadge tone="success">
-                                Slot {row.applicableSlot.slotNumber} • {row.applicableSlot.name}
+                                {t('nutritionist.panel.slotBadge', {
+                                  number: row.applicableSlot.slotNumber,
+                                  name: row.applicableSlot.name,
+                                })}
                               </StatusBadge>
                             ) : (
                               <span className="text-[var(--app-text-muted)] italic text-[11px]">
-                                Tidak ada slot terbuka yang cocok
+                                {t('nutritionist.panel.noMatchingSlot')}
                               </span>
                             )}
                           </td>
@@ -1862,8 +1974,8 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                             onChange={() => handleTogglePlayerApplied(p.id)}
                             title={
                               canApply
-                                ? 'Centang jika bonus sudah diterapkan di game'
-                                : 'Tidak ada bonus yang berlaku untuk diterapkan'
+                                ? t('nutritionist.panel.checkboxAppliedTitle')
+                                : t('nutritionist.panel.checkboxDisabledTitle')
                             }
                             className="w-4 h-4 rounded accent-emerald-500 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                           />
@@ -1880,7 +1992,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               visibleCount={visibleReadyRows.length}
               step={20}
               onLoadMore={() => setReadyVisibleCount((prev) => prev + 20)}
-              itemLabel="pemain"
+              itemLabel={t('nutritionist.panel.itemPlayers')}
             />
           </>
         )}
@@ -1892,11 +2004,13 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <h3 className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-                  Perlu data ({evaluatedPlayers.needsDataRows.length} pemain tidak dihitung)
+                  {t('nutritionist.panel.needsDataTitle', {
+                    count: evaluatedPlayers.needsDataRows.length,
+                  })}
                 </h3>
               </div>
               <span className="text-[11px] text-[var(--app-text-muted)]">
-                Isi Tanggal Lahir dan Musim Bergabung agar masuk perhitungan Nutritionist
+                {t('nutritionist.panel.needsDataHint')}
               </span>
             </div>
 
@@ -1904,8 +2018,8 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               {evaluatedPlayers.needsDataRows.map((row) => {
                 const p = row.player;
                 const missingParts: string[] = [];
-                if (!row.hasAge) missingParts.push('tanggal lahir kosong (usia kosong)');
-                if (!row.hasJoinedSeason) missingParts.push('musim bergabung kosong');
+                if (!row.hasAge) missingParts.push(t('nutritionist.panel.missingBirthDate'));
+                if (!row.hasJoinedSeason) missingParts.push(t('nutritionist.panel.missingJoined'));
 
                 return (
                   <div
@@ -1923,11 +2037,14 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                           allSeasons={seasons}
                         />
                         <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[10px] font-bold shrink-0">
-                          Perlu data
+                          {t('nutritionist.panel.needsDataBadge')}
                         </span>
                       </div>
                       <div className="text-[11px] text-[var(--app-text-muted)] mt-0.5 break-words">
-                        {getCategoryLabel(p.category)} • Perlu data: {missingParts.join(', ')}
+                        {t('nutritionist.panel.missingSummary', {
+                          category: getCategoryLabel(p.category),
+                          missing: missingParts.join(', '),
+                        })}
                       </div>
                     </div>
 
@@ -1938,7 +2055,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                       onClick={() => onEditPlayer(p)}
                       className="shrink-0"
                     >
-                      Lengkapi
+                      {t('nutritionist.panel.complete')}
                     </AppButton>
                   </div>
                 );
@@ -1956,10 +2073,10 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           <div>
             <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider flex items-center gap-2">
               <History className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
-              <span>Riwayat Pembukaan Slot</span>
+              <span>{t('nutritionist.history.title')}</span>
             </h2>
             <p className="text-xs text-[var(--app-text-muted)] mt-0.5">
-              Menyimpan biaya dan bonus persis saat slot dibuka. Perubahan harga atau bonus slot tidak mengubah riwayat lama.
+              {t('nutritionist.history.description')}
             </p>
           </div>
 
@@ -1987,17 +2104,19 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                   setConfirmState({
                     isOpen: true,
                     type: 'CANCEL_LAST_UNLOCK',
-                    title: 'Batalkan Pembukaan Slot Terakhir?',
-                    message: `Pembukaan terakhir untuk Slot ${last.slotNumber} (${last.slotName}, biaya ${formatEuro(
-                      last.costPaid
-                    )}) akan dibatalkan dan dihapus dari riwayat.`,
-                    confirmLabel: 'Batalkan Pembukaan',
+                    title: t('nutritionist.history.cancelLastTitle'),
+                    message: t('nutritionist.history.cancelLastMessage', {
+                      number: last.slotNumber,
+                      name: last.slotName,
+                      cost: formatEuro(last.costPaid),
+                    }),
+                    confirmLabel: t('nutritionist.history.cancelLastConfirm'),
                     isDestructive: true,
                   });
                 }}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Batalkan Pembukaan Terakhir</span>
+                <span>{t('nutritionist.history.cancelLastButton')}</span>
               </AppButton>
             )}
           </div>
@@ -2006,8 +2125,8 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
         {unlockHistoryList.length === 0 ? (
           <AppEmptyState
             icon={<History className="w-7 h-7" />}
-            title="Belum ada slot Nutritionist yang dibuka."
-            description="Riwayat pembukaan akan muncul di sini setiap kali Anda membuka slot kelompok umur."
+            title={t('nutritionist.history.emptyTitle')}
+            description={t('nutritionist.history.emptyDescription')}
           />
         ) : (
           <>
@@ -2022,15 +2141,17 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-bold text-sm text-[var(--app-text)] truncate">
-                        Slot #{rec.slotNumber} • {rec.slotName}
+                        {t('nutritionist.panel.slotBadge', {
+                          number: rec.slotNumber,
+                          name: rec.slotName,
+                        })}
                       </div>
                       <div className="text-[11px] text-[var(--app-text-muted)] tabular-nums mt-0.5">
-                        Musim {rec.seasonYear || '-'} ·{' '}
-                        {new Date(rec.unlockedAt).toLocaleDateString('id-ID', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
+                        {t('nutritionist.history.seasonLabel', {
+                          season: rec.seasonYear || '-',
+                        })}{' '}
+                        ·{' '}
+                        {formatDate(rec.unlockedAt)}
                       </div>
                     </div>
                     <span className="font-mono font-bold text-xs text-amber-700 dark:text-amber-300 tabular-nums shrink-0">
@@ -2041,8 +2162,8 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <StatusBadge tone={rec.method === 'WORLD_TOUR_TOKEN' ? 'info' : 'neutral'}>
                       {rec.method === 'WORLD_TOUR_TOKEN'
-                        ? 'Token World Tour (Gratis)'
-                        : 'Bayar Euro (€)'}
+                        ? t('nutritionist.history.methodToken')
+                        : t('nutritionist.history.methodPaid')}
                     </StatusBadge>
                     {rec.bonusesSnapshot.map((b) => (
                       <span
@@ -2062,19 +2183,32 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               <table className="w-full text-left text-xs">
                 <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border-b border-[var(--app-border)] uppercase tracking-wider text-[10px]">
                   <tr>
-                    <th className={nutriCell}>Slot Saat Dibuka</th>
-                    {unlockCols.isVisible('cost') && <th className={nutriCellTight}>Biaya Dibayar</th>}
-                    {unlockCols.isVisible('bonuses') && <th className={nutriCell}>Bonus Saat Itu</th>}
-                    {unlockCols.isVisible('method') && <th className={nutriCellTight}>Cara Buka</th>}
-                    {unlockCols.isVisible('season') && <th className={nutriCellTight}>Musim</th>}
-                    {unlockCols.isVisible('date') && <th className={nutriCell}>Tanggal</th>}
+                    <th className={nutriCell}>{t('nutritionist.columns.slotAtUnlock')}</th>
+                    {unlockCols.isVisible('cost') && (
+                      <th className={nutriCellTight}>{t('nutritionist.columns.costPaid')}</th>
+                    )}
+                    {unlockCols.isVisible('bonuses') && (
+                      <th className={nutriCell}>{t('nutritionist.columns.bonusesThen')}</th>
+                    )}
+                    {unlockCols.isVisible('method') && (
+                      <th className={nutriCellTight}>{t('nutritionist.columns.method')}</th>
+                    )}
+                    {unlockCols.isVisible('season') && (
+                      <th className={nutriCellTight}>{t('nutritionist.columns.season')}</th>
+                    )}
+                    {unlockCols.isVisible('date') && (
+                      <th className={nutriCell}>{t('nutritionist.columns.date')}</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--app-border)] text-[var(--app-text-secondary)]">
                   {visibleUnlockHistory.map((rec) => (
                     <tr key={rec.id} className="hover:bg-[var(--app-surface-hover)] transition-colors">
                       <td className={`${nutriCell} font-bold text-[var(--app-text)] tabular-nums`}>
-                        Slot #{rec.slotNumber} • {rec.slotName}
+                        {t('nutritionist.panel.slotBadge', {
+                          number: rec.slotNumber,
+                          name: rec.slotName,
+                        })}
                       </td>
                       {unlockCols.isVisible('cost') && (
                         <td className={`${nutriCellTight} font-mono font-bold text-amber-700 dark:text-amber-300 tabular-nums`}>
@@ -2099,8 +2233,8 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                         <td className={nutriCellTight}>
                           <StatusBadge tone={rec.method === 'WORLD_TOUR_TOKEN' ? 'info' : 'neutral'}>
                             {rec.method === 'WORLD_TOUR_TOKEN'
-                              ? 'Token World Tour (Gratis)'
-                              : 'Bayar Euro (€)'}
+                              ? t('nutritionist.history.methodToken')
+                              : t('nutritionist.history.methodPaid')}
                           </StatusBadge>
                         </td>
                       )}
@@ -2109,11 +2243,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                       )}
                       {unlockCols.isVisible('date') && (
                         <td className={`${nutriCell} text-[var(--app-text-muted)] tabular-nums`}>
-                          {new Date(rec.unlockedAt).toLocaleDateString('id-ID', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
+                          {formatDate(rec.unlockedAt)}
                         </td>
                       )}
                     </tr>
@@ -2127,7 +2257,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               visibleCount={visibleUnlockHistory.length}
               step={20}
               onLoadMore={() => setHistoryVisibleCount((prev) => prev + 20)}
-              itemLabel="riwayat"
+              itemLabel={t('nutritionist.history.itemHistory')}
             />
           </>
         )}
@@ -2141,8 +2271,11 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
         onClose={() => setIsSlotModalOpen(false)}
         title={
           editingSlot
-            ? `Edit Slot #${editingSlot.slotNumber}: ${editingSlot.name}`
-            : `Tambah Slot Baru (#${sortedSlots.length + 1})`
+            ? t('nutritionist.modal.editTitle', {
+                number: editingSlot.slotNumber,
+                name: editingSlot.name,
+              })
+            : t('nutritionist.modal.addTitle', { number: sortedSlots.length + 1 })
         }
         icon={<Edit2 className="w-4 h-4" />}
         maxWidthClass="max-w-xl"
@@ -2159,16 +2292,15 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                     isOpen: true,
                     type: 'RESET_SINGLE_SLOT',
                     targetSlot: editingSlot,
-                    title: `Kembalikan "${editingSlot.name}" ke Nilai Awal?`,
-                    message:
-                      'Seluruh isian slot ini akan dikembalikan ke nilai bawaan awal.',
-                    confirmLabel: 'Kembalikan Nilai Awal',
+                    title: t('nutritionist.view.resetSlotTitle', { name: editingSlot.name }),
+                    message: t('nutritionist.modal.resetFormMessage'),
+                    confirmLabel: t('nutritionist.view.resetSlotConfirm'),
                     isDestructive: false,
                   })
                 }
               >
                 <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
-                <span>Kembalikan ke nilai awal</span>
+                <span>{t('nutritionist.modal.resetToInitial')}</span>
               </AppButton>
             ) : (
               <span />
@@ -2181,7 +2313,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 size="md"
                 onClick={() => setIsSlotModalOpen(false)}
               >
-                Batal
+                {t('common.cancel')}
               </AppButton>
               <AppButton
                 type="submit"
@@ -2191,7 +2323,9 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 disabled={saving}
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{saving ? 'Menyimpan...' : 'Simpan Slot'}</span>
+                <span>
+                  {saving ? t('common.saving') : t('nutritionist.modal.saveSlot')}
+                </span>
               </AppButton>
             </div>
           </div>
@@ -2207,13 +2341,13 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           {/* Nama Kelompok Umur */}
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Nama Kelompok Umur: *
+              {t('nutritionist.modal.ageGroupName')}
             </label>
             <input
               type="text"
               value={slotNameInput}
               onChange={(e) => setSlotNameInput(e.target.value)}
-              placeholder="Contoh: U18, U21, atau Semua pemain"
+              placeholder={t('nutritionist.modal.ageGroupPlaceholder')}
               className={APP_INPUT_CLS}
               required
             />
@@ -2223,7 +2357,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Batas Usia Minimum (Opsional):
+                {t('nutritionist.modal.minAgeLabel')}
               </label>
               <input
                 type="number"
@@ -2232,13 +2366,13 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 max="99"
                 value={slotMinAgeInput}
                 onChange={(e) => setSlotMinAgeInput(e.target.value)}
-                placeholder="Kosong = tanpa batas bawah"
+                placeholder={t('nutritionist.modal.minAgePlaceholder')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Batas Usia Maksimum (Opsional):
+                {t('nutritionist.modal.maxAgeLabel')}
               </label>
               <input
                 type="number"
@@ -2247,7 +2381,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 max="99"
                 value={slotMaxAgeInput}
                 onChange={(e) => setSlotMaxAgeInput(e.target.value)}
-                placeholder="Kosong = semua pemain"
+                placeholder={t('nutritionist.modal.maxAgePlaceholder')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
             </div>
@@ -2257,7 +2391,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Biaya Buka (€): *
+                {t('nutritionist.modal.unlockCostLabel')}
               </label>
               <input
                 type="number"
@@ -2265,7 +2399,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 min="0"
                 value={slotUnlockCostInput}
                 onChange={(e) => setSlotUnlockCostInput(e.target.value)}
-                placeholder="Contoh: 100000"
+                placeholder={t('nutritionist.modal.unlockCostPlaceholder')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
                 required
               />
@@ -2273,7 +2407,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Biaya Berkala € (Opsional):
+                {t('nutritionist.modal.recurringCostLabel')}
               </label>
               <input
                 type="number"
@@ -2281,14 +2415,14 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 min="0"
                 value={slotRecurringCostInput}
                 onChange={(e) => setSlotRecurringCostInput(e.target.value)}
-                placeholder="Kosong = tidak ada"
+                placeholder={t('nutritionist.modal.recurringCostPlaceholder')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Periode Biaya Berkala:
+                {t('nutritionist.modal.recurringPeriodLabel')}
               </label>
               <select
                 value={slotRecurringPeriodInput}
@@ -2297,8 +2431,8 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 }
                 className={APP_SELECT_CLS}
               >
-                <option value="MONTHLY">Bulanan</option>
-                <option value="YEARLY">Tahunan</option>
+                <option value="MONTHLY">{t('nutritionist.modal.monthly')}</option>
+                <option value="YEARLY">{t('nutritionist.modal.yearly')}</option>
               </select>
             </div>
           </div>
@@ -2307,7 +2441,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
           <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)]/70 border border-[var(--app-border)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider">
-                Daftar Bonus Atribut
+                {t('nutritionist.modal.bonusList')}
               </label>
               <AppButton
                 type="button"
@@ -2316,7 +2450,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                 onClick={handleAddBonusRow}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Tambah Bonus</span>
+                <span>{t('nutritionist.modal.addBonus')}</span>
               </AppButton>
             </div>
 
@@ -2328,7 +2462,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
 
             {slotBonusesInput.length === 0 ? (
               <p className="text-xs text-[var(--app-text-muted)] italic">
-                Belum ada bonus atribut. Klik &ldquo;Tambah Bonus&rdquo; untuk menambahkan.
+                {t('nutritionist.modal.emptyBonuses')}
               </p>
             ) : (
               <div className="space-y-2">
@@ -2341,7 +2475,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                       onChange={(e) =>
                         handleUpdateBonusRow(b.id, 'attribute', e.target.value)
                       }
-                      placeholder="Ketik / pilih atribut (misal: Potential)"
+                      placeholder={t('nutritionist.modal.attributePlaceholder')}
                       className={`${APP_INPUT_CLS} flex-1`}
                     />
                     <input
@@ -2358,7 +2492,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
                       type="button"
                       onClick={() => handleRemoveBonusRow(b.id)}
                       className="p-2 text-[var(--app-text-muted)] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer shrink-0"
-                      title="Hapus baris bonus"
+                      title={t('nutritionist.modal.deleteBonusRow')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -2378,8 +2512,11 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
         onClose={() => setSlotToUnlock(null)}
         title={
           slotToUnlock
-            ? `Buka Slot #${slotToUnlock.slotNumber}: ${slotToUnlock.name}?`
-            : 'Buka Slot'
+            ? t('nutritionist.modal.unlockTitle', {
+                number: slotToUnlock.slotNumber,
+                name: slotToUnlock.name,
+              })
+            : t('nutritionist.modal.unlockFallbackTitle')
         }
         icon={<Unlock className="w-4 h-4" />}
         maxWidthClass="max-w-md"
@@ -2392,7 +2529,7 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               size="md"
               onClick={() => setSlotToUnlock(null)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -2401,7 +2538,11 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               disabled={saving}
               onClick={handleConfirmUnlockSlot}
             >
-              <span>{saving ? 'Membuka...' : 'Konfirmasi & Buka Slot'}</span>
+              <span>
+                {saving
+                  ? t('nutritionist.modal.unlocking')
+                  : t('nutritionist.modal.confirmUnlock')}
+              </span>
             </AppButton>
           </div>
         }
@@ -2409,7 +2550,8 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
         {slotToUnlock && (
           <div className="space-y-4">
             <p className="text-xs text-[var(--app-text-secondary)] leading-relaxed">
-              {formatAgeRange(slotToUnlock.minAge, slotToUnlock.maxAge)} • Bonus:{' '}
+              {formatAgeRange(t, slotToUnlock.minAge, slotToUnlock.maxAge)} •{' '}
+              {t('nutritionist.modal.bonusLabel')}{' '}
               <strong className="text-emerald-700 dark:text-emerald-300">
                 {formatBonusList(slotToUnlock.bonuses)}
               </strong>
@@ -2425,18 +2567,22 @@ export const NutritionistView: React.FC<NutritionistViewProps> = ({
               />
               <div className="text-xs">
                 <span className="font-bold text-sky-700 dark:text-sky-300 block">
-                  Dibuka lewat token World Tour (gratis)
+                  {t('nutritionist.modal.tokenTitle')}
                 </span>
                 <span className="text-[11px] text-[var(--app-text-muted)]">
-                  Biaya pembukaan dicatat sebagai €0 pada riwayat pengeluaran.
+                  {t('nutritionist.modal.tokenHint')}
                 </span>
               </div>
             </label>
 
             <div className="p-3 rounded-xl bg-[var(--app-surface-2)]/70 border border-[var(--app-border)] flex items-center justify-between text-xs tabular-nums">
-              <span className="text-[var(--app-text-muted)]">Biaya dicatat ke riwayat:</span>
+              <span className="text-[var(--app-text-muted)]">
+                {t('nutritionist.modal.recordedCost')}
+              </span>
               <span className="font-mono font-extrabold text-amber-700 dark:text-amber-300 text-sm">
-                {unlockViaWorldTourToken ? '€0 (Gratis)' : formatEuro(slotToUnlock.unlockCost)}
+                {unlockViaWorldTourToken
+                  ? t('nutritionist.modal.freeZero')
+                  : formatEuro(slotToUnlock.unlockCost)}
               </span>
             </div>
           </div>
