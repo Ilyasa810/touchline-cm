@@ -16,6 +16,7 @@ import {
   getLevelConfig,
   resolveAffiliateStatus,
 } from '../utils/affiliateClubs';
+import { useT } from '../context/LanguageContext';
 import { DatePicker } from './DatePicker';
 import {
   APP_CARD_CLS,
@@ -65,6 +66,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
   currentSeasonYear,
   currentGameDate,
 }) => {
+  const t = useT();
   const [sourceMode, setSourceMode] = useState<AffiliateSource>('MANUAL');
   const [selectedSaveId, setSelectedSaveId] = useState<string>('');
   const [legacySeasonsManaged, setLegacySeasonsManaged] = useState<string>('1');
@@ -225,6 +227,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
         impression: legacyImpression,
       },
       settings.legacyFormula,
+      t,
       settings.relationshipMin,
       settings.relationshipMax
     );
@@ -236,6 +239,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
     settings.legacyFormula,
     settings.relationshipMin,
     settings.relationshipMax,
+    t,
   ]);
 
   const isLegacyTooLow =
@@ -309,12 +313,12 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
     setErrorMsg(null);
 
     if (!clubName.trim()) {
-      setErrorMsg('Nama klub wajib diisi.');
+      setErrorMsg(t('affiliate.form.errorClubName'));
       return;
     }
 
     if (periodMode === 'DATES' && startDate && endDate && endDate < startDate) {
-      setErrorMsg('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
+      setErrorMsg(t('affiliate.form.errorEndDate'));
       return;
     }
 
@@ -470,12 +474,12 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
       }
       title={
         editingClub
-          ? `Edit Afiliasi: ${editingClub.clubName}`
+          ? t('affiliate.form.editTitle', { club: editingClub.clubName })
           : prefilledOffer
-          ? 'Sesuaikan Tawaran Afiliasi'
-          : 'Ajukan Afiliasi Baru'
+          ? t('affiliate.form.adjustOfferTitle')
+          : t('affiliate.form.proposeTitle')
       }
-      subtitle="Data kemitraan klub lintas musim"
+      subtitle={t('affiliate.form.subtitle')}
       footer={
         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2">
           <AppButton
@@ -485,7 +489,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('common.cancel')}
           </AppButton>
           <AppButton
             type="submit"
@@ -495,11 +499,15 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
             className="w-full sm:w-auto"
           >
             {saving ? (
-              <span>Menyimpan...</span>
+              <span>{t('common.saving')}</span>
             ) : (
               <>
                 <Check className="w-4 h-4" />
-                <span>{editingClub ? 'Simpan Perubahan' : 'Simpan Afiliasi'}</span>
+                <span>
+                  {editingClub
+                    ? t('affiliate.form.saveChanges')
+                    : t('affiliate.form.saveAffiliate')}
+                </span>
               </>
             )}
           </AppButton>
@@ -513,11 +521,11 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
           </AppAlert>
         )}
 
-        {/* Mode Sumber (Manual vs Klub dari save lain) saat membuat baru bukan dari tawaran acak */}
+        {/* Source Mode (Manual vs Club from another save) when creating new, not from a random offer */}
         {!editingClub && !prefilledOffer && (
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Sumber Klub
+              {t('affiliate.form.sourceLabel')}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
@@ -530,7 +538,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                 }`}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Input Manual</span>
+                <span>{t('affiliate.form.manualInput')}</span>
               </button>
               <button
                 type="button"
@@ -547,33 +555,33 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                 }`}
               >
                 <History className="w-3.5 h-3.5" />
-                <span>Klub dari save lain</span>
+                <span>{t('affiliate.form.otherSaveClub')}</span>
               </button>
             </div>
           </div>
         )}
 
-        {/* Panel Khusus Klub dari Save Lain */}
+        {/* Club from Another Save Panel */}
         {sourceMode === 'OTHER_SAVE' && (
           <div className="p-4 rounded-xl bg-[var(--club-secondary-soft)] border border-[var(--club-secondary-border)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-[var(--app-text)]">
-                Pilih Klub dari Save Lain di Akun Anda
+                {t('affiliate.form.otherSaveTitle')}
               </span>
               <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
-                {otherSaves.length} save lain tersedia
+                {t('affiliate.form.otherSaveCount', { count: otherSaves.length })}
               </span>
             </div>
 
             {otherSaves.length === 0 ? (
               <p className="text-xs text-amber-700 dark:text-amber-300">
-                Belum ada save lain di akun ini. Buat save lain terlebih dahulu atau gunakan Input Manual.
+                {t('affiliate.form.noOtherSaves')}
               </p>
             ) : (
               <>
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Save Asal
+                    {t('affiliate.form.sourceSave')}
                   </label>
                   <select
                     value={selectedSaveId}
@@ -581,10 +589,15 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                     disabled={Boolean(editingClub)}
                     className={`${APP_SELECT_CLS} w-full disabled:opacity-60`}
                   >
-                    <option value="">-- Pilih save --</option>
+                    <option value="">{t('affiliate.form.selectSave')}</option>
                     {otherSaves.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.club} ({s.league}) — Save &quot;{s.name}&quot; [{s.gameEdition}]
+                        {t('affiliate.form.saveOption', {
+                          club: s.club,
+                          league: s.league,
+                          save: s.name,
+                          edition: s.gameEdition,
+                        })}
                       </option>
                     ))}
                   </select>
@@ -593,7 +606,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                      Lama menangani (musim)
+                      {t('affiliate.form.seasonsManaged')}
                     </label>
                     <input
                       type="number"
@@ -606,7 +619,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                      Jumlah gelar
+                      {t('affiliate.form.trophies')}
                     </label>
                     <input
                       type="number"
@@ -619,7 +632,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                      Kesan akhir
+                      {t('affiliate.form.impression')}
                     </label>
                     <select
                       value={legacyImpression}
@@ -628,9 +641,21 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                       }
                       className={`${APP_SELECT_CLS} w-full`}
                     >
-                      <option value="GOOD">Baik (+{settings.legacyFormula.impressionGoodBonus})</option>
-                      <option value="NEUTRAL">Netral ({settings.legacyFormula.impressionNeutralBonus})</option>
-                      <option value="BAD">Buruk ({settings.legacyFormula.impressionBadPenalty})</option>
+                      <option value="GOOD">
+                        {t('affiliate.form.impressionGoodOption', {
+                          value: settings.legacyFormula.impressionGoodBonus,
+                        })}
+                      </option>
+                      <option value="NEUTRAL">
+                        {t('affiliate.form.impressionNeutralOption', {
+                          value: settings.legacyFormula.impressionNeutralBonus,
+                        })}
+                      </option>
+                      <option value="BAD">
+                        {t('affiliate.form.impressionBadOption', {
+                          value: settings.legacyFormula.impressionBadPenalty,
+                        })}
+                      </option>
                     </select>
                   </div>
                 </div>
@@ -644,7 +669,9 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold">Hubungan Awal Terhitung:</span>
+                      <span className="font-semibold">
+                        {t('affiliate.form.initialRelationship')}
+                      </span>
                       <span
                         className={`font-bold text-sm tabular-nums ${
                           isLegacyTooLow
@@ -662,7 +689,11 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                       <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-1.5 flex items-start gap-1.5 font-medium">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <span>
-                          Di bawah batas hubungan minimal aktif ({settings.minRelationshipForActive}). Klub ini akan berstatus <strong>Tidak tersedia</strong> dan tidak dapat diaktifkan.
+                          {t('affiliate.form.belowMinWarning', {
+                            min: settings.minRelationshipForActive,
+                          })}{' '}
+                          <strong>{t('affiliate.form.belowMinWarningStrong')}</strong>{' '}
+                          {t('affiliate.form.belowMinWarningAfter')}
                         </span>
                       </p>
                     )}
@@ -676,7 +707,8 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
         {/* Nama Klub + Saran */}
         <div className="relative">
           <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-            Nama Klub <span className="text-[var(--club-accent-text)]">*</span>
+            {t('affiliate.form.clubNameLabel')}{' '}
+            <span className="text-[var(--club-accent-text)]">*</span>
           </label>
           <input
             type="text"
@@ -687,14 +719,14 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
               setClubName(e.target.value);
               setShowSuggestions(true);
             }}
-            placeholder="Ketik bebas nama klub (misal: Girona FC, Lommel SK)..."
+            placeholder={t('affiliate.form.clubNamePlaceholder')}
             className={APP_INPUT_CLS}
             required
           />
           {showSuggestions && filteredSuggestions.length > 0 && (
             <div className="absolute z-30 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl bg-[var(--app-surface)] border border-[var(--app-border-strong)] shadow-[var(--app-shadow-lg)] divide-y divide-[var(--app-border)]">
               <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] bg-[var(--app-surface-2)]">
-                Saran dari daftar &quot;Klub yang tersedia di game&quot;
+                {t('affiliate.form.suggestionsHeader')}
               </div>
               {filteredSuggestions.map((item, idx) => (
                 <button
@@ -713,7 +745,8 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                     {item.club}
                   </span>
                   <span className="text-[11px] text-[var(--app-text-muted)] truncate">
-                    {[item.league, item.country].filter(Boolean).join(' · ') || 'Klub tersedia'}
+                    {[item.league, item.country].filter(Boolean).join(' · ') ||
+                      t('affiliate.form.availableClub')}
                   </span>
                 </button>
               ))}
@@ -725,25 +758,31 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Liga <span className="text-[var(--app-text-muted)] font-normal">(Opsional)</span>
+              {t('affiliate.form.leagueLabel')}{' '}
+              <span className="text-[var(--app-text-muted)] font-normal">
+                {t('affiliate.form.optional')}
+              </span>
             </label>
             <input
               type="text"
               value={league}
               onChange={(e) => setLeague(e.target.value)}
-              placeholder="Contoh: LALIGA HYPERMOTION"
+              placeholder={t('affiliate.form.leaguePlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Negara <span className="text-[var(--app-text-muted)] font-normal">(Opsional)</span>
+              {t('affiliate.form.countryLabel')}{' '}
+              <span className="text-[var(--app-text-muted)] font-normal">
+                {t('affiliate.form.optional')}
+              </span>
             </label>
             <input
               type="text"
               value={country}
               onChange={(e) => setCountry(e.target.value)}
-              placeholder="Contoh: Spanyol, Belgia"
+              placeholder={t('affiliate.form.countryPlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>
@@ -753,7 +792,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Jenis Kemitraan
+              {t('affiliate.form.partnershipType')}
             </label>
             <select
               value={partnershipTypeId}
@@ -770,7 +809,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-              <span>Persetujuan Owner</span>
+              <span>{t('affiliate.form.ownerApproval')}</span>
             </label>
             {settings.allowManualApproval ? (
               <>
@@ -782,29 +821,29 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                   }
                   className={`${APP_SELECT_CLS} w-full disabled:opacity-60`}
                 >
-                  <option value="PENDING">Menunggu</option>
-                  <option value="APPROVED">Disetujui (Aktif)</option>
-                  <option value="REJECTED">Ditolak</option>
+                  <option value="PENDING">{t('affiliate.form.ownerPending')}</option>
+                  <option value="APPROVED">{t('affiliate.form.ownerApprovedActive')}</option>
+                  <option value="REJECTED">{t('affiliate.form.ownerRejected')}</option>
                 </select>
                 <p className="text-[11px] text-[var(--app-text-muted)] mt-1">
-                  Mode manual aktif. Pilihan selain Menunggu akan dicatat di riwayat persetujuan.
+                  {t('affiliate.form.manualModeHelp')}
                 </p>
               </>
             ) : (
               <div className="w-full min-h-[44px] sm:min-h-[40px] bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl px-3 py-2 text-xs text-[var(--app-text)]">
                 <span className="font-semibold text-amber-700 dark:text-amber-300 block">
                   {isLegacyTooLow
-                    ? 'Tidak tersedia (Ditolak)'
+                    ? t('affiliate.form.unavailableRejected')
                     : editingClub
                     ? editingClub.ownerApproval === 'APPROVED'
-                      ? 'Disetujui'
+                      ? t('affiliate.form.approved')
                       : editingClub.ownerApproval === 'REJECTED'
-                      ? 'Ditolak'
-                      : 'Menunggu persetujuan'
-                    : 'Menunggu persetujuan'}
+                      ? t('affiliate.form.rejected')
+                      : t('affiliate.form.pendingApproval')
+                    : t('affiliate.form.pendingApproval')}
                 </span>
                 <span className="text-[11px] text-[var(--app-text-muted)] block mt-0.5">
-                  Keputusan diproses lewat tombol &quot;Minta Persetujuan Owner&quot; di kartu afiliasi.
+                  {t('affiliate.form.approvalHelp')}
                 </span>
               </div>
             )}
@@ -816,7 +855,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-[var(--app-text)] flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-              <span>Periode Kemitraan</span>
+              <span>{t('affiliate.form.period')}</span>
             </span>
             <div className="inline-flex rounded-xl bg-[var(--app-surface)] p-0.5 border border-[var(--app-border)]">
               <button
@@ -828,7 +867,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                     : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
                 }`}
               >
-                Tanggal Mulai &amp; Selesai
+                {t('affiliate.form.startEndDates')}
               </button>
               <button
                 type="button"
@@ -839,7 +878,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                     : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
                 }`}
               >
-                Jumlah Musim
+                {t('affiliate.form.seasonCount')}
               </button>
             </div>
           </div>
@@ -848,19 +887,19 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Tanggal Mulai
+                  {t('affiliate.form.startDate')}
                 </label>
                 <DatePicker
                   value={startDate}
                   onChange={setStartDate}
                   clearable={true}
                   size="sm"
-                  label="Tanggal Mulai Kemitraan"
+                  label={t('affiliate.form.startDatePicker')}
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Tanggal Selesai
+                  {t('affiliate.form.endDate')}
                 </label>
                 <DatePicker
                   value={endDate}
@@ -868,7 +907,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                   clearable={true}
                   minDate={startDate || undefined}
                   size="sm"
-                  label="Tanggal Selesai Kemitraan"
+                  label={t('affiliate.form.endDatePicker')}
                 />
               </div>
             </div>
@@ -876,7 +915,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Jumlah Musim
+                  {t('affiliate.form.durationSeasons')}
                 </label>
                 <input
                   type="number"
@@ -890,13 +929,13 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Mulai Musim
+                  {t('affiliate.form.startSeason')}
                 </label>
                 <input
                   type="text"
                   value={startSeasonYear}
                   onChange={(e) => setStartSeasonYear(e.target.value)}
-                  placeholder="Contoh: 26/27"
+                  placeholder={t('affiliate.form.startSeasonPlaceholder')}
                   className={`${APP_INPUT_CLS} tabular-nums`}
                 />
               </div>
@@ -908,7 +947,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Biaya Tahunan (€)
+              {t('affiliate.form.annualFee')}
             </label>
             <input
               type="number"
@@ -921,7 +960,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Level Kemitraan (1–5)
+              {t('affiliate.form.level')}
             </label>
             <select
               value={level}
@@ -932,7 +971,11 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                 const cfg = getLevelConfig(l, settings.levelConfigs);
                 return (
                   <option key={l} value={l}>
-                    Level {l} (Diskon {cfg.discountPercent}%, Kuota {cfg.loanQuotaPerSeason})
+                    {t('affiliate.form.levelOption', {
+                      level: l,
+                      discount: cfg.discountPercent,
+                      quota: cfg.loanQuotaPerSeason,
+                    })}
                   </option>
                 );
               })}
@@ -940,7 +983,10 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Meter Hubungan ({settings.relationshipMin}–{settings.relationshipMax})
+              {t('affiliate.form.relationshipMeter', {
+                min: settings.relationshipMin,
+                max: settings.relationshipMax,
+              })}
             </label>
             <input
               type="number"
@@ -963,16 +1009,16 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
         <div className={`${APP_CARD_CLS} p-4 bg-[var(--app-surface-2)]/60 space-y-2.5`}>
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="text-xs font-semibold text-[var(--app-text)]">
-              Penyesuaian Manfaat Khusus Klub (Opsional)
+              {t('affiliate.form.overrideTitle')}
             </span>
             <span className="text-[11px] text-[var(--app-text-muted)]">
-              Kosongkan untuk pakai bawaan Level {level}
+              {t('affiliate.form.overrideHint', { level })}
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                Diskon Pembelian (%)
+                {t('affiliate.form.overrideDiscount')}
               </label>
               <input
                 type="number"
@@ -981,13 +1027,15 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                 max={100}
                 value={overrideDiscount}
                 onChange={(e) => setOverrideDiscount(e.target.value)}
-                placeholder={`Bawaan: ${activeLevelConfig.discountPercent}%`}
+                placeholder={t('affiliate.form.overrideDiscountPlaceholder', {
+                  value: activeLevelConfig.discountPercent,
+                })}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
             </div>
             <div>
               <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                Kuota Pinjaman / Musim
+                {t('affiliate.form.overrideQuota')}
               </label>
               <input
                 type="number"
@@ -995,13 +1043,15 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                 min={0}
                 value={overrideQuota}
                 onChange={(e) => setOverrideQuota(e.target.value)}
-                placeholder={`Bawaan: ${activeLevelConfig.loanQuotaPerSeason}`}
+                placeholder={t('affiliate.form.overrideQuotaPlaceholder', {
+                  value: activeLevelConfig.loanQuotaPerSeason,
+                })}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
             </div>
             <div>
               <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                Jatah Scouting
+                {t('affiliate.form.overrideScouting')}
               </label>
               <input
                 type="number"
@@ -1009,7 +1059,9 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                 min={0}
                 value={overrideScouting}
                 onChange={(e) => setOverrideScouting(e.target.value)}
-                placeholder={`Bawaan: ${activeLevelConfig.scoutingAllowance}`}
+                placeholder={t('affiliate.form.overrideQuotaPlaceholder', {
+                  value: activeLevelConfig.scoutingAllowance,
+                })}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
             </div>
@@ -1020,7 +1072,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
         <div className="space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <label className="text-xs font-bold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">
-              Hak ({rights.length})
+              {t('affiliate.form.rights', { count: rights.length })}
             </label>
             <div className="flex flex-wrap items-center gap-1.5">
               <select
@@ -1041,7 +1093,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                 onClick={handleAddRight}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Tambah Hak</span>
+                <span>{t('affiliate.form.addRight')}</span>
               </AppButton>
             </div>
           </div>
@@ -1066,7 +1118,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                         )
                       )
                     }
-                    placeholder="Nilai (misal 15%, 3 slot)"
+                    placeholder={t('affiliate.form.valuePlaceholder')}
                     className={`${APP_INPUT_CLS} sm:col-span-4 text-xs`}
                   />
                   <input
@@ -1079,7 +1131,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                         )
                       )
                     }
-                    placeholder="Catatan opsional"
+                    placeholder={t('affiliate.form.notesPlaceholder')}
                     className={`${APP_INPUT_CLS} sm:col-span-3 text-xs`}
                   />
                   <div className="sm:col-span-1 flex justify-end">
@@ -1088,7 +1140,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                       onClick={() =>
                         setRights((prev) => prev.filter((x) => x.id !== r.id))
                       }
-                      aria-label="Hapus hak"
+                      aria-label={t('affiliate.form.removeRight')}
                       className="min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1104,7 +1156,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
         <div className="space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <label className="text-xs font-bold text-amber-700 dark:text-amber-300 uppercase tracking-wider">
-              Kewajiban &amp; Klausul ({obligations.length})
+              {t('affiliate.form.obligations', { count: obligations.length })}
             </label>
             <div className="flex flex-wrap items-center gap-1.5">
               <select
@@ -1125,7 +1177,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                 onClick={handleAddObligation}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Tambah Kewajiban</span>
+                <span>{t('affiliate.form.addObligation')}</span>
               </AppButton>
             </div>
           </div>
@@ -1150,7 +1202,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                         )
                       )
                     }
-                    placeholder="Nilai (misal 2, 60%, U23)"
+                    placeholder={t('affiliate.form.obligationValuePlaceholder')}
                     className={`${APP_INPUT_CLS} sm:col-span-4 text-xs`}
                   />
                   <input
@@ -1163,7 +1215,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                         )
                       )
                     }
-                    placeholder="Catatan opsional"
+                    placeholder={t('affiliate.form.notesPlaceholder')}
                     className={`${APP_INPUT_CLS} sm:col-span-3 text-xs`}
                   />
                   <div className="sm:col-span-1 flex justify-end">
@@ -1172,7 +1224,7 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
                       onClick={() =>
                         setObligations((prev) => prev.filter((x) => x.id !== o.id))
                       }
-                      aria-label="Hapus kewajiban"
+                      aria-label={t('affiliate.form.removeObligation')}
                       className="min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1187,13 +1239,16 @@ export const AffiliateFormModal: React.FC<AffiliateFormModalProps> = ({
         {/* Catatan */}
         <div>
           <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-            Catatan <span className="text-[var(--app-text-muted)] font-normal">(Opsional)</span>
+            {t('affiliate.form.notes')}{' '}
+            <span className="text-[var(--app-text-muted)] font-normal">
+              {t('affiliate.form.optional')}
+            </span>
           </label>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
-            placeholder="Catatan tambahan kemitraan..."
+            placeholder={t('affiliate.form.notesPlaceholder2')}
             className={`${APP_TEXTAREA_CLS} resize-none`}
           />
         </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   AffiliateApprovalConditionEffectType,
   AffiliateApprovalConditionItem,
@@ -15,6 +15,7 @@ import {
   DEFAULT_AFFILIATE_REASON_BANK,
 } from '../types';
 import { UNCERTAINTY_LEVEL_META } from '../utils/affiliateClubs';
+import { useT } from '../context/LanguageContext';
 import {
   APP_CARD_CLS,
   APP_INPUT_CLS,
@@ -42,58 +43,42 @@ interface AffiliateSettingsPanelProps {
   onClose: () => void;
 }
 
-const CONDITION_EFFECT_LABELS: Record<
+const CONDITION_EFFECT_LABEL_KEYS: Record<
   AffiliateApprovalConditionEffectType,
   string
 > = {
-  PROBATION_ONE_SEASON: 'Masa percobaan 1 musim',
-  LOAN_QUOTA_MINUS_1: 'Kuota pinjaman -1',
-  ANNUAL_FEE_PLUS_20_PCT: 'Biaya tahunan +20%',
-  MIN_RELATIONSHIP_PLUS_10: 'Hubungan min. +10',
-  SEASON_REPORT_REQUIRED: 'Wajib laporan prestasi tiap musim',
-  MAX_ONE_YOUTH_LOAN: 'Maks. 1 pinjaman pemain muda/musim',
-  CUSTOM: 'Catatan syarat saja',
+  PROBATION_ONE_SEASON: 'affiliate.conditionEffect.probation',
+  LOAN_QUOTA_MINUS_1: 'affiliate.conditionEffect.loanMinus',
+  ANNUAL_FEE_PLUS_20_PCT: 'affiliate.conditionEffect.feePlus',
+  MIN_RELATIONSHIP_PLUS_10: 'affiliate.conditionEffect.minRelPlus',
+  SEASON_REPORT_REQUIRED: 'affiliate.conditionEffect.seasonReport',
+  MAX_ONE_YOUTH_LOAN: 'affiliate.conditionEffect.maxYouthLoan',
+  CUSTOM: 'affiliate.conditionEffect.custom',
 };
-
-const PROB_TABLE_COLUMNS: ColumnDef[] = [
-  { id: 'band', label: 'Pita Skor Akhir', locked: true },
-  { id: 'approved', label: 'Disetujui (%)' },
-  { id: 'approvedWithConditions', label: 'Dengan Syarat (%)' },
-  { id: 'deferred', label: 'Ditunda (%)' },
-  { id: 'rejected', label: 'Ditolak (%)' },
-  { id: 'total', label: 'Total', locked: true },
-];
-
-const LEVEL_TABLE_COLUMNS: ColumnDef[] = [
-  { id: 'level', label: 'Level', locked: true },
-  { id: 'discount', label: 'Diskon Pembelian (%)' },
-  { id: 'quota', label: 'Kuota Pinjaman / Musim' },
-  { id: 'scouting', label: 'Jatah Scouting' },
-];
 
 const REASON_GROUP_META: {
   key: 'positive' | 'neutral' | 'negative';
-  label: string;
+  labelKey: string;
   accentClass: string;
-  placeholder: string;
+  placeholderKey: string;
 }[] = [
   {
     key: 'positive',
-    label: 'Alasan Positif (Disetujui)',
+    labelKey: 'affiliate.settings.reasonPositive',
     accentClass: 'text-emerald-700 dark:text-emerald-300',
-    placeholder: 'Tambah alasan positif...',
+    placeholderKey: 'affiliate.settings.reasonPositivePlaceholder',
   },
   {
     key: 'neutral',
-    label: 'Alasan Netral (Ditunda)',
+    labelKey: 'affiliate.settings.reasonNeutral',
     accentClass: 'text-amber-700 dark:text-amber-300',
-    placeholder: 'Tambah alasan netral...',
+    placeholderKey: 'affiliate.settings.reasonNeutralPlaceholder',
   },
   {
     key: 'negative',
-    label: 'Alasan Negatif (Ditolak)',
+    labelKey: 'affiliate.settings.reasonNegative',
     accentClass: 'text-rose-700 dark:text-rose-300',
-    placeholder: 'Tambah alasan negatif...',
+    placeholderKey: 'affiliate.settings.reasonNegativePlaceholder',
   },
 ];
 
@@ -102,6 +87,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
   onSaveSettings,
   onClose,
 }) => {
+  const t = useT();
   const [draft, setDraft] = useState<AffiliateClubsSettings>(() =>
     JSON.parse(JSON.stringify(settings))
   );
@@ -126,8 +112,30 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const probCols = useColumnVisibility('aff_settings_prob', PROB_TABLE_COLUMNS);
-  const levelCols = useColumnVisibility('aff_settings_level', LEVEL_TABLE_COLUMNS);
+  const probTableColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'band', label: t('affiliate.settings.bandColumn'), locked: true },
+      { id: 'approved', label: t('affiliate.settings.approvedPct') },
+      { id: 'approvedWithConditions', label: t('affiliate.settings.conditionsPct') },
+      { id: 'deferred', label: t('affiliate.settings.deferredPct') },
+      { id: 'rejected', label: t('affiliate.settings.rejectedPct') },
+      { id: 'total', label: t('affiliate.settings.total'), locked: true },
+    ],
+    [t]
+  );
+
+  const levelTableColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'level', label: t('affiliate.settings.level'), locked: true },
+      { id: 'discount', label: t('affiliate.settings.discount') },
+      { id: 'quota', label: t('affiliate.settings.quota') },
+      { id: 'scouting', label: t('affiliate.settings.scouting') },
+    ],
+    [t]
+  );
+
+  const probCols = useColumnVisibility('aff_settings_prob', probTableColumns);
+  const levelCols = useColumnVisibility('aff_settings_level', levelTableColumns);
 
   useEffect(() => {
     setDraft(JSON.parse(JSON.stringify(settings)));
@@ -189,35 +197,29 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
     setSettingsError(null);
     if (weightsTotal !== 100) {
       setSettingsError(
-        `Total bobot 5 faktor persetujuan owner harus tepat 100% (saat ini ${weightsTotal}%).`
+        t('affiliate.settings.errorWeights', { value: weightsTotal })
       );
       return;
     }
     if (draft.approvalLotteryMinScore > draft.approvalDirectMinScore) {
-      setSettingsError(
-        'Batas skor minimal pita Menengah tidak boleh lebih besar dari batas pita Tinggi.'
-      );
+      setSettingsError(t('affiliate.settings.errorBands'));
       return;
     }
     if (draft.approvalFeeHeavyThreshold < draft.approvalFeeLightThreshold) {
-      setSettingsError(
-        'Batas biaya tahunan berat tidak boleh lebih kecil dari batas ringan.'
-      );
+      setSettingsError(t('affiliate.settings.errorFee'));
       return;
     }
     if (draft.reapplyCooldownMaxMonths < draft.reapplyCooldownMinMonths) {
-      setSettingsError(
-        'Jeda maksimal ajukan ulang tidak boleh lebih kecil dari jeda minimal.'
-      );
+      setSettingsError(t('affiliate.settings.errorCooldown'));
       return;
     }
 
     for (const lvl of ['LOW', 'MEDIUM', 'HIGH'] as AffiliateUncertaintyLevel[]) {
-      const t = probTables[lvl];
-      const checks: { bandName: string; row: AffiliateProbabilityBandRow }[] = [
-        { bandName: 'Skor Tinggi', row: t.high },
-        { bandName: 'Skor Menengah', row: t.mid },
-        { bandName: 'Skor Rendah', row: t.low },
+      const table = probTables[lvl];
+      const checks: { bandKey: string; row: AffiliateProbabilityBandRow }[] = [
+        { bandKey: 'affiliate.settings.bandScoreHigh', row: table.high },
+        { bandKey: 'affiliate.settings.bandScoreMid', row: table.mid },
+        { bandKey: 'affiliate.settings.bandScoreLow', row: table.low },
       ];
       for (const c of checks) {
         const sum =
@@ -227,7 +229,11 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           c.row.rejected;
         if (sum !== 100) {
           setSettingsError(
-            `Total peluang pada tingkat ${UNCERTAINTY_LEVEL_META[lvl].label} (${c.bandName}) harus tepat 100% (saat ini ${sum}%).`
+            t('affiliate.settings.errorRowSum', {
+              level: t(UNCERTAINTY_LEVEL_META[lvl].labelKey),
+              band: t(c.bandKey),
+              sum,
+            })
           );
           return;
         }
@@ -259,7 +265,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
         <div className="flex items-center gap-2">
           <Settings className="w-4 h-4 text-[var(--club-accent-text)]" />
           <h3 className="text-sm sm:text-base font-bold text-[var(--app-text)]">
-            Pengaturan Klub Afiliasi
+            {t('affiliate.settings.title')}
           </h3>
         </div>
         <div className="flex items-center gap-2">
@@ -270,12 +276,12 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
             onClick={handleResetDefaults}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Bawaan</span>
+            <span>{t('affiliate.settings.reset')}</span>
           </AppButton>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup pengaturan"
+            aria-label={t('affiliate.settings.close')}
             className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -286,12 +292,12 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
       {/* 1. Kapasitas, Ambang Kepercayaan & Hubungan */}
       <div className="space-y-3">
         <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--club-accent-text)]">
-          Kapasitas, Kepercayaan Owner &amp; Ambang Hubungan
+          {t('affiliate.settings.capacityHeader')}
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Jumlah slot afiliasi maksimal
+              {t('affiliate.settings.maxSlots')}
             </label>
             <input
               type="number"
@@ -309,7 +315,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Kepercayaan owner minimal (0 = mati)
+              {t('affiliate.settings.minTrust')}
             </label>
             <input
               type="number"
@@ -327,7 +333,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Hubungan minimal agar aktif
+              {t('affiliate.settings.minRelActive')}
             </label>
             <input
               type="number"
@@ -344,7 +350,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Hubungan awal bawaan
+              {t('affiliate.settings.defaultRel')}
             </label>
             <input
               type="number"
@@ -361,7 +367,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Skala hubungan minimal
+              {t('affiliate.settings.relMin')}
             </label>
             <input
               type="number"
@@ -378,7 +384,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Skala hubungan maksimal
+              {t('affiliate.settings.relMax')}
             </label>
             <input
               type="number"
@@ -395,7 +401,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Ambang saran naik level
+              {t('affiliate.settings.upgradeThreshold')}
             </label>
             <input
               type="number"
@@ -412,7 +418,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Ambang saran turun level
+              {t('affiliate.settings.downgradeThreshold')}
             </label>
             <input
               type="number"
@@ -437,10 +443,10 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
             <ShieldCheck className="w-4 h-4 text-[var(--club-accent-text)] shrink-0 mt-0.5" />
             <div className="min-w-0">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--club-accent-text)]">
-                Sistem Persetujuan Owner Otomatis
+                {t('affiliate.settings.autoApprovalHeader')}
               </h4>
               <p className="text-xs text-[var(--app-text-muted)] break-words">
-                Atur bobot 5 faktor (total 100%), pita skor, syarat undian, jeda pengajuan ulang, dan sakelar keputusan manual.
+                {t('affiliate.settings.autoApprovalDesc')}
               </p>
             </div>
           </div>
@@ -455,7 +461,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               className="w-4 h-4 rounded border-[var(--app-border-strong)] accent-[var(--club-primary)]"
             />
             <span className="text-xs font-semibold text-[var(--app-text)]">
-              Izinkan keputusan manual
+              {t('affiliate.settings.allowManual')}
             </span>
           </label>
         </div>
@@ -463,7 +469,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
         {/* Tingkat Ketidakpastian */}
         <div className="p-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] space-y-2">
           <span className="text-xs font-bold text-[var(--app-text)] block">
-            Tingkat ketidakpastian (mengatur suasana hati owner &amp; tabel peluang)
+            {t('affiliate.settings.uncertaintyHeader')}
           </span>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {(['LOW', 'MEDIUM', 'HIGH'] as AffiliateUncertaintyLevel[]).map((lvl) => {
@@ -484,13 +490,15 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-bold text-[var(--app-text)]">{meta.label}</span>
+                    <span className="text-xs font-bold text-[var(--app-text)]">
+                      {t(meta.labelKey)}
+                    </span>
                     <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[var(--app-surface)] border border-[var(--app-border)] tabular-nums">
-                      Hati ±{meta.moodRange}
+                      {t('affiliate.settings.moodBadge', { value: meta.moodRange })}
                     </span>
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] mt-1 leading-snug break-words">
-                    {meta.description}
+                    {t(meta.descriptionKey)}
                   </p>
                 </button>
               );
@@ -502,7 +510,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-[var(--app-text)]">
-              Bobot 5 Faktor Skor Dasar (%)
+              {t('affiliate.settings.weightsHeader')}
             </span>
             <span
               className={`text-xs font-bold px-2.5 py-0.5 rounded-full border tabular-nums ${
@@ -511,13 +519,14 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                   : 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300'
               }`}
             >
-              Total Bobot: {weightsTotal}% {weightsTotal !== 100 ? '(harus 100%)' : ''}
+              {t('affiliate.settings.weightsTotal', { value: weightsTotal })}{' '}
+              {weightsTotal !== 100 ? t('affiliate.settings.weightsMust') : ''}
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             <div>
               <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                Kepercayaan owner
+                {t('affiliate.settings.weightTrust')}
               </label>
               <input
                 type="number"
@@ -539,7 +548,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
             </div>
             <div>
               <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                Rekam jejak objektif
+                {t('affiliate.settings.weightTrack')}
               </label>
               <input
                 type="number"
@@ -561,7 +570,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
             </div>
             <div>
               <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                Hubungan klub
+                {t('affiliate.settings.weightRel')}
               </label>
               <input
                 type="number"
@@ -583,7 +592,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
             </div>
             <div>
               <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                Biaya tahunan
+                {t('affiliate.settings.weightFee')}
               </label>
               <input
                 type="number"
@@ -605,7 +614,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
             </div>
             <div>
               <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-                Jumlah afiliasi aktif
+                {t('affiliate.settings.weightActive')}
               </label>
               <input
                 type="number"
@@ -632,7 +641,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
             <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-              Biaya tahunan ringan (nilai 100) (€)
+              {t('affiliate.settings.feeLight')}
             </label>
             <input
               type="number"
@@ -650,7 +659,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-              Biaya tahunan berat (nilai 0) (€)
+              {t('affiliate.settings.feeHeavy')}
             </label>
             <input
               type="number"
@@ -668,7 +677,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-              Batas minimal pita Tinggi
+              {t('affiliate.settings.highMin')}
             </label>
             <input
               type="number"
@@ -687,7 +696,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           </div>
           <div>
             <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-              Batas minimal pita Menengah
+              {t('affiliate.settings.midMin')}
             </label>
             <input
               type="number"
@@ -704,12 +713,18 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               className={`${APP_INPUT_CLS} tabular-nums`}
             />
             <span className="text-[11px] text-[var(--app-text-muted)] block mt-0.5 tabular-nums">
-              Menengah: {draft.approvalLotteryMinScore}–{Math.max(draft.approvalLotteryMinScore, draft.approvalDirectMinScore - 1)} · Rendah: &lt; {draft.approvalLotteryMinScore}
+              {t('affiliate.settings.bandHint', {
+                mid: draft.approvalLotteryMinScore,
+                midMax: Math.max(
+                  draft.approvalLotteryMinScore,
+                  draft.approvalDirectMinScore - 1
+                ),
+              })}
             </span>
           </div>
           <div>
             <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-              Jeda acak jika ditolak (bulan min – maks)
+              {t('affiliate.settings.cooldown')}
             </label>
             <div className="grid grid-cols-2 gap-1.5">
               <input
@@ -723,7 +738,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                     reapplyCooldownMinMonths: Math.max(0, Math.floor(Number(e.target.value) || 0)),
                   }))
                 }
-                placeholder="Min"
+                placeholder={t('affiliate.settings.cooldownMinPlaceholder')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
               <input
@@ -737,14 +752,14 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                     reapplyCooldownMaxMonths: Math.max(0, Math.floor(Number(e.target.value) || 0)),
                   }))
                 }
-                placeholder="Maks"
+                placeholder={t('affiliate.settings.cooldownMaxPlaceholder')}
                 className={`${APP_INPUT_CLS} tabular-nums`}
               />
             </div>
           </div>
           <div>
             <label className="block text-xs text-[var(--app-text-secondary)] mb-1">
-              Atau kenaikan kepercayaan owner (+poin)
+              {t('affiliate.settings.trustGain')}
             </label>
             <input
               type="number"
@@ -767,18 +782,19 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h5 className="text-xs font-bold text-[var(--club-accent-text)]">
-                Tabel Peluang Keputusan per Pita Skor Akhir (%)
+                {t('affiliate.settings.probTableHeader')}
               </h5>
               <p className="text-[11px] text-[var(--app-text-muted)]">
-                Setiap baris harus berjumlah 100%. Tingkat aktif saat ini:{' '}
-                <strong className="text-[var(--app-text)]">
-                  {UNCERTAINTY_LEVEL_META[draft.uncertaintyLevel || 'HIGH'].label}
-                </strong>.
+                {t('affiliate.settings.probTableDesc', {
+                  level: t(
+                    UNCERTAINTY_LEVEL_META[draft.uncertaintyLevel || 'HIGH'].labelKey
+                  ),
+                })}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <ColumnVisibilityControl
-                columns={PROB_TABLE_COLUMNS}
+                columns={probTableColumns}
                 isVisible={probCols.isVisible}
                 onToggle={probCols.toggleColumn}
                 onReset={probCols.resetColumns}
@@ -796,7 +812,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                         : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
                     }`}
                   >
-                    {UNCERTAINTY_LEVEL_META[lvl].label}
+                    {t(UNCERTAINTY_LEVEL_META[lvl].labelKey)}
                   </button>
                 ))}
               </div>
@@ -807,18 +823,25 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
             const probBands = [
               {
                 band: 'high' as const,
-                label: `Tinggi (≥ ${draft.approvalDirectMinScore})`,
+                label: t('affiliate.settings.bandHigh', {
+                  value: draft.approvalDirectMinScore,
+                }),
               },
               {
                 band: 'mid' as const,
-                label: `Menengah (${draft.approvalLotteryMinScore}–${Math.max(
-                  draft.approvalLotteryMinScore,
-                  draft.approvalDirectMinScore - 1
-                )})`,
+                label: t('affiliate.settings.bandMid', {
+                  min: draft.approvalLotteryMinScore,
+                  max: Math.max(
+                    draft.approvalLotteryMinScore,
+                    draft.approvalDirectMinScore - 1
+                  ),
+                }),
               },
               {
                 band: 'low' as const,
-                label: `Rendah (< ${draft.approvalLotteryMinScore})`,
+                label: t('affiliate.settings.bandLow', {
+                  value: draft.approvalLotteryMinScore,
+                }),
               },
             ];
             return (
@@ -846,16 +869,19 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                                 : 'text-rose-700 dark:text-rose-300'
                             }`}
                           >
-                            Total: {rowSum}%
+                            {t('affiliate.settings.totalValue', { value: rowSum })}
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           {(
                             [
-                              { field: 'approved', title: 'Disetujui (%)' },
-                              { field: 'approvedWithConditions', title: 'Dengan Syarat (%)' },
-                              { field: 'deferred', title: 'Ditunda (%)' },
-                              { field: 'rejected', title: 'Ditolak (%)' },
+                              { field: 'approved', title: t('affiliate.settings.approvedPct') },
+                              {
+                                field: 'approvedWithConditions',
+                                title: t('affiliate.settings.conditionsPct'),
+                              },
+                              { field: 'deferred', title: t('affiliate.settings.deferredPct') },
+                              { field: 'rejected', title: t('affiliate.settings.rejectedPct') },
                             ] as { field: keyof AffiliateProbabilityBandRow; title: string }[]
                           ).map(({ field, title }) => (
                             <div key={field}>
@@ -891,20 +917,22 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                   <table className="w-full text-left text-xs">
                     <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] text-[11px] border-b border-[var(--app-border)]">
                       <tr>
-                        <th className="py-2.5 px-3">Pita Skor Akhir</th>
+                        <th className="py-2.5 px-3">{t('affiliate.settings.bandColumn')}</th>
                         {probCols.isVisible('approved') && (
-                          <th className="py-2.5 px-2">Disetujui (%)</th>
+                          <th className="py-2.5 px-2">{t('affiliate.settings.approvedPct')}</th>
                         )}
                         {probCols.isVisible('approvedWithConditions') && (
-                          <th className="py-2.5 px-2">Dengan Syarat (%)</th>
+                          <th className="py-2.5 px-2">{t('affiliate.settings.conditionsPct')}</th>
                         )}
                         {probCols.isVisible('deferred') && (
-                          <th className="py-2.5 px-2">Ditunda (%)</th>
+                          <th className="py-2.5 px-2">{t('affiliate.settings.deferredPct')}</th>
                         )}
                         {probCols.isVisible('rejected') && (
-                          <th className="py-2.5 px-2">Ditolak (%)</th>
+                          <th className="py-2.5 px-2">{t('affiliate.settings.rejectedPct')}</th>
                         )}
-                        <th className="py-2.5 px-3 text-right">Total</th>
+                        <th className="py-2.5 px-3 text-right">
+                          {t('affiliate.settings.total')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--app-border)]">
@@ -974,7 +1002,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
         {/* Katalog Syarat Persetujuan */}
         <div className="space-y-2 pt-1 border-t border-[var(--app-border)]">
           <h5 className="text-xs font-bold text-amber-700 dark:text-amber-300">
-            Katalog Syarat (Dipilih 1–2 acak saat lolos undian)
+            {t('affiliate.settings.conditionsCatalog')}
           </h5>
           <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
             {draft.approvalConditionsCatalog.map((cond: AffiliateApprovalConditionItem) => (
@@ -1015,11 +1043,11 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                   >
                     {(
                       Object.keys(
-                        CONDITION_EFFECT_LABELS
+                        CONDITION_EFFECT_LABEL_KEYS
                       ) as AffiliateApprovalConditionEffectType[]
                     ).map((eff) => (
                       <option key={eff} value={eff}>
-                        {CONDITION_EFFECT_LABELS[eff]}
+                        {t(CONDITION_EFFECT_LABEL_KEYS[eff])}
                       </option>
                     ))}
                   </select>
@@ -1033,7 +1061,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                         ),
                       }))
                     }
-                    aria-label="Hapus syarat"
+                    aria-label={t('affiliate.settings.removeCondition')}
                     className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -1047,7 +1075,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               type="text"
               value={newCondName}
               onChange={(e) => setNewCondName(e.target.value)}
-              placeholder="Tambah syarat baru..."
+              placeholder={t('affiliate.settings.conditionPlaceholder')}
               className={`${APP_INPUT_CLS} flex-1`}
             />
             <div className="flex items-center gap-1.5">
@@ -1060,11 +1088,11 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               >
                 {(
                   Object.keys(
-                    CONDITION_EFFECT_LABELS
+                    CONDITION_EFFECT_LABEL_KEYS
                   ) as AffiliateApprovalConditionEffectType[]
                 ).map((eff) => (
                   <option key={eff} value={eff}>
-                    {CONDITION_EFFECT_LABELS[eff]}
+                    {t(CONDITION_EFFECT_LABEL_KEYS[eff])}
                   </option>
                 ))}
               </select>
@@ -1089,7 +1117,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                 }}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Tambah</span>
+                <span>{t('affiliate.settings.add')}</span>
               </AppButton>
             </div>
           </div>
@@ -1098,7 +1126,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
         {/* Bank Kalimat Alasan Owner */}
         <div className="space-y-2.5 pt-2 border-t border-[var(--app-border)]">
           <h5 className="text-xs font-bold text-[var(--app-text)]">
-            Bank Alasan Owner (Dipilih acak sesuai kelompok hasil)
+            {t('affiliate.settings.reasonBank')}
           </h5>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
             {REASON_GROUP_META.map((grp) => {
@@ -1109,7 +1137,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                   className="p-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] space-y-2"
                 >
                   <span className={`text-xs font-bold block ${grp.accentClass}`}>
-                    {grp.label}
+                    {t(grp.labelKey)}
                   </span>
                   <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                     {list.map((txt, idx) => (
@@ -1150,7 +1178,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                               };
                             })
                           }
-                          aria-label="Hapus alasan"
+                          aria-label={t('affiliate.settings.removeReason')}
                           className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1168,7 +1196,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                           [grp.key]: e.target.value,
                         }))
                       }
-                      placeholder={grp.placeholder}
+                      placeholder={t(grp.placeholderKey)}
                       className="flex-1 min-w-0 min-h-[38px] bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-lg px-2.5 py-1 text-xs text-[var(--app-text)]"
                     />
                     <AppButton
@@ -1206,10 +1234,10 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--club-accent-text)]">
-            Tabel Level Kemitraan (1–5)
+            {t('affiliate.settings.levelTable')}
           </h4>
           <ColumnVisibilityControl
-            columns={LEVEL_TABLE_COLUMNS}
+            columns={levelTableColumns}
             isVisible={levelCols.isVisible}
             onToggle={levelCols.toggleColumn}
             onReset={levelCols.resetColumns}
@@ -1225,12 +1253,12 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2.5"
             >
               <div className="text-xs font-bold text-[var(--app-text)]">
-                Level {lc.level}
+                {t('affiliate.settings.levelValue', { level: lc.level })}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                    Diskon Pembelian (%)
+                    {t('affiliate.settings.discount')}
                   </label>
                   <input
                     type="number"
@@ -1246,7 +1274,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                    Kuota Pinjaman / Musim
+                    {t('affiliate.settings.quota')}
                   </label>
                   <input
                     type="number"
@@ -1265,7 +1293,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                    Jatah Scouting
+                    {t('affiliate.settings.scouting')}
                   </label>
                   <input
                     type="number"
@@ -1292,15 +1320,15 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           <table className="w-full text-left text-xs">
             <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border-b border-[var(--app-border)]">
               <tr>
-                <th className="py-2.5 px-3">Level</th>
+                <th className="py-2.5 px-3">{t('affiliate.settings.level')}</th>
                 {levelCols.isVisible('discount') && (
-                  <th className="py-2.5 px-3">Diskon Pembelian (%)</th>
+                  <th className="py-2.5 px-3">{t('affiliate.settings.discount')}</th>
                 )}
                 {levelCols.isVisible('quota') && (
-                  <th className="py-2.5 px-3">Kuota Pinjaman Keluar / Musim</th>
+                  <th className="py-2.5 px-3">{t('affiliate.settings.quotaOut')}</th>
                 )}
                 {levelCols.isVisible('scouting') && (
-                  <th className="py-2.5 px-3">Jatah Scouting</th>
+                  <th className="py-2.5 px-3">{t('affiliate.settings.scouting')}</th>
                 )}
               </tr>
             </thead>
@@ -1308,7 +1336,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               {draft.levelConfigs.map((lc) => (
                 <tr key={lc.level}>
                   <td className="py-2 px-3 font-bold text-[var(--app-text)]">
-                    Level {lc.level}
+                    {t('affiliate.settings.levelValue', { level: lc.level })}
                   </td>
                   {levelCols.isVisible('discount') && (
                     <td className="py-2 px-3">
@@ -1372,7 +1400,9 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Jenis Kemitraan */}
         <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)]/60 border border-[var(--app-border)] space-y-2.5">
-          <h5 className="text-xs font-bold text-[var(--app-text)]">Jenis Kemitraan</h5>
+          <h5 className="text-xs font-bold text-[var(--app-text)]">
+            {t('affiliate.settings.partnershipTypes')}
+          </h5>
           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
             {draft.partnershipTypes.map((pt: AffiliatePartnershipTypeItem) => (
               <div key={pt.id} className="flex items-center gap-1.5">
@@ -1398,7 +1428,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                       partnershipTypes: p.partnershipTypes.filter((x) => x.id !== pt.id),
                     }))
                   }
-                  aria-label="Hapus jenis kemitraan"
+                  aria-label={t('affiliate.settings.removeType')}
                   className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-rose-500 disabled:opacity-30 cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -1411,7 +1441,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               type="text"
               value={newPTypeName}
               onChange={(e) => setNewPTypeName(e.target.value)}
-              placeholder="Tambah jenis..."
+              placeholder={t('affiliate.settings.addType')}
               className="flex-1 min-w-0 min-h-[38px] bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2.5 py-1 text-xs text-[var(--app-text)]"
             />
             <AppButton
@@ -1437,7 +1467,9 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
 
         {/* Katalog Hak */}
         <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)]/60 border border-[var(--app-border)] space-y-2.5">
-          <h5 className="text-xs font-bold text-emerald-700 dark:text-emerald-300">Katalog Hak</h5>
+          <h5 className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+            {t('affiliate.settings.rightsCatalog')}
+          </h5>
           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
             {draft.rightsCatalog.map((r: AffiliateCatalogClauseItem) => (
               <div key={r.id} className="flex items-center gap-1.5">
@@ -1462,7 +1494,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                       rightsCatalog: p.rightsCatalog.filter((x) => x.id !== r.id),
                     }))
                   }
-                  aria-label="Hapus hak"
+                  aria-label={t('affiliate.settings.removeRight')}
                   className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -1475,7 +1507,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               type="text"
               value={newRightName}
               onChange={(e) => setNewRightName(e.target.value)}
-              placeholder="Tambah hak (mis. Laga uji coba)"
+              placeholder={t('affiliate.settings.addRight')}
               className="flex-1 min-w-0 min-h-[38px] bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2.5 py-1 text-xs text-[var(--app-text)]"
             />
             <AppButton
@@ -1501,7 +1533,9 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
 
         {/* Katalog Kewajiban */}
         <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)]/60 border border-[var(--app-border)] space-y-2.5">
-          <h5 className="text-xs font-bold text-amber-700 dark:text-amber-300">Katalog Kewajiban &amp; Klausul</h5>
+          <h5 className="text-xs font-bold text-amber-700 dark:text-amber-300">
+            {t('affiliate.settings.obligationsCatalog')}
+          </h5>
           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
             {draft.obligationsCatalog.map((o: AffiliateCatalogClauseItem) => (
               <div key={o.id} className="flex items-center gap-1.5">
@@ -1526,7 +1560,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                       obligationsCatalog: p.obligationsCatalog.filter((x) => x.id !== o.id),
                     }))
                   }
-                  aria-label="Hapus kewajiban"
+                  aria-label={t('affiliate.settings.removeObligation')}
                   className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -1539,7 +1573,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               type="text"
               value={newOblName}
               onChange={(e) => setNewOblName(e.target.value)}
-              placeholder="Tambah kewajiban..."
+              placeholder={t('affiliate.settings.addObligation')}
               className="flex-1 min-w-0 min-h-[38px] bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2.5 py-1 text-xs text-[var(--app-text)]"
             />
             <AppButton
@@ -1564,10 +1598,10 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
         </div>
       </div>
 
-      {/* 4. Daftar Peristiwa Hubungan */}
+      {/* 4. Relationship Event List */}
       <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)]/60 border border-[var(--app-border)] space-y-2.5">
         <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--club-accent-text)]">
-          Katalog Peristiwa Hubungan Klub
+          {t('affiliate.settings.eventsCatalog')}
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {draft.relationshipEvents.map((ev: AffiliateRelationshipEventItem) => (
@@ -1612,7 +1646,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
                     relationshipEvents: p.relationshipEvents.filter((x) => x.id !== ev.id),
                   }))
                 }
-                aria-label="Hapus peristiwa"
+                aria-label={t('affiliate.settings.removeEvent')}
                 className="min-w-[34px] min-h-[34px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -1625,7 +1659,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
             type="text"
             value={newEventName}
             onChange={(e) => setNewEventName(e.target.value)}
-            placeholder="Nama peristiwa baru..."
+            placeholder={t('affiliate.settings.newEventPlaceholder')}
             className={`${APP_INPUT_CLS} flex-1`}
           />
           <div className="flex items-center gap-2">
@@ -1635,7 +1669,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               value={newEventPoints}
               onChange={(e) => setNewEventPoints(e.target.value)}
               className="w-24 min-h-[44px] sm:min-h-[40px] bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--app-text)] text-center tabular-nums"
-              placeholder="Poin"
+              placeholder={t('affiliate.settings.pointsPlaceholder')}
             />
             <AppButton
               type="button"
@@ -1658,7 +1692,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               }}
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Peristiwa</span>
+              <span>{t('affiliate.settings.addEvent')}</span>
             </AppButton>
           </div>
         </div>
@@ -1668,11 +1702,11 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)]/60 border border-[var(--app-border)] space-y-2.5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
-            Batas Wajar Tawaran Acak
+            {t('affiliate.settings.offerBounds')}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Durasi Min (musim)</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.durationMin')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1691,7 +1725,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Durasi Maks (musim)</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.durationMax')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1710,7 +1744,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Biaya Tahunan Min (€)</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.feeMin')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1729,7 +1763,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Biaya Tahunan Maks (€)</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.feeMax')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1748,7 +1782,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Level Awal Min (1–5)</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.levelMin')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1768,7 +1802,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Level Awal Maks (1–5)</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.levelMax')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1788,7 +1822,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Jumlah Hak Min</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.rightsMin')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1807,7 +1841,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Jumlah Hak Maks</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.rightsMax')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1826,7 +1860,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Jumlah Kewajiban Min</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.obligationsMin')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1845,7 +1879,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Jumlah Kewajiban Maks</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.obligationsMax')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1868,11 +1902,11 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
 
         <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)]/60 border border-[var(--app-border)] space-y-2.5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--club-accent-text)]">
-            Rumus Hubungan Awal (Klub dari Save Lain)
+            {t('affiliate.settings.legacyFormula')}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Nilai Dasar</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.baseValue')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1890,7 +1924,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Per Musim</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.perSeason')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1908,7 +1942,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Per Gelar</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.perTrophy')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1926,7 +1960,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Kesan Baik</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.impressionGood')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1944,7 +1978,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Kesan Netral</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.impressionNeutral')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1962,7 +1996,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">Kesan Buruk</label>
+              <label className="block text-xs text-[var(--app-text-secondary)] mb-1">{t('affiliate.settings.impressionBad')}</label>
               <input
                 type="number"
                 inputMode="numeric"
@@ -1998,7 +2032,7 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           onClick={onClose}
           className="w-full sm:w-auto"
         >
-          Tutup
+          {t('common.close')}
         </AppButton>
         <AppButton
           type="button"
@@ -2008,7 +2042,9 @@ export const AffiliateSettingsPanel: React.FC<AffiliateSettingsPanelProps> = ({
           className="w-full sm:w-auto"
         >
           <Check className="w-4 h-4" />
-          <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+          <span>
+            {saving ? t('common.saving') : t('affiliate.settings.save')}
+          </span>
         </AppButton>
       </div>
     </div>

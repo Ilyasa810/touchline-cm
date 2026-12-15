@@ -14,6 +14,7 @@ import {
   formatAffiliateEuro,
   getEffectiveAffiliateBenefits,
 } from '../utils/affiliateClubs';
+import { useT } from '../context/LanguageContext';
 import { DatePicker } from './DatePicker';
 import {
   APP_CARD_CLS,
@@ -39,11 +40,11 @@ interface AffiliateTransactionModalProps {
   currentGameDate: string;
 }
 
-export const AFFILIATE_TX_TYPE_LABELS: Record<AffiliateTransactionType, string> = {
-  LOAN_OUT: 'Pinjam keluar',
-  LOAN_IN: 'Pinjam masuk',
-  SELL_TO_AFFILIATE: 'Jual ke afiliasi',
-  BUY_FROM_AFFILIATE: 'Beli dari afiliasi',
+export const AFFILIATE_TX_TYPE_LABEL_KEYS: Record<AffiliateTransactionType, string> = {
+  LOAN_OUT: 'affiliate.txType.loanOut',
+  LOAN_IN: 'affiliate.txType.loanIn',
+  SELL_TO_AFFILIATE: 'affiliate.txType.sellToAffiliate',
+  BUY_FROM_AFFILIATE: 'affiliate.txType.buyFromAffiliate',
 };
 
 export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps> = ({
@@ -58,6 +59,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
   currentSeasonYear,
   currentGameDate,
 }) => {
+  const t = useT();
   const [txType, setTxType] = useState<AffiliateTransactionType>('LOAN_OUT');
   const [selectedPlayerId, setSelectedPlayerId] = useState('');
   const [incomingPlayerName, setIncomingPlayerName] = useState('');
@@ -202,7 +204,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
     if (isOutgoing) {
       const found = players.find((p) => p.id === selectedPlayerId);
       if (!found) {
-        setErrorMsg('Pilih pemain dari skuad saat ini terlebih dahulu.');
+        setErrorMsg(t('affiliate.txModal.errorSelectPlayer'));
         return;
       }
       playerId = found.id;
@@ -210,7 +212,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
       playerPosition = found.position;
     } else {
       if (!incomingPlayerName.trim()) {
-        setErrorMsg('Nama pemain wajib diisi.');
+        setErrorMsg(t('affiliate.txModal.errorPlayerName'));
         return;
       }
       playerName = incomingPlayerName.trim();
@@ -297,8 +299,8 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
           <ArrowLeftRight className="w-4 h-4" />
         </div>
       }
-      title={editingTx ? 'Edit Transaksi Afiliasi' : 'Catat Transaksi Afiliasi'}
-      subtitle={`Mitra: ${club.clubName} (Level ${club.level})`}
+      title={editingTx ? t('affiliate.txModal.editTitle') : t('affiliate.txModal.createTitle')}
+      subtitle={t('affiliate.txModal.subtitle', { club: club.clubName, level: club.level })}
       footer={
         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2">
           <AppButton
@@ -308,7 +310,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('common.cancel')}
           </AppButton>
           <AppButton
             type="submit"
@@ -318,7 +320,9 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
             className="w-full sm:w-auto"
           >
             <Check className="w-4 h-4" />
-            <span>{saving ? 'Menyimpan...' : 'Simpan Transaksi'}</span>
+            <span>
+              {saving ? t('common.saving') : t('affiliate.txModal.save')}
+            </span>
           </AppButton>
         </div>
       }
@@ -333,37 +337,38 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
         {/* Jenis Transaksi */}
         <div>
           <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-            Jenis Transaksi
+            {t('affiliate.txModal.type')}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {(Object.keys(AFFILIATE_TX_TYPE_LABELS) as AffiliateTransactionType[]).map(
-              (t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTxType(t)}
-                  className={`min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
-                    txType === t
-                      ? 'bg-[var(--club-primary-soft)] border-[var(--club-primary-border)] text-[var(--club-accent-text)]'
-                      : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
-                  }`}
-                >
-                  {AFFILIATE_TX_TYPE_LABELS[t]}
-                </button>
-              )
-            )}
+            {(
+              Object.keys(AFFILIATE_TX_TYPE_LABEL_KEYS) as AffiliateTransactionType[]
+            ).map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => setTxType(type)}
+                className={`min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                  txType === type
+                    ? 'bg-[var(--club-primary-soft)] border-[var(--club-primary-border)] text-[var(--club-accent-text)]'
+                    : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
+                }`}
+              >
+                {t(AFFILIATE_TX_TYPE_LABEL_KEYS[type])}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Pemain */}
+        {/* Player */}
         {isOutgoing ? (
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Pemain dari Skuad Saat Ini <span className="text-[var(--club-accent-text)]">*</span>
+              {t('affiliate.txModal.playerFromSquad')}{' '}
+              <span className="text-[var(--club-accent-text)]">*</span>
             </label>
             {players.length === 0 ? (
               <AppAlert tone="warning">
-                Skuad musim ini masih kosong. Tambahkan pemain di tab Skuad / U21 / Akademi terlebih dahulu.
+                {t('affiliate.txModal.squadEmpty')}
               </AppAlert>
             ) : (
               <select
@@ -375,10 +380,10 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.position}) —{' '}
                     {p.category === 'FIRST_TEAM'
-                      ? 'Skuad Utama'
+                      ? t('affiliate.txModal.categoryFirst')
                       : p.category === 'U21'
-                      ? 'U21'
-                      : 'Akademi'}
+                      ? t('affiliate.txModal.categoryU21')
+                      : t('affiliate.txModal.categoryAcademy')}
                   </option>
                 ))}
               </select>
@@ -388,20 +393,24 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Nama Pemain Masuk <span className="text-[var(--club-accent-text)]">*</span>
+                {t('affiliate.txModal.incomingName')}{' '}
+                <span className="text-[var(--club-accent-text)]">*</span>
               </label>
               <input
                 type="text"
                 value={incomingPlayerName}
                 onChange={(e) => setIncomingPlayerName(e.target.value)}
-                placeholder="Ketik nama pemain..."
+                placeholder={t('affiliate.txModal.playerNamePlaceholder')}
                 className={APP_INPUT_CLS}
                 required
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                Posisi <span className="text-[var(--app-text-muted)] font-normal">(Opsional)</span>
+                {t('affiliate.txModal.position')}{' '}
+                <span className="text-[var(--app-text-muted)] font-normal">
+                  {t('affiliate.txModal.optional')}
+                </span>
               </label>
               <select
                 value={incomingPlayerPosition}
@@ -421,23 +430,23 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
           </div>
         )}
 
-        {/* Tanggal & Musim */}
+        {/* Date & Season */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Tanggal Transaksi
+              {t('affiliate.txModal.date')}
             </label>
             <DatePicker
               value={txDate}
               onChange={setTxDate}
               clearable={false}
               size="sm"
-              label="Tanggal Transaksi"
+              label={t('affiliate.txModal.datePicker')}
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Musim
+              {t('affiliate.txModal.season')}
             </label>
             <select
               value={seasonYear}
@@ -463,7 +472,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Harga Normal (€)
+                  {t('affiliate.txModal.normalPrice')}
                 </label>
                 <input
                   type="number"
@@ -476,7 +485,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Diskon Pembelian (%) — Bawaan Level: {defaultClubDiscount}%
+                  {t('affiliate.txModal.discount', { value: defaultClubDiscount })}
                 </label>
                 <input
                   type="number"
@@ -491,13 +500,17 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
             </div>
             <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/35 flex items-center justify-between gap-2 text-xs">
               <div>
-                <span className="text-[var(--app-text-muted)] block text-[11px]">Harga Akhir</span>
+                <span className="text-[var(--app-text-muted)] block text-[11px]">
+                  {t('affiliate.txModal.finalPrice')}
+                </span>
                 <span className="font-bold text-[var(--app-text)] text-sm tabular-nums">
                   {formatAffiliateEuro(buyTotals.finalPrice)}
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-[var(--app-text-muted)] block text-[11px]">Penghematan</span>
+                <span className="text-[var(--app-text-muted)] block text-[11px]">
+                  {t('affiliate.txModal.savings')}
+                </span>
                 <span className="font-bold text-emerald-700 dark:text-emerald-300 text-sm tabular-nums">
                   {formatAffiliateEuro(buyTotals.discountSaved)}
                 </span>
@@ -511,7 +524,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Biaya Pinjaman (€)
+                  {t('affiliate.txModal.loanFee')}
                 </label>
                 <input
                   type="number"
@@ -524,7 +537,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Kontribusi Gaji (%)
+                  {t('affiliate.txModal.salaryContribution')}
                 </label>
                 <input
                   type="number"
@@ -538,13 +551,13 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Jaminan Menit Bermain
+                  {t('affiliate.txModal.minutesGuarantee')}
                 </label>
                 <input
                   type="text"
                   value={minutesGuaranteeInput}
                   onChange={(e) => setMinutesGuaranteeInput(e.target.value)}
-                  placeholder="Contoh: 60% / Rotasi"
+                  placeholder={t('affiliate.txModal.minutesPlaceholder')}
                   className={APP_INPUT_CLS}
                 />
               </div>
@@ -557,7 +570,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
                 onChange={(e) => setIsLoanActiveInput(e.target.checked)}
                 className="w-4 h-4 rounded border-[var(--app-border-strong)] accent-[var(--club-primary)]"
               />
-              <span>Status pinjaman masih aktif (belum kembali)</span>
+              <span>{t('affiliate.txModal.loanActiveCheckbox')}</span>
             </label>
           </div>
         )}
@@ -567,7 +580,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Nilai Penjualan (€)
+                  {t('affiliate.txModal.saleValue')}
                 </label>
                 <input
                   type="number"
@@ -580,7 +593,7 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Klausul Sell-on (%)
+                  {t('affiliate.txModal.sellOn')}
                 </label>
                 <input
                   type="number"
@@ -597,7 +610,10 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Opsi Beli Kembali (€) <span className="text-[var(--app-text-muted)]">(Opsional)</span>
+                  {t('affiliate.txModal.buyback')}{' '}
+                  <span className="text-[var(--app-text-muted)]">
+                    {t('affiliate.txModal.optional')}
+                  </span>
                 </label>
                 <input
                   type="number"
@@ -605,14 +621,16 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
                   min={0}
                   value={buybackPriceInput}
                   onChange={(e) => setBuybackPriceInput(e.target.value)}
-                  placeholder="Kosongkan jika tidak ada"
+                  placeholder={t('affiliate.txModal.buybackPlaceholder')}
                   className={`${APP_INPUT_CLS} tabular-nums`}
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Simulasi Harga Jual Ulang (€){' '}
-                  <span className="text-[var(--app-text-muted)]">(Opsional)</span>
+                  {t('affiliate.txModal.projectedResale')}{' '}
+                  <span className="text-[var(--app-text-muted)]">
+                    {t('affiliate.txModal.optional')}
+                  </span>
                 </label>
                 <input
                   type="number"
@@ -622,7 +640,9 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
                   onChange={(e) => setProjectedResaleInput(e.target.value)}
                   placeholder={
                     sellClausePreview.salePrice > 0
-                      ? `Contoh: ${Math.round(sellClausePreview.salePrice * 1.5)}`
+                      ? t('affiliate.txModal.resalePlaceholder', {
+                          value: Math.round(sellClausePreview.salePrice * 1.5),
+                        })
                       : '0'
                   }
                   className={`${APP_INPUT_CLS} tabular-nums`}
@@ -633,19 +653,23 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
             <div className="p-3 rounded-xl bg-[var(--club-secondary-soft)] border border-[var(--club-secondary-border)] text-xs space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[var(--app-text-secondary)] break-words">
-                  Hasil Hitungan Sell-on ({sellClausePreview.sellOnPct}% dari untung jual ulang{' '}
-                  <span className="tabular-nums">{formatAffiliateEuro(sellClausePreview.sampleResale)}</span>):
+                  {t('affiliate.txModal.sellOnResult', {
+                    percent: sellClausePreview.sellOnPct,
+                    amount: formatAffiliateEuro(sellClausePreview.sampleResale),
+                  })}
                 </span>
                 <span className="font-bold text-[var(--app-text)] tabular-nums">
                   {formatAffiliateEuro(sellClausePreview.sellOnNominal)}
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[var(--app-text-secondary)]">Nominal Opsi Beli Kembali:</span>
+                <span className="text-[var(--app-text-secondary)]">
+                  {t('affiliate.txModal.buybackNominal')}
+                </span>
                 <span className="font-bold text-[var(--app-text)] tabular-nums">
                   {sellClausePreview.buybackVal !== null
                     ? formatAffiliateEuro(sellClausePreview.buybackVal)
-                    : 'Tidak ada'}
+                    : t('affiliate.txModal.none')}
                 </span>
               </div>
             </div>
@@ -661,20 +685,23 @@ export const AffiliateTransactionModal: React.FC<AffiliateTransactionModalProps>
             className="w-4 h-4 rounded border-[var(--app-border-strong)] accent-[var(--club-primary)]"
           />
           <span className="text-xs font-semibold text-[var(--app-text)]">
-            Sudah dijalankan di game
+            {t('affiliate.txModal.executed')}
           </span>
         </label>
 
         {/* Catatan */}
         <div>
           <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-            Catatan <span className="text-[var(--app-text-muted)] font-normal">(Opsional)</span>
+            {t('affiliate.txModal.notes')}{' '}
+            <span className="text-[var(--app-text-muted)] font-normal">
+              {t('affiliate.txModal.optional')}
+            </span>
           </label>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
-            placeholder="Catatan transaksi..."
+            placeholder={t('affiliate.txModal.notesPlaceholder')}
             className={`${APP_TEXTAREA_CLS} resize-none`}
           />
         </div>

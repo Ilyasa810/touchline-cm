@@ -28,6 +28,11 @@ import {
 } from '../types';
 import { isValidIsoDate, parseSeasonStartYear } from './age';
 
+export type AffiliateTranslator = (
+  key: string,
+  params?: Record<string, string | number>
+) => string;
+
 export function formatAffiliateEuro(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
   return `€${safe.toLocaleString('id-ID')}`;
@@ -88,45 +93,45 @@ export function resolveAffiliateStatus(params: {
 
 export const AFFILIATE_STATUS_META: Record<
   AffiliateStatus,
-  { label: string; badgeClass: string; dotClass: string }
+  { labelKey: string; badgeClass: string; dotClass: string }
 > = {
   ACTIVE: {
-    label: 'Aktif',
+    labelKey: 'affiliate.status.active',
     badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
     dotClass: 'bg-emerald-400',
   },
   PENDING_APPROVAL: {
-    label: 'Menunggu persetujuan',
+    labelKey: 'affiliate.status.pendingApproval',
     badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
     dotClass: 'bg-amber-400',
   },
   UNAVAILABLE: {
-    label: 'Tidak tersedia',
+    labelKey: 'affiliate.status.unavailable',
     badgeClass: 'bg-red-500/15 text-red-300 border-red-500/40',
     dotClass: 'bg-red-400',
   },
   SUSPENDED: {
-    label: 'Ditangguhkan',
+    labelKey: 'affiliate.status.suspended',
     badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/40',
     dotClass: 'bg-orange-400',
   },
   ENDED: {
-    label: 'Berakhir',
+    labelKey: 'affiliate.status.ended',
     badgeClass: 'bg-slate-800 text-slate-400 border-slate-700',
     dotClass: 'bg-slate-500',
   },
 };
 
 export const AFFILIATE_APPROVAL_LABELS: Record<AffiliateOwnerApproval, string> = {
-  PENDING: 'Menunggu',
-  APPROVED: 'Disetujui',
-  REJECTED: 'Ditolak',
+  PENDING: 'affiliate.approval.pending',
+  APPROVED: 'affiliate.approval.approved',
+  REJECTED: 'affiliate.approval.rejected',
 };
 
 export const AFFILIATE_SOURCE_LABELS: Record<AffiliateClubEntry['source'], string> = {
-  MANUAL: 'Manual',
-  RANDOM_OFFER: 'Tawaran acak',
-  OTHER_SAVE: 'Klub dari save lain',
+  MANUAL: 'affiliate.source.manual',
+  RANDOM_OFFER: 'affiliate.source.randomOffer',
+  OTHER_SAVE: 'affiliate.source.otherSave',
 };
 
 export function getLevelConfig(
@@ -238,7 +243,8 @@ export function getAffiliateLevelSuggestion(
     AffiliateClubEntry,
     'status' | 'level' | 'relationship' | 'dismissedSuggestionForLevel'
   >,
-  settings: AffiliateClubsSettings
+  settings: AffiliateClubsSettings,
+  t: AffiliateTranslator
 ): {
   direction: 'UP' | 'DOWN';
   targetLevel: number;
@@ -251,14 +257,20 @@ export function getAffiliateLevelSuggestion(
     return {
       direction: 'UP',
       targetLevel: club.level + 1,
-      message: `Hubungan sangat baik (${club.relationship}). Sarankan naik ke Level ${club.level + 1}?`,
+      message: t('affiliate.levelSuggestion.up', {
+        relationship: club.relationship,
+        level: club.level + 1,
+      }),
     };
   }
   if (club.level > 1 && club.relationship <= settings.downgradeSuggestionThreshold) {
     return {
       direction: 'DOWN',
       targetLevel: club.level - 1,
-      message: `Hubungan menurun (${club.relationship}). Pertimbangkan turun ke Level ${club.level - 1}?`,
+      message: t('affiliate.levelSuggestion.down', {
+        relationship: club.relationship,
+        level: club.level - 1,
+      }),
     };
   }
   return null;
@@ -271,6 +283,7 @@ export function calculateLegacyRelationship(
     impression: AffiliateLegacyImpression;
   },
   formula: AffiliateLegacyFormulaSettings,
+  t: AffiliateTranslator,
   minVal: number = 0,
   maxVal: number = 100
 ): {
@@ -296,13 +309,22 @@ export function calculateLegacyRelationship(
   const clampedScore = clampRelationship(rawScore, minVal, maxVal);
   const impressionLabel =
     params.impression === 'GOOD'
-      ? 'Baik'
+      ? t('affiliate.legacy.impressionGood')
       : params.impression === 'BAD'
-      ? 'Buruk'
-      : 'Netral';
+      ? t('affiliate.legacy.impressionBad')
+      : t('affiliate.legacy.impressionNeutral');
   const signImp =
     impressionDelta >= 0 ? `+ ${impressionDelta}` : `- ${Math.abs(impressionDelta)}`;
-  const breakdownText = `${formula.baseRelationship} + (${formula.pointsPerSeason} × ${seasons} musim) + (${formula.pointsPerTrophy} × ${trophies} gelar) ${signImp} (${impressionLabel}) = ${clampedScore}`;
+  const breakdownText = t('affiliate.legacy.breakdown', {
+    base: formula.baseRelationship,
+    pointsPerSeason: formula.pointsPerSeason,
+    seasons,
+    pointsPerTrophy: formula.pointsPerTrophy,
+    trophies,
+    sign: signImp,
+    impression: impressionLabel,
+    score: clampedScore,
+  });
 
   return {
     rawScore,
@@ -905,22 +927,22 @@ export function addDaysIsoDate(isoDate: string, days: number): string {
 
 export const UNCERTAINTY_LEVEL_META: Record<
   AffiliateUncertaintyLevel,
-  { label: string; moodRange: number; description: string }
+  { labelKey: string; moodRange: number; descriptionKey: string }
 > = {
   LOW: {
-    label: 'Rendah',
+    labelKey: 'affiliate.uncertainty.lowLabel',
     moodRange: 5,
-    description: 'Suasana hati ±5, peluang mendekati kepastian pita skor.',
+    descriptionKey: 'affiliate.uncertainty.lowDescription',
   },
   MEDIUM: {
-    label: 'Sedang',
+    labelKey: 'affiliate.uncertainty.mediumLabel',
     moodRange: 10,
-    description: 'Suasana hati ±10, sedikit kejutan di luar pita skor.',
+    descriptionKey: 'affiliate.uncertainty.mediumDescription',
   },
   HIGH: {
-    label: 'Tinggi',
+    labelKey: 'affiliate.uncertainty.highLabel',
     moodRange: 20,
-    description: 'Suasana hati ±20, peluang kejutan lebih besar.',
+    descriptionKey: 'affiliate.uncertainty.highDescription',
   },
 };
 
@@ -1008,6 +1030,7 @@ export function evaluateAutomaticOwnerApproval(params: {
   currentGameDate: string;
   activeSeasonYear: string;
   excludeDeferred?: boolean;
+  t: AffiliateTranslator;
 }): {
   updatedClub: AffiliateClubEntry;
   record: AffiliateApprovalRecord;
@@ -1023,6 +1046,7 @@ export function evaluateAutomaticOwnerApproval(params: {
     currentGameDate,
     activeSeasonYear,
     excludeDeferred = false,
+    t,
   } = params;
 
   const w = settings.approvalWeights;
@@ -1087,7 +1111,7 @@ export function evaluateAutomaticOwnerApproval(params: {
   const factors: AffiliateApprovalFactorBreakdown[] = [
     {
       key: 'ownerTrust',
-      label: 'Kepercayaan owner',
+      label: t('affiliate.approvalFactors.ownerTrust'),
       rawDetail: `${ownerTrustValue}/${ownerTrustMax}`,
       normalizedScore: round1(normTrust),
       weightPercent: w.ownerTrust,
@@ -1095,18 +1119,21 @@ export function evaluateAutomaticOwnerApproval(params: {
     },
     {
       key: 'ownerTrackRecord',
-      label: 'Rekam jejak objektif owner',
+      label: t('affiliate.approvalFactors.ownerTrackRecord'),
       rawDetail:
         decidedCount === 0
-          ? 'Belum ada (nilai bawaan 50)'
-          : `${succeededCount} berhasil dari ${decidedCount}`,
+          ? t('affiliate.approvalFactors.noTrackRecord')
+          : t('affiliate.approvalFactors.trackRecord', {
+              succeeded: succeededCount,
+              decided: decidedCount,
+            }),
       normalizedScore: round1(normTrack),
       weightPercent: w.ownerTrackRecord,
       contribution: round1(contribTrack),
     },
     {
       key: 'clubRelationship',
-      label: 'Hubungan klub',
+      label: t('affiliate.approvalFactors.clubRelationship'),
       rawDetail: `${club.relationship}/${settings.relationshipMax}`,
       normalizedScore: round1(normRel),
       weightPercent: w.clubRelationship,
@@ -1114,7 +1141,7 @@ export function evaluateAutomaticOwnerApproval(params: {
     },
     {
       key: 'annualFee',
-      label: 'Biaya tahunan',
+      label: t('affiliate.approvalFactors.annualFee'),
       rawDetail: formatAffiliateEuro(fee),
       normalizedScore: round1(normFee),
       weightPercent: w.annualFee,
@@ -1122,8 +1149,10 @@ export function evaluateAutomaticOwnerApproval(params: {
     },
     {
       key: 'activeAffiliates',
-      label: 'Jumlah afiliasi aktif',
-      rawDetail: `${activeAffCount} afiliasi aktif`,
+      label: t('affiliate.approvalFactors.activeAffiliates'),
+      rawDetail: t('affiliate.approvalFactors.activeCount', {
+        count: activeAffCount,
+      }),
       normalizedScore: round1(normActive),
       weightPercent: w.activeAffiliates,
       contribution: round1(contribActive),
@@ -1161,13 +1190,16 @@ export function evaluateAutomaticOwnerApproval(params: {
   let scoreBandLabel: string;
   if (finalScore >= directMin) {
     bandKey = 'high';
-    scoreBandLabel = `Pita Tinggi (≥ ${directMin})`;
+    scoreBandLabel = t('affiliate.scoreBand.high', { min: directMin });
   } else if (finalScore >= lotteryMin) {
     bandKey = 'mid';
-    scoreBandLabel = `Pita Menengah (${lotteryMin}–${Math.max(lotteryMin, directMin - 1)})`;
+    scoreBandLabel = t('affiliate.scoreBand.mid', {
+      min: lotteryMin,
+      max: Math.max(lotteryMin, directMin - 1),
+    });
   } else {
     bandKey = 'low';
-    scoreBandLabel = `Pita Rendah (< ${lotteryMin})`;
+    scoreBandLabel = t('affiliate.scoreBand.low', { max: lotteryMin });
   }
 
   const tables =
@@ -1206,15 +1238,15 @@ export function evaluateAutomaticOwnerApproval(params: {
 
   if (totalWeight <= 0) {
     outcome = 'APPROVED';
-    outcomeLabel = 'Disetujui';
+    outcomeLabel = t('affiliate.outcome.approved');
     reasonGroup = 'positive';
   } else if (lotteryRoll <= cApproved) {
     outcome = 'APPROVED';
-    outcomeLabel = 'Disetujui';
+    outcomeLabel = t('affiliate.outcome.approved');
     reasonGroup = 'positive';
   } else if (lotteryRoll <= cCond) {
     outcome = 'APPROVED_WITH_CONDITIONS';
-    outcomeLabel = 'Disetujui dengan syarat';
+    outcomeLabel = t('affiliate.outcome.approvedWithConditions');
     reasonGroup = 'positive';
     const catalog = settings.approvalConditionsCatalog || [];
     if (catalog.length > 0) {
@@ -1230,11 +1262,11 @@ export function evaluateAutomaticOwnerApproval(params: {
     }
   } else if (!excludeDeferred && lotteryRoll <= cDeferred) {
     outcome = 'DEFERRED';
-    outcomeLabel = 'Ditunda';
+    outcomeLabel = t('affiliate.outcome.deferred');
     reasonGroup = 'neutral';
   } else {
     outcome = 'REJECTED';
-    outcomeLabel = 'Ditolak';
+    outcomeLabel = t('affiliate.outcome.rejected');
     reasonGroup = 'negative';
   }
 
@@ -1352,7 +1384,7 @@ export function evaluateAutomaticOwnerApproval(params: {
     reasonText,
     conditions: selectedConditions,
     notes: excludeDeferred
-      ? 'Keputusan otomatis setelah masa pertimbangan owner selesai.'
+      ? t('affiliate.recordNotes.autoDeferred')
       : '',
     createdAt: now,
   };
@@ -1367,16 +1399,17 @@ export function buildManualApprovalRecord(params: {
   ownerTrustMax: number;
   currentGameDate: string;
   activeSeasonYear: string;
+  t: AffiliateTranslator;
 }): AffiliateApprovalRecord {
   const now = new Date().toISOString();
   const outcome: AffiliateApprovalOutcome =
     params.newApproval === 'REJECTED' ? 'REJECTED' : 'APPROVED';
   const outcomeLabel =
     params.newApproval === 'APPROVED'
-      ? 'Manual: Disetujui'
+      ? params.t('affiliate.outcome.manualApproved')
       : params.newApproval === 'REJECTED'
-      ? 'Manual: Ditolak'
-      : 'Manual: Menunggu';
+      ? params.t('affiliate.outcome.manualRejected')
+      : params.t('affiliate.outcome.manualPending');
 
   return {
     id: `apv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1395,7 +1428,7 @@ export function buildManualApprovalRecord(params: {
     ownerMoodDelta: null,
     finalScore: null,
     uncertaintyLevel: null,
-    scoreBandLabel: 'Manual',
+    scoreBandLabel: params.t('affiliate.scoreBand.manual'),
     usedProbabilities: null,
     lotteryChancePercent: null,
     lotteryRoll: null,
@@ -1403,7 +1436,7 @@ export function buildManualApprovalRecord(params: {
     reasonGroup: null,
     reasonText: '',
     conditions: [],
-    notes: 'Diubah melalui kontrol keputusan manual.',
+    notes: params.t('affiliate.recordNotes.manual'),
     createdAt: now,
   };
 }
@@ -1415,6 +1448,7 @@ export function getReapplyEligibility(params: {
   currentGameDate: string;
   cannotProposeReason: string | null;
   approvalHistory: AffiliateApprovalRecord[];
+  t: AffiliateTranslator;
 }): {
   isRejected: boolean;
   isLegacyBlocked: boolean;
@@ -1436,6 +1470,7 @@ export function getReapplyEligibility(params: {
     currentGameDate,
     cannotProposeReason,
     approvalHistory,
+    t,
   } = params;
 
   const isLegacyBlocked =
@@ -1527,11 +1562,18 @@ export function getReapplyEligibility(params: {
   if (!cooldownUnlocked) {
     const minMonthLabel =
       minMonths === maxMonths
-        ? `minimal ${minMonths} bulan`
-        : `antara ${minMonths}–${maxMonths} bulan (minimal ${minMonths} bulan)`;
+        ? t('affiliate.reapply.periodMin', { min: minMonths })
+        : t('affiliate.reapply.periodRange', {
+            min: minMonths,
+            max: maxMonths,
+          });
     const trustHint =
       rejectedTrust !== null
-        ? ` atau jika kepercayaan owner naik +${trustGainReq} poin (perlu ${requiredTrust}, saat ini ${ownerTrustValue})`
+        ? t('affiliate.reapply.trustHint', {
+            gain: trustGainReq,
+            required: requiredTrust,
+            current: ownerTrustValue,
+          })
         : '';
 
     return {
@@ -1546,7 +1588,10 @@ export function getReapplyEligibility(params: {
       minMonths,
       maxMonths,
       trustGainRequired: trustGainReq,
-      reasonText: `Owner belum mau membahas ini lagi. Pengajuan ulang terbuka setelah ${minMonthLabel}${trustHint}.`,
+      reasonText: t('affiliate.reapply.after', {
+        period: minMonthLabel,
+        trustHint,
+      }),
     };
   }
 
@@ -1563,8 +1608,8 @@ export function getReapplyEligibility(params: {
     maxMonths,
     trustGainRequired: trustGainReq,
     reasonText: timeMet
-      ? 'Masa tunggu telah berlalu — pengajuan ulang siap dikirim.'
-      : `Kepercayaan owner sudah naik minimal +${trustGainReq} poin — pengajuan ulang dapat dilakukan lebih cepat.`,
+      ? t('affiliate.reapply.cooldownDone')
+      : t('affiliate.reapply.trustGain', { gain: trustGainReq }),
   };
 }
 

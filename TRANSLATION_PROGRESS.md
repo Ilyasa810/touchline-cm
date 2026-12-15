@@ -30,6 +30,7 @@
 - [x] `src/components/AffiliateFormModal.tsx`
 - [x] `src/components/AffiliateSettingsPanel.tsx`
 - [x] `src/components/AffiliateTransactionModal.tsx`
+- [x] `src/utils/affiliateClubs.ts`
 - [x] `src/components/NutritionistView.tsx`
 - [x] `src/components/TrainingCenterView.tsx`
 - [x] `src/components/MedicalCenterView.tsx`

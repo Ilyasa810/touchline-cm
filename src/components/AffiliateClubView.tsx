@@ -52,9 +52,10 @@ import {
   UNCERTAINTY_LEVEL_META,
 } from '../utils/affiliateClubs';
 import {
-  AFFILIATE_TX_TYPE_LABELS,
+  AFFILIATE_TX_TYPE_LABEL_KEYS,
   AffiliateTransactionModal,
 } from './AffiliateTransactionModal';
+import { useT } from '../context/LanguageContext';
 import { AffiliateFormModal } from './AffiliateFormModal';
 import { AffiliateSettingsPanel } from './AffiliateSettingsPanel';
 import { ConfirmModal } from './ConfirmModal';
@@ -116,28 +117,6 @@ import {
   XCircle,
 } from 'lucide-react';
 
-const REL_HISTORY_COLUMNS: ColumnDef[] = [
-  { id: 'date', label: 'Tanggal & Musim' },
-  { id: 'event', label: 'Peristiwa & Alasan', locked: true },
-  { id: 'delta', label: 'Perubahan' },
-  { id: 'score', label: 'Skor Hubungan' },
-];
-
-const LEGACY_SEASON_COLUMNS: ColumnDef[] = [
-  { id: 'season', label: 'Season', locked: true },
-  { id: 'startDate', label: 'Tanggal Start' },
-  { id: 'endDate', label: 'Tanggal End' },
-];
-
-const AFFILIATE_TX_COLUMNS: ColumnDef[] = [
-  { id: 'type', label: 'Jenis' },
-  { id: 'player', label: 'Pemain', locked: true },
-  { id: 'date', label: 'Tanggal & Musim' },
-  { id: 'details', label: 'Rincian Nilai' },
-  { id: 'status', label: 'Status' },
-  { id: 'actions', label: 'Aksi', locked: true },
-];
-
 interface AffiliateClubViewProps {
   currentSave: CareerSave;
   currentSeason: Season;
@@ -165,6 +144,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
   externalGameDate,
   dateSyncVersion,
 }) => {
+  const t = useT();
   const fallbackGameDate = useMemo(
     () => getEffectiveAgeReferenceDate(currentSeason),
     [currentSeason]
@@ -194,9 +174,40 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
   const [visibleRelByClub, setVisibleRelByClub] = useState<Record<string, number>>({});
   const [showSettings, setShowSettings] = useState(false);
 
-  const relHistCols = useColumnVisibility('aff_rel_history', REL_HISTORY_COLUMNS);
-  const legacyCols = useColumnVisibility('aff_legacy_seasons', LEGACY_SEASON_COLUMNS);
-  const txCols = useColumnVisibility('aff_transactions', AFFILIATE_TX_COLUMNS);
+  const relHistoryColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'date', label: t('affiliate.columns.dateSeason') },
+      { id: 'event', label: t('affiliate.columns.eventReason'), locked: true },
+      { id: 'delta', label: t('affiliate.columns.change') },
+      { id: 'score', label: t('affiliate.columns.relationshipScore') },
+    ],
+    [t]
+  );
+
+  const legacySeasonColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'season', label: t('affiliate.columns.season'), locked: true },
+      { id: 'startDate', label: t('affiliate.columns.startDate') },
+      { id: 'endDate', label: t('affiliate.columns.endDate') },
+    ],
+    [t]
+  );
+
+  const affiliateTxColumns = useMemo<ColumnDef[]>(
+    () => [
+      { id: 'type', label: t('affiliate.columns.type') },
+      { id: 'player', label: t('affiliate.columns.player'), locked: true },
+      { id: 'date', label: t('affiliate.columns.dateSeason') },
+      { id: 'details', label: t('affiliate.columns.details') },
+      { id: 'status', label: t('affiliate.columns.status') },
+      { id: 'actions', label: t('affiliate.columns.actions'), locked: true },
+    ],
+    [t]
+  );
+
+  const relHistCols = useColumnVisibility('aff_rel_history', relHistoryColumns);
+  const legacyCols = useColumnVisibility('aff_legacy_seasons', legacySeasonColumns);
+  const txCols = useColumnVisibility('aff_transactions', affiliateTxColumns);
   const {
     density: txDensity,
     setDensity: setTxDensity,
@@ -284,7 +295,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
     type: 'DELETE_AFFILIATE',
     title: '',
     message: '',
-    confirmLabel: 'Konfirmasi',
+    confirmLabel: '',
     isDestructive: true,
   });
 
@@ -442,6 +453,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
               currentGameDate: effectiveDate,
               activeSeasonYear: currentSeason.seasonYear,
               excludeDeferred: true,
+              t,
             });
             runningAffiliates = runningAffiliates.map((a) =>
               a.id === dueClub.id ? updatedClub : a
@@ -473,7 +485,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
           const first = resolvedSummaries[0];
           if (resolvedSummaries.length === 1 && first) {
             triggerStatusNotice(
-              `Keputusan tertunda selesai: ${first.outcomeLabel}`,
+              t('affiliate.view.noticeDeferredSingle', {
+                outcome: first.outcomeLabel,
+              }),
               `${first.clubName}${first.reasonText ? ` — ${first.reasonText}` : ''}`,
               first.outcome === 'REJECTED'
                 ? 'red'
@@ -483,7 +497,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
             );
           } else {
             triggerStatusNotice(
-              `${resolvedSummaries.length} pertimbangan owner telah selesai`,
+              t('affiliate.view.noticeDeferredMany', {
+                count: resolvedSummaries.length,
+              }),
               resolvedSummaries
                 .map((s) => `${s.clubName} (${s.outcomeLabel})`)
                 .join(', '),
@@ -557,9 +573,15 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
     settings.minOwnerTrustToPropose > 0 &&
     ownerTrustValue < settings.minOwnerTrustToPropose;
   const cannotProposeReason = isTrustBelowMin
-    ? `Kepercayaan owner (${ownerTrustValue}) di bawah batas minimal (${settings.minOwnerTrustToPropose}).`
+    ? t('affiliate.view.cannotProposeTrust', {
+        value: ownerTrustValue,
+        min: settings.minOwnerTrustToPropose,
+      })
     : isSlotsFull
-    ? `Slot afiliasi sudah penuh (${usedSlots} dari ${settings.maxSlots} terpakai). Akhiri kemitraan atau tambah slot di Pengaturan.`
+    ? t('affiliate.view.cannotProposeSlots', {
+        used: usedSlots,
+        max: settings.maxSlots,
+      })
     : null;
 
   const persistData = async (next: AffiliateClubsData): Promise<AffiliateClubsData> => {
@@ -619,6 +641,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
         ownerTrustMax,
         currentGameDate,
         activeSeasonYear: currentSeason.seasonYear,
+        t,
       });
       nextApprovalHistory = [manualRec, ...nextApprovalHistory];
       finalEntry = {
@@ -678,8 +701,8 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
       (!prevEntry || prevEntry.status !== 'ACTIVE')
     ) {
       triggerStatusNotice(
-        'Afiliasi aktif',
-        `${finalEntry.clubName} sekarang Aktif.`,
+        t('affiliate.view.activeNoticeTitle'),
+        t('affiliate.view.activeNoticeDetail', { club: finalEntry.clubName }),
         'emerald'
       );
     }
@@ -711,6 +734,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
       ownerObjectives: ownerObjectivesList,
       currentGameDate,
       activeSeasonYear: currentSeason.seasonYear,
+      t,
     });
 
     const previousData = data;
@@ -727,14 +751,17 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
     if (record.outcome === 'APPROVED') {
       if (updatedClub.status === 'ACTIVE') {
         triggerStatusNotice(
-          'Disetujui Owner — Afiliasi aktif',
+          t('affiliate.view.approvedActiveTitle'),
           `${club.clubName}${reasonSnippet}`,
           'emerald'
         );
       } else {
         triggerStatusNotice(
-          'Disetujui namun Ditangguhkan',
-          `${club.clubName}: hubungan di bawah batas aktif${reasonSnippet}`,
+          t('affiliate.view.approvedSuspendedTitle'),
+          t('affiliate.view.approvedSuspendedDetail', {
+            club: club.clubName,
+            reason: reasonSnippet,
+          }),
           'amber'
         );
       }
@@ -742,21 +769,27 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
       const condSummary =
         record.conditions.length > 0
           ? record.conditions.map((c) => c.name).join(', ')
-          : 'dengan syarat';
+          : t('affiliate.view.approvedConditionsDefault');
       triggerStatusNotice(
-        'Disetujui dengan syarat',
-        `${club.clubName} (${condSummary})${reasonSnippet}`,
+        t('affiliate.view.approvedConditionsTitle'),
+        t('affiliate.view.approvedConditionsDetail', {
+          club: club.clubName,
+          conditions: condSummary,
+          reason: reasonSnippet,
+        }),
         updatedClub.status === 'ACTIVE' ? 'emerald' : 'amber'
       );
     } else if (record.outcome === 'DEFERRED') {
       triggerStatusNotice(
-        'Ditunda — Owner masih mempertimbangkan',
-        `${club.clubName}${reasonSnippet || ' — Hasil akan keluar otomatis saat tanggal game maju.'}`,
+        t('affiliate.view.deferredNoticeTitle'),
+        reasonSnippet
+          ? `${club.clubName}${reasonSnippet}`
+          : `${club.clubName}${t('affiliate.view.deferredNoticeFallback')}`,
         'amber'
       );
     } else {
       triggerStatusNotice(
-        'Ditolak Owner',
+        t('affiliate.view.rejectedOwnerTitle'),
         `${club.clubName}${reasonSnippet}`,
         'red'
       );
@@ -779,6 +812,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
       currentGameDate,
       cannotProposeReason,
       approvalHistory: data.approvalHistory || [],
+      t,
     });
     if (!elig.isRejected || !elig.canReapply) return;
 
@@ -809,8 +843,11 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
 
     setData(optimisticNext);
     triggerStatusNotice(
-      'Pengajuan ulang dibuka',
-      `${club.clubName} siap diajukan kembali (Pengajuan #${nextSubmissionNumber}).`,
+      t('affiliate.view.reapplyOpenedTitle'),
+      t('affiliate.view.reapplyOpenedDetail', {
+        club: club.clubName,
+        number: nextSubmissionNumber,
+      }),
       'emerald'
     );
 
@@ -852,6 +889,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
       ownerTrustMax,
       currentGameDate,
       activeSeasonYear: currentSeason.seasonYear,
+      t,
     });
 
     const isReopeningFromRejected =
@@ -904,18 +942,26 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
 
     if (newApproval === 'APPROVED') {
       if (nextStatus === 'ACTIVE') {
-        triggerStatusNotice('Afiliasi aktif', `${club.clubName} sekarang Aktif (Manual).`, 'emerald');
+        triggerStatusNotice(
+          t('affiliate.view.activeNoticeTitle'),
+          t('affiliate.view.activeManualDetail', { club: club.clubName }),
+          'emerald'
+        );
       } else if (nextStatus === 'SUSPENDED') {
         triggerStatusNotice(
-          'Disetujui namun Ditangguhkan',
-          `Hubungan ${club.clubName} (${club.relationship}) di bawah batas aktif (${effectiveMinRel}).`,
+          t('affiliate.view.approvedSuspendedTitle'),
+          t('affiliate.view.suspendedRelationshipDetail', {
+            club: club.clubName,
+            relationship: club.relationship,
+            min: effectiveMinRel,
+          }),
           'amber'
         );
       }
     } else if (newApproval === 'REJECTED') {
       triggerStatusNotice(
-        'Afiliasi ditolak',
-        `${club.clubName} ditandai Tidak tersedia (Manual).`,
+        t('affiliate.view.rejectedNoticeTitle'),
+        t('affiliate.view.rejectedNoticeDetail', { club: club.clubName }),
         'red'
       );
     }
@@ -934,30 +980,30 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
     if (action === 'TX') {
       if (club.status === 'ACTIVE') return null;
       if (club.status === 'PENDING_APPROVAL') {
-        return 'Aktifkan afiliasi dulu: status masih Menunggu persetujuan.';
+        return t('affiliate.disabledAction.txPending');
       }
       if (club.status === 'SUSPENDED') {
-        return 'Transaksi diblokir: status Ditangguhkan karena hubungan di bawah batas aktif.';
+        return t('affiliate.disabledAction.txSuspended');
       }
       if (club.status === 'UNAVAILABLE') {
         return club.ownerApproval === 'REJECTED'
-          ? 'Tidak tersedia: kemitraan ditolak oleh Owner.'
-          : 'Tidak tersedia: hubungan awal di bawah batas minimal aktif.';
+          ? t('affiliate.disabledAction.unavailableRejected')
+          : t('affiliate.disabledAction.unavailableLowRel');
       }
-      return 'Kemitraan sudah Berakhir.';
+      return t('affiliate.disabledAction.ended');
     }
 
     // action === 'REL' (allowed when ACTIVE or SUSPENDED so relationship can recover)
     if (club.status === 'ACTIVE' || club.status === 'SUSPENDED') return null;
     if (club.status === 'PENDING_APPROVAL') {
-      return 'Aktifkan afiliasi dulu: status masih Menunggu persetujuan.';
+      return t('affiliate.disabledAction.txPending');
     }
     if (club.status === 'UNAVAILABLE') {
       return club.ownerApproval === 'REJECTED'
-        ? 'Tidak tersedia: kemitraan ditolak oleh Owner.'
-        : 'Tidak tersedia: hubungan awal di bawah batas minimal aktif.';
+        ? t('affiliate.disabledAction.unavailableRejected')
+        : t('affiliate.disabledAction.unavailableLowRel');
     }
-    return 'Kemitraan sudah Berakhir.';
+    return t('affiliate.disabledAction.ended');
   };
 
   // Handler: Level Upgrade / Downgrade Suggestion
@@ -1024,13 +1070,15 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
     const delta = isCustom
       ? Math.round(Number(customRelDelta) || 0)
       : matchedEv?.points ?? 0;
-    const eventName = isCustom ? 'Lainnya' : matchedEv?.name || 'Peristiwa hubungan';
+    const eventName = isCustom
+      ? t('affiliate.relModal.eventOther')
+      : matchedEv?.name || t('affiliate.relModal.eventDefault');
     const reason = isCustom
-      ? customRelReason.trim() || 'Penyesuaian hubungan manual'
+      ? customRelReason.trim() || t('affiliate.relModal.reasonDefault')
       : customRelReason.trim() || eventName;
 
     if (isCustom && delta === 0) {
-      setRelModalError('Masukkan angka perubahan poin (bukan 0).');
+      setRelModalError(t('affiliate.relModal.errorZero'));
       return;
     }
 
@@ -1165,7 +1213,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
       ''
     ).trim();
     if (!chosenName) {
-      setError('Isi atau pilih klub nyata dari game terlebih dahulu sebelum menerima tawaran.');
+      setError(t('affiliate.view.fillRealClubError'));
       return;
     }
 
@@ -1401,7 +1449,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
   );
 
   if (loading) {
-    return <WorkspaceSkeleton label="Memuat data Klub Afiliasi..." />;
+    return <WorkspaceSkeleton label={t('affiliate.view.loading')} />;
   }
 
   return (
@@ -1438,7 +1486,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
             type="button"
             onClick={() => setStatusNotice(null)}
             className="min-w-[36px] min-h-[36px] flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer shrink-0"
-            aria-label="Tutup pemberitahuan"
+            aria-label={t('affiliate.view.closeNotification')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -1450,12 +1498,12 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
         <AppAlert
           tone="danger"
           icon={<AlertCircle className="w-4 h-4 shrink-0" />}
-          title="Terjadi Kesalahan Klub Afiliasi"
+          title={t('affiliate.view.errorTitle')}
           action={
             <button
               type="button"
               onClick={() => setError(null)}
-              aria-label="Tutup error"
+              aria-label={t('affiliate.view.closeError')}
               className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-black/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -1470,8 +1518,8 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
       <PageHeroBand
         moduleGroup="club"
         eyebrow={`${currentSave.name} · ${currentSave.club}`}
-        title="Klub Afiliasi"
-        subtitle="Sistem kemitraan klub lintas musim, kuota pinjaman, dan histori hubungan antar klub."
+        title={t('affiliate.view.title')}
+        subtitle={t('affiliate.view.subtitle')}
         icon={<Building2 className="w-5 h-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -1481,7 +1529,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
               onClick={() => setShowSettings((s) => !s)}
             >
               <Settings className="w-3.5 h-3.5" />
-              <span>Pengaturan</span>
+              <span>{t('affiliate.view.settingsButton')}</span>
             </AppButton>
 
             <AppButton
@@ -1491,11 +1539,11 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
               onClick={handleFindOffers}
               title={
                 cannotProposeReason ||
-                'Cari 1–3 tawaran afiliasi acak dari klub nyata'
+                t('affiliate.view.findOffersTitle')
               }
             >
               <Dices className="w-3.5 h-3.5" />
-              <span>Cari Tawaran</span>
+              <span>{t('affiliate.view.findOffers')}</span>
             </AppButton>
 
             <AppButton
@@ -1503,26 +1551,28 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
               variant="primary"
               disabled={Boolean(cannotProposeReason)}
               onClick={handleOpenPropose}
-              title={cannotProposeReason || 'Ajukan kemitraan klub afiliasi baru'}
+              title={cannotProposeReason || t('affiliate.view.proposeNewTitle')}
               className="w-full sm:w-auto"
             >
               <Plus className="w-4 h-4" />
-              <span>Ajukan Afiliasi Baru</span>
+              <span>{t('affiliate.view.proposeNew')}</span>
             </AppButton>
           </div>
         }
         stats={[
           {
-            label: 'Slot Terpakai',
+            label: t('affiliate.view.statsSlots'),
             value: `${usedSlots} / ${settings.maxSlots}`,
             numericValue: usedSlots,
             formatValue: (n) => `${Math.round(n)} / ${settings.maxSlots}`,
             tone: isSlotsFull ? 'warning' : 'accent',
             icon: <Building2 className="w-3.5 h-3.5" />,
-            hint: isSlotsFull ? 'Slot penuh' : 'Aktif & Menunggu',
+            hint: isSlotsFull
+              ? t('affiliate.view.slotFull')
+              : t('affiliate.view.slotHint'),
           },
           {
-            label: 'Kepercayaan Owner',
+            label: t('affiliate.view.statsTrust'),
             value: `${ownerTrustValue} / ${ownerTrustMax}`,
             numericValue: ownerTrustValue,
             formatValue: (n) => `${Math.round(n)} / ${ownerTrustMax}`,
@@ -1530,41 +1580,43 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
             icon: <Gauge className="w-3.5 h-3.5" />,
             hint:
               settings.minOwnerTrustToPropose > 0
-                ? `Min. pengajuan: ${settings.minOwnerTrustToPropose}`
-                : 'Tanpa batas minimum',
+                ? t('affiliate.view.trustMinHint', {
+                    min: settings.minOwnerTrustToPropose,
+                  })
+                : t('affiliate.view.trustNoMin'),
           },
           {
-            label: 'Afiliasi Aktif',
+            label: t('affiliate.view.statsActive'),
             value: affiliates.filter((a) => a.status === 'ACTIVE').length,
             tone: 'success',
             icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-            hint: `Total ${affiliates.length} kemitraan`,
+            hint: t('affiliate.view.totalPartnerships', { count: affiliates.length }),
           },
         ]}
         belowStats={
           cannotProposeReason ? (
             <AppAlert tone="warning" icon={<ShieldAlert className="w-4 h-4 shrink-0" />}>
-              Pengajuan afiliasi baru dinonaktifkan: <strong>{cannotProposeReason}</strong>
+              {t('affiliate.view.proposeDisabled')} <strong>{cannotProposeReason}</strong>
             </AppAlert>
           ) : undefined
         }
       />
 
-      {/* Pemberitahuan Keputusan Tertunda yang Baru Selesai */}
+      {/* Newly Completed Deferred Decision Notices */}
       {deferredNotices.length > 0 && (
         <div className={`${APP_CARD_CLS} border-sky-500/40 p-4 space-y-2.5`}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
               <h3 className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider">
-                Keputusan Pertimbangan Owner Selesai ({deferredNotices.length})
+                {t('affiliate.view.deferredHeader', { count: deferredNotices.length })}
               </h3>
             </div>
             <button
               type="button"
               onClick={() => setDeferredNotices([])}
               className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text)] rounded-lg cursor-pointer"
-              aria-label="Tutup pemberitahuan pertimbangan owner"
+              aria-label={t('affiliate.view.closeDeferredNotices')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1617,7 +1669,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
         />
       )}
 
-      {/* Random Offers Panel ("Cari Tawaran") */}
+      {/* Random Offers Panel ("Find Offers") */}
       {showOffersPanel && (
         <div className={`${APP_CARD_CLS} border-[var(--club-secondary-border)] p-4 sm:p-5 space-y-4`}>
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--app-border)]">
@@ -1625,10 +1677,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
               <Sparkles className="w-4 h-4 text-[var(--club-accent-text)] shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-[var(--app-text)]">
-                  Tawaran Kemitraan Tersedia ({offers.length})
+                  {t('affiliate.offers.title', { count: offers.length })}
                 </h3>
                 <p className="text-xs text-[var(--app-text-muted)] break-words">
-                  Klub diambil dari daftar &quot;Klub yang tersedia di game&quot; dan klub dari save lain Anda.
+                  {t('affiliate.offers.description')}
                 </p>
               </div>
             </div>
@@ -1641,12 +1693,12 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                 onClick={handleFindOffers}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Acak ulang</span>
+                <span>{t('affiliate.offers.reshuffle')}</span>
               </AppButton>
               <button
                 type="button"
                 onClick={() => setShowOffersPanel(false)}
-                aria-label="Tutup panel tawaran"
+                aria-label={t('affiliate.offers.closePanel')}
                 className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -1656,7 +1708,8 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
 
           {offers.length === 0 ? (
             <p className="text-xs text-[var(--app-text-muted)] text-center py-4">
-              Semua tawaran sudah diproses. Klik <strong>Acak ulang</strong> untuk mencari tawaran baru.
+              {t('affiliate.offers.emptyBefore')} <strong>{t('affiliate.offers.reshuffle')}</strong>{' '}
+              {t('affiliate.offers.emptyAfter')}
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1686,7 +1739,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           <div className="space-y-1.5">
                             <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                              <span>Pilih klub nyata dari game</span>
+                              <span>{t('affiliate.offers.selectRealClub')}</span>
                             </span>
                             <input
                               type="text"
@@ -1697,7 +1750,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                   [offer.id]: e.target.value,
                                 }))
                               }
-                              placeholder="Ketik nama klub nyata..."
+                              placeholder={t('affiliate.offers.manualPlaceholder')}
                               className={APP_INPUT_CLS}
                             />
                           </div>
@@ -1709,30 +1762,36 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           {offer.partnershipTypeName}
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text)] font-semibold tabular-nums">
-                          Level {offer.level}
+                          {t('affiliate.offers.levelBadge', { level: offer.level })}
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text-secondary)] tabular-nums">
-                          {offer.durationSeasons} musim
+                          {t('affiliate.offers.seasonsBadge', {
+                            count: offer.durationSeasons,
+                          })}
                         </span>
                       </div>
 
                       <div className="text-xs text-[var(--app-text-secondary)] space-y-0.5">
                         <div>
-                          Biaya tahunan:{' '}
+                          {t('affiliate.offers.annualFee')}{' '}
                           <strong className="text-[var(--app-text)] tabular-nums">
                             {formatAffiliateEuro(offer.annualFee)}
                           </strong>
                         </div>
                         {lvlCfg && (
                           <div className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                            Diskon {lvlCfg.discountPercent}% · Kuota {lvlCfg.loanQuotaPerSeason} · Scouting {lvlCfg.scoutingAllowance}
+                            {t('affiliate.offers.levelLine', {
+                              discount: lvlCfg.discountPercent,
+                              quota: lvlCfg.loanQuotaPerSeason,
+                              scouting: lvlCfg.scoutingAllowance,
+                            })}
                           </div>
                         )}
                       </div>
 
                       {offer.rights.length > 0 && (
                         <div className="text-[11px]">
-                          <span className="text-emerald-700 dark:text-emerald-300 font-semibold block">Hak:</span>
+                          <span className="text-emerald-700 dark:text-emerald-300 font-semibold block">{t('affiliate.offers.rights')}</span>
                           <ul className="list-disc list-inside text-[var(--app-text-secondary)] space-y-0.5">
                             {offer.rights.map((r) => (
                               <li key={r.id}>
@@ -1747,7 +1806,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       {offer.obligations.length > 0 && (
                         <div className="text-[11px]">
                           <span className="text-amber-700 dark:text-amber-300 font-semibold block">
-                            Kewajiban:
+                            {t('affiliate.offers.obligations')}
                           </span>
                           <ul className="list-disc list-inside text-[var(--app-text-secondary)] space-y-0.5">
                             {offer.obligations.map((o) => (
@@ -1769,7 +1828,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                         onClick={() => handleAcceptOffer(offer)}
                         className="flex-1"
                       >
-                        Terima
+                        {t('affiliate.offers.accept')}
                       </AppButton>
                       <AppButton
                         type="button"
@@ -1777,7 +1836,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                         size="sm"
                         onClick={() => handleEditOfferBeforeAccept(offer)}
                       >
-                        Edit dulu
+                        {t('affiliate.offers.editFirst')}
                       </AppButton>
                       <AppButton
                         type="button"
@@ -1794,7 +1853,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           }
                         }}
                       >
-                        Tolak
+                        {t('affiliate.offers.reject')}
                       </AppButton>
                     </div>
                   </div>
@@ -1815,14 +1874,14 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                 type="text"
                 value={clubSearch}
                 onChange={(e) => setClubSearch(e.target.value)}
-                placeholder="Cari klub afiliasi, liga, atau negara..."
+                placeholder={t('affiliate.search.placeholder')}
                 className={`${APP_INPUT_CLS} pl-9 pr-9`}
               />
               {clubSearch && (
                 <button
                   type="button"
                   onClick={() => setClubSearch('')}
-                  aria-label="Hapus pencarian klub"
+                  aria-label={t('affiliate.search.clear')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -1838,23 +1897,36 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
                 className={`${APP_SELECT_CLS} w-full md:w-auto`}
-                aria-label="Filter status afiliasi"
+                aria-label={t('affiliate.search.filterAria')}
               >
-                <option value="ALL">Semua ({affiliates.length})</option>
+                <option value="ALL">
+                  {t('affiliate.search.all', { count: affiliates.length })}
+                </option>
                 <option value="ACTIVE">
-                  Aktif ({affiliates.filter((a) => a.status === 'ACTIVE').length})
+                  {t('affiliate.search.active', {
+                    count: affiliates.filter((a) => a.status === 'ACTIVE').length,
+                  })}
                 </option>
                 <option value="PENDING_APPROVAL">
-                  Menunggu ({affiliates.filter((a) => a.status === 'PENDING_APPROVAL').length})
+                  {t('affiliate.search.pending', {
+                    count: affiliates.filter((a) => a.status === 'PENDING_APPROVAL')
+                      .length,
+                  })}
                 </option>
                 <option value="SUSPENDED">
-                  Ditangguhkan ({affiliates.filter((a) => a.status === 'SUSPENDED').length})
+                  {t('affiliate.search.suspended', {
+                    count: affiliates.filter((a) => a.status === 'SUSPENDED').length,
+                  })}
                 </option>
                 <option value="UNAVAILABLE">
-                  Tidak tersedia ({affiliates.filter((a) => a.status === 'UNAVAILABLE').length})
+                  {t('affiliate.search.unavailable', {
+                    count: affiliates.filter((a) => a.status === 'UNAVAILABLE').length,
+                  })}
                 </option>
                 <option value="ENDED">
-                  Berakhir ({affiliates.filter((a) => a.status === 'ENDED').length})
+                  {t('affiliate.search.ended', {
+                    count: affiliates.filter((a) => a.status === 'ENDED').length,
+                  })}
                 </option>
               </select>
             </ResponsiveFilterControls>
@@ -1868,10 +1940,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
           icon={<Building2 className="w-6 h-6" />}
           title={
             affiliates.length === 0
-              ? 'Belum Ada Klub Afiliasi'
-              : 'Tidak Ada Klub di Filter Ini'
+              ? t('affiliate.empty.noAffiliatesTitle')
+              : t('affiliate.empty.noMatchTitle')
           }
-          description="Ajukan klub afiliasi baru secara manual, ambil dari save lain, atau cari tawaran acak untuk membangun jaringan kemitraan."
+          description={t('affiliate.empty.description')}
           action={
             affiliates.length === 0 ? (
               <AppButton
@@ -1881,7 +1953,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                 onClick={handleOpenPropose}
               >
                 <Plus className="w-4 h-4" />
-                <span>Ajukan Afiliasi Pertama</span>
+                <span>{t('affiliate.empty.firstAction')}</span>
               </AppButton>
             ) : (
               <AppButton
@@ -1892,7 +1964,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   setClubSearch('');
                 }}
               >
-                Reset Filter
+                {t('affiliate.empty.resetFilter')}
               </AppButton>
             )
           }
@@ -1902,7 +1974,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
           {visibleAffiliates.map((club, clubIdx) => {
             const statusMeta = AFFILIATE_STATUS_META[club.status];
             const benefits = getEffectiveAffiliateBenefits(club, settings);
-            const levelSuggestion = getAffiliateLevelSuggestion(club, settings);
+            const levelSuggestion = getAffiliateLevelSuggestion(club, settings, t);
             const quotaStatus = getClubSeasonQuotaStatus({
               club,
               transactions,
@@ -1929,6 +2001,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
               currentGameDate,
               cannotProposeReason,
               approvalHistory,
+              t,
             });
 
             const relRange = Math.max(
@@ -2010,26 +2083,28 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                             />
                             <span>
                               {club.status === 'PENDING_APPROVAL' && club.isDeferred
-                                ? 'Ditunda · Owner masih mempertimbangkan'
-                                : statusMeta.label}
+                                ? t('affiliate.card.deferredBadge')
+                                : t(statusMeta.labelKey)}
                             </span>
                           </span>
                           <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--club-primary-soft)] text-[var(--club-accent-text)] border border-[var(--club-primary-border)]">
                             {club.partnershipTypeName}
                           </span>
                           <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] border border-[var(--app-border)]">
-                            {AFFILIATE_SOURCE_LABELS[club.source]}
+                            {t(AFFILIATE_SOURCE_LABELS[club.source])}
                           </span>
                         </div>
 
                         {/* Mobile 3-dot Menu (<768px) */}
                         <div className="md:hidden">
                           <ResponsiveActionMenu
-                            ariaLabel={`Aksi ${club.clubName}`}
+                            ariaLabel={t('affiliate.card.actionsAria', {
+                              club: club.clubName,
+                            })}
                             items={[
                               {
                                 id: 'edit',
-                                label: 'Edit Afiliasi',
+                                label: t('affiliate.card.editAffiliate'),
                                 icon: <Edit2 className="w-3.5 h-3.5" />,
                                 onClick: () => handleOpenEditClub(club),
                               },
@@ -2037,7 +2112,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                 ? [
                                     {
                                       id: 'end',
-                                      label: 'Akhiri Kemitraan',
+                                      label: t('affiliate.card.endPartnership'),
                                       icon: <XCircle className="w-3.5 h-3.5" />,
                                       tone: 'accent' as const,
                                       onClick: () =>
@@ -2045,9 +2120,11 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                           isOpen: true,
                                           type: 'END_AFFILIATE',
                                           club,
-                                          title: 'Akhiri Kemitraan',
-                                          message: `Akhiri kemitraan dengan "${club.clubName}"? Statusnya akan berubah menjadi Berakhir dan slot akan dibebaskan.`,
-                                          confirmLabel: 'Akhiri Kemitraan',
+                                          title: t('affiliate.card.endPartnership'),
+                                          message: t('affiliate.card.endMessage', {
+                                            club: club.clubName,
+                                          }),
+                                          confirmLabel: t('affiliate.card.endPartnership'),
                                           isDestructive: false,
                                         }),
                                     },
@@ -2055,7 +2132,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                 : []),
                               {
                                 id: 'delete',
-                                label: 'Hapus Afiliasi',
+                                label: t('affiliate.card.deleteAffiliate'),
                                 icon: <Trash2 className="w-3.5 h-3.5" />,
                                 tone: 'danger',
                                 onClick: () =>
@@ -2063,9 +2140,11 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                     isOpen: true,
                                     type: 'DELETE_AFFILIATE',
                                     club,
-                                    title: 'Hapus Klub Afiliasi',
-                                    message: `Hapus "${club.clubName}" beserta seluruh riwayat hubungan dan transaksinya?`,
-                                    confirmLabel: 'Hapus',
+                                    title: t('affiliate.card.deleteTitle'),
+                                    message: t('affiliate.card.deleteMessage', {
+                                      club: club.clubName,
+                                    }),
+                                    confirmLabel: t('affiliate.card.deleteConfirm'),
                                     isDestructive: true,
                                   }),
                               },
@@ -2084,24 +2163,28 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           <Calendar className="w-3.5 h-3.5 shrink-0" />
                           <span>
                             {club.periodMode === 'SEASONS'
-                              ? `${club.durationSeasons || 1} musim${
-                                  club.startSeasonYear
-                                    ? ` (mulai ${club.startSeasonYear})`
-                                    : ''
-                                }`
+                              ? club.startSeasonYear
+                                ? t('affiliate.card.seasonsWithStart', {
+                                    count: club.durationSeasons || 1,
+                                    start: club.startSeasonYear,
+                                  })
+                                : t('affiliate.card.seasonCount', {
+                                    count: club.durationSeasons || 1,
+                                  })
                               : club.startDate || club.endDate
-                              ? `${
-                                  club.startDate
+                              ? t('affiliate.card.periodDates', {
+                                  start: club.startDate
                                     ? formatShortIdDate(club.startDate)
-                                    : '-'
-                                } s/d ${
-                                  club.endDate ? formatShortIdDate(club.endDate) : '-'
-                                }`
-                              : 'Periode fleksibel'}
+                                    : '-',
+                                  end: club.endDate
+                                    ? formatShortIdDate(club.endDate)
+                                    : '-',
+                                })
+                              : t('affiliate.card.flexiblePeriod')}
                           </span>
                         </span>
                         <span>
-                          Biaya tahunan:{' '}
+                          {t('affiliate.card.annualFee')}{' '}
                           <strong className="text-[var(--app-text)] tabular-nums">
                             {formatAffiliateEuro(club.annualFee)}
                           </strong>
@@ -2110,14 +2193,24 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
 
                       {club.source === 'OTHER_SAVE' && (
                         <div className="text-xs text-[var(--club-accent-text)]">
-                          Dari save: <strong>{club.sourceSaveName || '-'}</strong> ·{' '}
-                          <span className="tabular-nums">{club.legacySeasonsManaged ?? 0}</span> musim ·{' '}
-                          <span className="tabular-nums">{club.legacyTrophies ?? 0}</span> gelar · Kesan:{' '}
+                          {t('affiliate.card.fromSave')} <strong>{club.sourceSaveName || '-'}</strong> ·{' '}
+                          <span className="tabular-nums">
+                            {t('affiliate.card.seasonCount', {
+                              count: club.legacySeasonsManaged ?? 0,
+                            })}
+                          </span>{' '}
+                          ·{' '}
+                          <span className="tabular-nums">
+                            {t('affiliate.card.trophiesCount', {
+                              count: club.legacyTrophies ?? 0,
+                            })}
+                          </span>{' '}
+                          · {t('affiliate.card.impressionLabel')}{' '}
                           {club.legacyImpression === 'GOOD'
-                            ? 'Baik'
+                            ? t('affiliate.legacy.impressionGood')
                             : club.legacyImpression === 'BAD'
-                            ? 'Buruk'
-                            : 'Netral'}
+                            ? t('affiliate.legacy.impressionBad')
+                            : t('affiliate.legacy.impressionNeutral')}
                         </div>
                       )}
 
@@ -2143,19 +2236,19 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           onClick={() => handleRequestAutomaticApproval(club)}
                           title={
                             club.currentSubmissionEvaluated
-                              ? 'Pengajuan ini sudah dievaluasi oleh sistem'
-                              : 'Ajukan ke Owner untuk mendapatkan keputusan'
+                              ? t('affiliate.card.approvalEvaluatedTitle')
+                              : t('affiliate.card.requestApprovalTitle')
                           }
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Minta Persetujuan Owner</span>
+                          <span>{t('affiliate.card.requestApproval')}</span>
                         </AppButton>
                       )}
 
                     {settings.allowManualApproval && (
                       <div className="flex items-center gap-1.5 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl px-2.5 min-h-[38px]">
                         <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        <span className="text-[11px] text-[var(--app-text-muted)]">Owner:</span>
+                        <span className="text-[11px] text-[var(--app-text-muted)]">{t('affiliate.card.ownerLabel')}</span>
                         <select
                           value={club.ownerApproval}
                           disabled={club.status === 'ENDED' || isLegacyBlocked}
@@ -2167,9 +2260,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           }
                           className="bg-transparent text-xs font-bold text-[var(--app-text)] focus:outline-none cursor-pointer disabled:opacity-50"
                         >
-                          <option value="PENDING">Menunggu</option>
-                          <option value="APPROVED">Disetujui</option>
-                          <option value="REJECTED">Ditolak</option>
+                          <option value="PENDING">{t('affiliate.card.ownerPending')}</option>
+                          <option value="APPROVED">{t('affiliate.card.ownerApproved')}</option>
+                          <option value="REJECTED">{t('affiliate.card.ownerRejected')}</option>
                         </select>
                       </div>
                     )}
@@ -2183,7 +2276,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                         onClick={() => handleOpenEditClub(club)}
                       >
                         <Edit2 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
+                        <span>{t('affiliate.card.edit')}</span>
                       </AppButton>
 
                       {club.status !== 'ENDED' && (
@@ -2196,14 +2289,16 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                               isOpen: true,
                               type: 'END_AFFILIATE',
                               club,
-                              title: 'Akhiri Kemitraan',
-                              message: `Akhiri kemitraan dengan "${club.clubName}"? Statusnya akan berubah menjadi Berakhir dan slot akan dibebaskan.`,
-                              confirmLabel: 'Akhiri Kemitraan',
+                              title: t('affiliate.card.endPartnership'),
+                              message: t('affiliate.card.endMessage', {
+                                club: club.clubName,
+                              }),
+                              confirmLabel: t('affiliate.card.endPartnership'),
                               isDestructive: false,
                             })
                           }
                         >
-                          Akhiri
+                          {t('affiliate.card.end')}
                         </AppButton>
                       )}
 
@@ -2214,15 +2309,17 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                             isOpen: true,
                             type: 'DELETE_AFFILIATE',
                             club,
-                            title: 'Hapus Klub Afiliasi',
-                            message: `Hapus "${club.clubName}" beserta seluruh riwayat hubungan dan transaksinya?`,
-                            confirmLabel: 'Hapus',
+                            title: t('affiliate.card.deleteTitle'),
+                            message: t('affiliate.card.deleteMessage', {
+                              club: club.clubName,
+                            }),
+                            confirmLabel: t('affiliate.card.deleteConfirm'),
                             isDestructive: true,
                           })
                         }
                         className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                        title="Hapus Klub Afiliasi"
-                        aria-label="Hapus Klub Afiliasi"
+                        title={t('affiliate.card.deleteTooltip')}
+                        aria-label={t('affiliate.card.deleteTooltip')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -2236,20 +2333,24 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                     <AppAlert
                       tone="info"
                       icon={<Clock className="w-4 h-4 shrink-0" />}
-                      title={`Owner masih mempertimbangkan (Pengajuan #${Math.max(1, club.submissionNumber || 1)})`}
+                      title={t('affiliate.pending.deferredTitle', {
+                        number: Math.max(1, club.submissionNumber || 1),
+                      })}
                       action={
                         <span className="px-3 py-1.5 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--club-accent-text)] text-xs font-semibold">
-                          Menunggu Keputusan
+                          {t('affiliate.pending.waitingDecision')}
                         </span>
                       }
                     >
                       {decisionReasonText && (
                         <p className="italic break-words">
-                          Alasan owner: &ldquo;{decisionReasonText}&rdquo;
+                          {t('affiliate.pending.ownerReason', {
+                            reason: decisionReasonText,
+                          })}
                         </p>
                       )}
                       <p className="text-xs text-[var(--app-text-muted)]">
-                        Keputusan akhir akan keluar otomatis seiring berjalannya waktu di game. Pengajuan yang ditunda tidak dapat diundi ulang.
+                        {t('affiliate.pending.deferredHelp')}
                       </p>
                     </AppAlert>
                   ) : (
@@ -2265,16 +2366,18 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           onClick={() => handleRequestAutomaticApproval(club)}
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Minta Persetujuan Owner</span>
+                          <span>{t('affiliate.card.requestApproval')}</span>
                         </AppButton>
                       }
                     >
-                      Siap diajukan ke Owner (Pengajuan #{Math.max(1, club.submissionNumber || 1)}). Kepercayaan owner saat ini:{' '}
+                      {t('affiliate.pending.readyBefore', {
+                        number: Math.max(1, club.submissionNumber || 1),
+                      })}{' '}
                       <strong className="tabular-nums">
                         {ownerTrustValue}/{ownerTrustMax}
                       </strong>
-                      {' · '}Hubungan: <strong className="tabular-nums">{club.relationship}</strong>
-                      {' · '}Biaya: <strong className="tabular-nums">{formatAffiliateEuro(club.annualFee)}</strong>.
+                      {' · '}{t('affiliate.pending.relationship')} <strong className="tabular-nums">{club.relationship}</strong>
+                      {' · '}{t('affiliate.pending.fee')} <strong className="tabular-nums">{formatAffiliateEuro(club.annualFee)}</strong>.
                     </AppAlert>
                   )
                 )}
@@ -2291,19 +2394,31 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           ? 'warning'
                           : 'success'
                       }
-                      title={`Keputusan Owner: ${
-                        latestApprovalRecord?.outcomeLabel ||
-                        (club.lastApprovalOutcome === 'APPROVED_WITH_CONDITIONS'
-                          ? 'Disetujui dengan syarat'
-                          : 'Disetujui')
-                      }${
+                      title={
                         latestApprovalRecord?.gameDate
-                          ? ` (${formatShortIdDate(latestApprovalRecord.gameDate)})`
-                          : ''
-                      }`}
+                          ? t('affiliate.decision.titleWithDate', {
+                              outcome:
+                                latestApprovalRecord?.outcomeLabel ||
+                                (club.lastApprovalOutcome ===
+                                'APPROVED_WITH_CONDITIONS'
+                                  ? t('affiliate.outcome.approvedWithConditions')
+                                  : t('affiliate.outcome.approved')),
+                              date: formatShortIdDate(latestApprovalRecord.gameDate),
+                            })
+                          : t('affiliate.decision.title', {
+                              outcome:
+                                latestApprovalRecord?.outcomeLabel ||
+                                (club.lastApprovalOutcome ===
+                                'APPROVED_WITH_CONDITIONS'
+                                  ? t('affiliate.outcome.approvedWithConditions')
+                                  : t('affiliate.outcome.approved')),
+                            })
+                      }
                     >
                       <p className="italic break-words">
-                        Alasan owner: &ldquo;{decisionReasonText}&rdquo;
+                        {t('affiliate.decision.ownerReason', {
+                          reason: decisionReasonText,
+                        })}
                       </p>
                     </AppAlert>
                   )}
@@ -2311,7 +2426,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                 {/* Warning if Unavailable from low legacy relationship */}
                 {isLegacyBlocked && (
                   <AppAlert tone="danger" icon={<XCircle className="w-4 h-4 shrink-0" />}>
-                    Hubungan awal ({club.relationship}) di bawah batas minimal aktif ({effectiveMinRel}). Klub ini tidak tersedia dan tidak dapat diaktifkan.
+                    {t('affiliate.view.legacyBlocked', {
+                      relationship: club.relationship,
+                      min: effectiveMinRel,
+                    })}
                   </AppAlert>
                 )}
 
@@ -2320,15 +2438,23 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   <AppAlert
                     tone="danger"
                     icon={<XCircle className="w-4 h-4 shrink-0" />}
-                    title={`Pengajuan #${Math.max(1, club.submissionNumber || 1)} ditolak oleh Owner${
-                      reapplyInfo.rejectedDate
-                        ? ` pada ${formatShortIdDate(reapplyInfo.rejectedDate)}`
-                        : ''
-                    }${
-                      reapplyInfo.rejectedTrust !== null
-                        ? ` (kepercayaan saat itu: ${reapplyInfo.rejectedTrust}/${ownerTrustMax})`
-                        : ''
-                    }`}
+                    title={t('affiliate.reapply.rejectedTitle', {
+                      number: Math.max(1, club.submissionNumber || 1),
+                      meta: `${
+                        reapplyInfo.rejectedDate
+                          ? ` ${t('affiliate.reapply.rejectedOn', {
+                              date: formatShortIdDate(reapplyInfo.rejectedDate),
+                            })}`
+                          : ''
+                      }${
+                        reapplyInfo.rejectedTrust !== null
+                          ? ` ${t('affiliate.reapply.rejectedTrust', {
+                              trust: reapplyInfo.rejectedTrust,
+                              max: ownerTrustMax,
+                            })}`
+                          : ''
+                      }`,
+                    })}
                     action={
                       reapplyInfo.canReapply ? (
                         <AppButton
@@ -2338,7 +2464,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           onClick={() => handleReapplyAffiliate(club)}
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
-                          <span>Ajukan ulang</span>
+                          <span>{t('affiliate.reapply.reapplyButton')}</span>
                         </AppButton>
                       ) : (
                         (() => {
@@ -2369,7 +2495,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                 className="pointer-events-none"
                               >
                                 <RefreshCw className="w-3.5 h-3.5" />
-                                <span>Ajukan ulang</span>
+                                <span>{t('affiliate.reapply.reapplyButton')}</span>
                               </AppButton>
                               {showReapplyTip && (
                                 <div
@@ -2387,7 +2513,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   >
                     {decisionReasonText && (
                       <p className="italic break-words mb-1">
-                        Alasan owner: &ldquo;{decisionReasonText}&rdquo;
+                        {t('affiliate.decision.ownerReason', {
+                          reason: decisionReasonText,
+                        })}
                       </p>
                     )}
                     <p className="break-words">{reapplyInfo.reasonText}</p>
@@ -2399,7 +2527,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>Syarat Persetujuan Owner Aktif ({club.appliedConditions.length})</span>
+                      <span>{t('affiliate.conditions.activeTitle', { count: club.appliedConditions.length })}</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {club.appliedConditions.map((cond) => (
@@ -2430,7 +2558,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       <div className="flex flex-wrap items-center gap-2">
                         <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0" />
                         <span className="font-semibold">
-                          Riwayat &amp; Keputusan Owner ({clubApprovalHistory.length})
+                          {t('affiliate.approvalHistory.title', {
+                            count: clubApprovalHistory.length,
+                          })}
                         </span>
                         {latestApprovalRecord && (
                           <span
@@ -2470,11 +2600,13 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-bold text-[var(--app-text)] tabular-nums">
-                                    Pengajuan #{rec.submissionNumber}
+                                    {t('affiliate.approvalHistory.submission', {
+                                      number: rec.submissionNumber,
+                                    })}
                                   </span>
                                   {idx === 0 && (
                                     <span className="px-1.5 py-0.5 rounded bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[10px] text-[var(--app-text-secondary)] font-semibold">
-                                      Terbaru
+                                      {t('affiliate.approvalHistory.latest')}
                                     </span>
                                   )}
                                   <span className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
@@ -2498,13 +2630,15 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
 
                               {rec.reasonText && (
                                 <p className="text-xs text-[var(--app-text-secondary)] italic break-words">
-                                  Alasan owner: &ldquo;{rec.reasonText}&rdquo;
+                                  {t('affiliate.approvalHistory.ownerReason', {
+                                    reason: rec.reasonText,
+                                  })}
                                 </p>
                               )}
 
                               {rec.conditions.length > 0 && (
                                 <div className="text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center gap-1.5">
-                                  <span className="font-semibold">Syarat terpilih:</span>
+                                  <span className="font-semibold">{t('affiliate.approvalHistory.conditions')}</span>
                                   {rec.conditions.map((c) => (
                                     <span
                                       key={c.id}
@@ -2538,8 +2672,8 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                     <Dices className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                                     <span>
                                       {isDrawOpen
-                                        ? 'Sembunyikan detail undian'
-                                        : 'Lihat detail undian'}
+                                        ? t('affiliate.approvalHistory.hideDraw')
+                                        : t('affiliate.approvalHistory.showDraw')}
                                     </span>
                                     {isDrawOpen ? (
                                       <ChevronUp className="w-3.5 h-3.5" />
@@ -2550,11 +2684,11 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
 
                                   {isDrawOpen && (
                                     <div className="p-3 rounded-xl bg-[var(--app-surface-2)]/80 border border-[var(--app-border)] space-y-3">
-                                      {/* Ringkasan Skor Dasar, Suasana Hati, Skor Akhir, & Undian */}
+                                      {/* Base Score, Owner Mood, Final Score & Draw Summary */}
                                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                                         <div className="p-2.5 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)]">
                                           <span className="text-[10px] text-[var(--app-text-muted)] block">
-                                            Skor Dasar (5 Faktor)
+                                            {t('affiliate.draw.baseScore')}
                                           </span>
                                           <span className="font-bold text-[var(--app-text)] tabular-nums">
                                             {rec.baseScore ?? rec.finalScore}/100
@@ -2562,7 +2696,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                         </div>
                                         <div className="p-2.5 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)]">
                                           <span className="text-[10px] text-[var(--app-text-muted)] block">
-                                            Suasana Hati Owner
+                                            {t('affiliate.draw.ownerMood')}
                                           </span>
                                           <span
                                             className={`font-bold tabular-nums ${
@@ -2580,14 +2714,14 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                               : '0'}
                                             {rec.uncertaintyLevel && (
                                               <span className="text-[10px] text-[var(--app-text-muted)] font-normal ml-1">
-                                                ({UNCERTAINTY_LEVEL_META[rec.uncertaintyLevel].label})
+                                                ({t(UNCERTAINTY_LEVEL_META[rec.uncertaintyLevel].labelKey)})
                                               </span>
                                             )}
                                           </span>
                                         </div>
                                         <div className="p-2.5 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)]">
                                           <span className="text-[10px] text-[var(--app-text-muted)] block">
-                                            Skor Akhir
+                                            {t('affiliate.draw.finalScore')}
                                           </span>
                                           <span className="font-bold text-sky-700 dark:text-sky-300 tabular-nums">
                                             {rec.finalScore}/100
@@ -2598,7 +2732,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                         </div>
                                         <div className="p-2.5 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)]">
                                           <span className="text-[10px] text-[var(--app-text-muted)] block">
-                                            Angka Undian
+                                            {t('affiliate.draw.lotteryNumber')}
                                           </span>
                                           <span className="font-bold text-amber-700 dark:text-amber-300 tabular-nums">
                                             {rec.lotteryRoll !== null
@@ -2607,31 +2741,40 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                           </span>
                                           {rec.mode === 'AUTO_DEFERRED_RESOLUTION' && (
                                             <span className="block text-[10px] text-sky-700 dark:text-sky-300">
-                                              Undian ulang pasca tunda
+                                              {t('affiliate.draw.deferReroll')}
                                             </span>
                                           )}
                                         </div>
                                       </div>
 
-                                      {/* Peluang yang Dipakai */}
+                                      {/* Probabilities Used */}
                                       {rec.usedProbabilities && (
                                         <div className="p-2.5 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-xs flex flex-wrap items-center justify-between gap-2">
                                           <span className="text-[var(--app-text-muted)] font-semibold">
-                                            Tabel Peluang Dipakai:
+                                            {t('affiliate.draw.usedTable')}
                                           </span>
                                           <div className="flex flex-wrap gap-2 text-[11px] font-semibold tabular-nums">
                                             <span className="text-emerald-700 dark:text-emerald-300">
-                                              Disetujui {rec.usedProbabilities.approved}%
+                                              {t('affiliate.draw.approvedPct', {
+                                                value: rec.usedProbabilities.approved,
+                                              })}
                                             </span>
                                             <span className="text-amber-800 dark:text-amber-300">
-                                              Dengan syarat{' '}
-                                              {rec.usedProbabilities.approvedWithConditions}%
+                                              {t('affiliate.draw.conditionsPct', {
+                                                value:
+                                                  rec.usedProbabilities
+                                                    .approvedWithConditions,
+                                              })}
                                             </span>
                                             <span className="text-sky-700 dark:text-sky-300">
-                                              Ditunda {rec.usedProbabilities.deferred}%
+                                              {t('affiliate.draw.deferredPct', {
+                                                value: rec.usedProbabilities.deferred,
+                                              })}
                                             </span>
                                             <span className="text-rose-700 dark:text-rose-300">
-                                              Ditolak {rec.usedProbabilities.rejected}%
+                                              {t('affiliate.draw.rejectedPct', {
+                                                value: rec.usedProbabilities.rejected,
+                                              })}
                                             </span>
                                           </div>
                                         </div>
@@ -2641,7 +2784,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                       {rec.factors.length > 0 && (
                                         <div className="space-y-1.5">
                                           <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] block">
-                                            Rincian 5 Faktor Penilaian
+                                            {t('affiliate.draw.factorsTitle')}
                                           </span>
                                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
                                             {rec.factors.map((f) => (
@@ -2660,8 +2803,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                                 </span>
                                                 <div className="flex items-center justify-between pt-1 border-t border-[var(--app-border)] text-[10px] tabular-nums">
                                                   <span className="text-[var(--app-text-muted)]">
-                                                    Nilai {f.normalizedScore} ×{' '}
-                                                    {f.weightPercent}%
+                                                    {t('affiliate.draw.factorValue', {
+                                                      score: f.normalizedScore,
+                                                      weight: f.weightPercent,
+                                                    })}
                                                   </span>
                                                   <span className="font-bold text-emerald-700 dark:text-emerald-300">
                                                     +{f.contribution}
@@ -2692,31 +2837,33 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       <div className="flex flex-wrap items-center gap-2">
                         <Award className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
                         <span className="text-xs font-bold text-[var(--app-text)]">
-                          Level Kemitraan {club.level}
+                          {t('affiliate.level.title', { level: club.level })}
                         </span>
                         {benefits.hasCustomOverride && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-sky-700 dark:text-sky-300 font-semibold">
-                            Kustom
+                            {t('affiliate.level.custom')}
                           </span>
                         )}
                         {benefits.hasProbationCondition && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300 font-semibold">
-                            Percobaan 1 musim
+                            {t('affiliate.level.probation')}
                           </span>
                         )}
                         {benefits.requiresSeasonReport && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300 font-semibold">
-                            Wajib laporan prestasi
+                            {t('affiliate.level.seasonReport')}
                           </span>
                         )}
                         {benefits.maxOneYouthLoan && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300 font-semibold">
-                            Maks. 1 pinjaman muda/musim
+                            {t('affiliate.level.youthLoan')}
                           </span>
                         )}
                       </div>
                       <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
-                        Kuota musim {currentSeason.seasonYear}:{' '}
+                        {t('affiliate.level.quotaSeason', {
+                          season: currentSeason.seasonYear,
+                        })}{' '}
                         <strong
                           className={
                             quotaStatus.isOverQuota
@@ -2724,7 +2871,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                               : 'text-[var(--app-text)]'
                           }
                         >
-                          {quotaStatus.usedLoansOut} dari {quotaStatus.quotaLimit} terpakai
+                          {t('affiliate.level.quotaUsed', {
+                            used: quotaStatus.usedLoansOut,
+                            limit: quotaStatus.quotaLimit,
+                          })}
                         </strong>
                       </span>
                     </div>
@@ -2732,7 +2882,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
                       <div className="p-2.5 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)]">
                         <span className="text-[10px] text-[var(--app-text-muted)] block">
-                          Diskon Beli
+                          {t('affiliate.level.discount')}
                         </span>
                         <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {benefits.discountPercent}%
@@ -2740,20 +2890,24 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       </div>
                       <div className="p-2.5 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)]">
                         <span className="text-[10px] text-[var(--app-text-muted)] block">
-                          Kuota Pinjam
+                          {t('affiliate.level.loanQuota')}
                         </span>
                         <span className="text-xs font-bold text-[var(--app-text)] tabular-nums">
-                          {benefits.loanQuotaPerSeason} / musim
+                          {t('affiliate.level.perSeason', {
+                            count: benefits.loanQuotaPerSeason,
+                          })}
                           {benefits.loanQuotaPenalty > 0 && (
                             <span className="block text-[10px] text-amber-700 dark:text-amber-300 font-normal">
-                              (−{benefits.loanQuotaPenalty} syarat)
+                              {t('affiliate.level.quotaPenalty', {
+                                count: benefits.loanQuotaPenalty,
+                              })}
                             </span>
                           )}
                         </span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)]">
                         <span className="text-[10px] text-[var(--app-text-muted)] block">
-                          Jatah Scouting
+                          {t('affiliate.level.scouting')}
                         </span>
                         <span className="text-xs font-bold text-sky-700 dark:text-sky-300 tabular-nums">
                           {benefits.scoutingAllowance}
@@ -2782,8 +2936,12 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                               }
                             >
                               {levelSuggestion.direction === 'UP'
-                                ? `Naik ke Level ${levelSuggestion.targetLevel}`
-                                : `Turun ke Level ${levelSuggestion.targetLevel}`}
+                                ? t('affiliate.level.upTo', {
+                                    level: levelSuggestion.targetLevel,
+                                  })
+                                : t('affiliate.level.downTo', {
+                                    level: levelSuggestion.targetLevel,
+                                  })}
                             </AppButton>
                             <AppButton
                               type="button"
@@ -2791,7 +2949,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                               size="sm"
                               onClick={() => handleDismissLevelSuggestion(club)}
                             >
-                              Abaikan
+                              {t('affiliate.level.ignore')}
                             </AppButton>
                           </div>
                         }
@@ -2809,7 +2967,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       <div className="flex items-center gap-2">
                         <TrendingUp className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
                         <span className="text-xs font-bold text-[var(--app-text)] tabular-nums">
-                          Meter Hubungan Klub: {club.relationship} / {settings.relationshipMax}
+                          {t('affiliate.relationship.title', {
+                            value: club.relationship,
+                            max: settings.relationshipMax,
+                          })}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -2844,7 +3005,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                   aria-disabled="true"
                                   className="pointer-events-none"
                                 >
-                                  Catat Peristiwa Hubungan
+                                  {t('affiliate.relationship.recordEvent')}
                                 </AppButton>
                                 {showRelTip && (
                                   <div
@@ -2864,7 +3025,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                               size="sm"
                               onClick={() => handleOpenRelModal(club)}
                             >
-                              Catat Peristiwa Hubungan
+                              {t('affiliate.relationship.recordEvent')}
                             </AppButton>
                           );
                         })()}
@@ -2904,23 +3065,29 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       <div
                         className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-amber-500 dark:bg-amber-400 z-10"
                         style={{ left: `${minThresholdPercent}%` }}
-                        title={`Batas minimal aktif: ${effectiveMinRel}`}
+                        title={t('affiliate.relationship.minThreshold', {
+                          value: effectiveMinRel,
+                        })}
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                      <span>Min skala: {settings.relationshipMin}</span>
+                      <span>{t('affiliate.relationship.minScale', { value: settings.relationshipMin })}</span>
                       <span className="text-amber-800 dark:text-amber-300 font-medium">
-                        Batas aktif minimal: {effectiveMinRel}
+                        {t('affiliate.relationship.activeMin', { value: effectiveMinRel })}
                         {benefits.minRelationshipBonus > 0
-                          ? ` (+${benefits.minRelationshipBonus} syarat)`
+                          ? t('affiliate.relationship.bonus', {
+                              count: benefits.minRelationshipBonus,
+                            })
                           : ''}
                       </span>
-                      <span>Maks: {settings.relationshipMax}</span>
+                      <span>{t('affiliate.relationship.max', { value: settings.relationshipMax })}</span>
                     </div>
 
                     {club.status === 'SUSPENDED' && (
                       <AppAlert tone="warning" icon={<AlertTriangle className="w-4 h-4 shrink-0" />}>
-                        Ditangguhkan otomatis karena hubungan di bawah {effectiveMinRel}. Pencatatan transaksi baru diblokir hingga hubungan pulih.
+                        {t('affiliate.relationship.suspended', {
+                          min: effectiveMinRel,
+                        })}
                       </AppAlert>
                     )}
 
@@ -2929,11 +3096,13 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       <div className="pt-2 border-t border-[var(--app-border)] space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-[var(--app-text)]">
-                            Riwayat Perubahan Hubungan ({clubRelHistory.length})
+                            {t('affiliate.relationship.historyTitle', {
+                              count: clubRelHistory.length,
+                            })}
                           </span>
                           <div className="flex items-center gap-2">
                             <ColumnVisibilityControl
-                              columns={REL_HISTORY_COLUMNS}
+                              columns={relHistoryColumns}
                               isVisible={relHistCols.isVisible}
                               onToggle={relHistCols.toggleColumn}
                               onReset={relHistCols.resetColumns}
@@ -2946,7 +3115,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                               onClick={() => handleUndoLastRelEvent(club)}
                             >
                               <Undo2 className="w-3 h-3" />
-                              <span>Undo 1 Langkah</span>
+                              <span>{t('affiliate.relationship.undo')}</span>
                             </AppButton>
                           </div>
                         </div>
@@ -2994,14 +3163,14 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                             <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] text-[11px] border-b border-[var(--app-border)]">
                               <tr>
                                 {relHistCols.isVisible('date') && (
-                                  <th className="py-2 px-3">Tanggal &amp; Musim</th>
+                                  <th className="py-2 px-3">{t('affiliate.columns.dateSeason')}</th>
                                 )}
-                                <th className="py-2 px-3">Peristiwa &amp; Alasan</th>
+                                <th className="py-2 px-3">{t('affiliate.columns.eventReason')}</th>
                                 {relHistCols.isVisible('delta') && (
-                                  <th className="py-2 px-3 text-right">Perubahan</th>
+                                  <th className="py-2 px-3 text-right">{t('affiliate.columns.change')}</th>
                                 )}
                                 {relHistCols.isVisible('score') && (
-                                  <th className="py-2 px-3 text-right">Skor</th>
+                                  <th className="py-2 px-3 text-right">{t('affiliate.columns.score')}</th>
                                 )}
                               </tr>
                             </thead>
@@ -3051,7 +3220,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           totalCount={clubRelHistory.length}
                           visibleCount={relVisibleLimit}
                           step={20}
-                          itemLabel="riwayat hubungan"
+                          itemLabel={t('affiliate.relModal.loadMoreHistory')}
                           onLoadMore={(next) =>
                             setVisibleRelByClub((prev) => ({
                               ...prev,
@@ -3071,17 +3240,28 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   <div className="space-y-2">
                     {quotaStatus.isOverQuota && (
                       <AppAlert tone="warning" icon={<AlertTriangle className="w-4 h-4 shrink-0" />}>
-                        Peringatan: Kuota pinjaman keluar musim {currentSeason.seasonYear} melebihi batas level ({quotaStatus.usedLoansOut} dari {quotaStatus.quotaLimit} terpakai).
+                        {t('affiliate.quota.over', {
+                          season: currentSeason.seasonYear,
+                          used: quotaStatus.usedLoansOut,
+                          limit: quotaStatus.quotaLimit,
+                        })}
                       </AppAlert>
                     )}
                     {isOverYouthLoanLimit && (
                       <AppAlert tone="warning" icon={<AlertTriangle className="w-4 h-4 shrink-0" />}>
-                        Peringatan syarat owner: Pinjaman keluar pemain muda (≤21 tahun) musim {currentSeason.seasonYear} sudah {youthLoansOutThisSeason} pemain (syarat maksimal 1 pemain muda per musim).
+                        {t('affiliate.quota.youth', {
+                          season: currentSeason.seasonYear,
+                          count: youthLoansOutThisSeason,
+                        })}
                       </AppAlert>
                     )}
                     {quotaStatus.isMinQuotaUnmetNearEnd && (
                       <AppAlert tone="warning" icon={<Clock className="w-4 h-4 shrink-0" />}>
-                        Peringatan menjelang akhir musim {currentSeason.seasonYear}: Kewajiban kuota pinjaman minimal ({quotaStatus.usedLoansOut} dari {quotaStatus.minQuotaRequired}) belum terpenuhi.
+                        {t('affiliate.quota.minUnmet', {
+                          season: currentSeason.seasonYear,
+                          used: quotaStatus.usedLoansOut,
+                          min: quotaStatus.minQuotaRequired ?? 0,
+                        })}
                       </AppAlert>
                     )}
                   </div>
@@ -3092,10 +3272,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)]/60 border border-[var(--app-border)]">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
-                        Hak Kemitraan ({club.rights.length})
+                        {t('affiliate.rights.title', { count: club.rights.length })}
                       </h4>
                       {club.rights.length === 0 ? (
-                        <p className="text-xs text-[var(--app-text-muted)] italic">Tidak ada hak khusus tercatat.</p>
+                        <p className="text-xs text-[var(--app-text-muted)] italic">{t('affiliate.rights.empty')}</p>
                       ) : (
                         <ul className="space-y-1.5 text-xs">
                           {club.rights.map((r) => (
@@ -3124,10 +3304,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
 
                     <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)]/60 border border-[var(--app-border)]">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 mb-2">
-                        Kewajiban &amp; Klausul ({club.obligations.length})
+                        {t('affiliate.obligations.title', { count: club.obligations.length })}
                       </h4>
                       {club.obligations.length === 0 ? (
-                        <p className="text-xs text-[var(--app-text-muted)] italic">Tidak ada kewajiban khusus tercatat.</p>
+                        <p className="text-xs text-[var(--app-text-muted)] italic">{t('affiliate.obligations.empty')}</p>
                       ) : (
                         <ul className="space-y-1.5 text-xs">
                           {club.obligations.map((o) => (
@@ -3172,7 +3352,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       <span className="font-semibold flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
                         <span>
-                          Riwayat Tabel Season Migrasi ({club.legacySeasons.length} musim)
+                          {t('affiliate.legacyTable.title', {
+                            count: club.legacySeasons.length,
+                          })}
                         </span>
                       </span>
                       {isLegacyTableOpen ? (
@@ -3185,7 +3367,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       <div className="border-t border-[var(--app-border)] p-3 space-y-2.5 bg-[var(--app-surface)]">
                         <div className="hidden md:flex justify-end">
                           <ColumnVisibilityControl
-                            columns={LEGACY_SEASON_COLUMNS}
+                            columns={legacySeasonColumns}
                             isVisible={legacyCols.isVisible}
                             onToggle={legacyCols.toggleColumn}
                             onReset={legacyCols.resetColumns}
@@ -3215,12 +3397,12 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           <table className="w-full text-left text-xs">
                             <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] text-[11px] border-b border-[var(--app-border)]">
                               <tr>
-                                <th className="py-2 px-3">Season</th>
+                                <th className="py-2 px-3">{t('affiliate.columns.season')}</th>
                                 {legacyCols.isVisible('startDate') && (
-                                  <th className="py-2 px-3">Tanggal Start</th>
+                                  <th className="py-2 px-3">{t('affiliate.columns.startDate')}</th>
                                 )}
                                 {legacyCols.isVisible('endDate') && (
-                                  <th className="py-2 px-3">Tanggal End</th>
+                                  <th className="py-2 px-3">{t('affiliate.columns.endDate')}</th>
                                 )}
                               </tr>
                             </thead>
@@ -3250,7 +3432,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                     <span className="text-[11px] text-[var(--app-text-muted)] block">
-                      Total Biaya Tahunan ({summary.estimatedSeasons} musim)
+                      {t('affiliate.summary.totalFees', {
+                        count: summary.estimatedSeasons,
+                      })}
                     </span>
                     <span className="text-sm font-bold text-[var(--app-text)] tabular-nums">
                       {formatAffiliateEuro(summary.totalAnnualFees)}
@@ -3258,7 +3442,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                     <span className="text-[11px] text-[var(--app-text-muted)] block">
-                      Total Penghematan Diskon
+                      {t('affiliate.summary.totalDiscount')}
                     </span>
                     <span className="text-sm font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
                       {formatAffiliateEuro(summary.totalDiscountSaved)}
@@ -3266,7 +3450,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                     <span className="text-[11px] text-[var(--app-text-muted)] block">
-                      Total Nilai Penjualan
+                      {t('affiliate.summary.totalSales')}
                     </span>
                     <span className="text-sm font-bold text-[var(--club-accent-text)] tabular-nums">
                       {formatAffiliateEuro(summary.totalSalesValue)}
@@ -3274,12 +3458,17 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                     <span className="text-[11px] text-[var(--app-text-muted)] block">
-                      Pinjaman Aktif
+                      {t('affiliate.summary.activeLoans')}
                     </span>
                     <span className="text-sm font-bold text-[var(--app-text)] tabular-nums">
-                      {summary.activeLoansCount} pemain{' '}
+                      {t('affiliate.summary.playerCount', {
+                        count: summary.activeLoansCount,
+                      })}{' '}
                       <span className="text-[11px] font-normal text-[var(--app-text-muted)]">
-                        ({summary.activeLoansOutCount} keluar, {summary.activeLoansInCount} masuk)
+                        {t('affiliate.summary.activeLoansDetail', {
+                          out: summary.activeLoansOutCount,
+                          in: summary.activeLoansInCount,
+                        })}
                       </span>
                     </span>
                   </div>
@@ -3291,7 +3480,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                     <div className="flex items-center gap-2">
                       <ArrowLeftRight className="w-4 h-4 text-[var(--club-accent-text)]" />
                       <h4 className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider">
-                        Transaksi Klub ({clubTransactions.length})
+                        {t('affiliate.tx.title', { count: clubTransactions.length })}
                       </h4>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -3302,7 +3491,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                             onChange={setTxDensity}
                           />
                           <ColumnVisibilityControl
-                            columns={AFFILIATE_TX_COLUMNS}
+                            columns={affiliateTxColumns}
                             isVisible={txCols.isVisible}
                             onToggle={txCols.toggleColumn}
                             onReset={txCols.resetColumns}
@@ -3342,7 +3531,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                 className="pointer-events-none"
                               >
                                 <Plus className="w-3.5 h-3.5" />
-                                <span>Catat Transaksi</span>
+                                <span>{t('affiliate.tx.record')}</span>
                               </AppButton>
                               {showTxTip && (
                                 <div
@@ -3364,10 +3553,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                               setEditingTx(null);
                               setTxModalClub(club);
                             }}
-                            title="Catat transaksi peminjaman atau transfer baru"
+                            title={t('affiliate.tx.recordTitle')}
                           >
                             <Plus className="w-3.5 h-3.5" />
-                            <span>Catat Transaksi</span>
+                            <span>{t('affiliate.tx.record')}</span>
                           </AppButton>
                         );
                       })()}
@@ -3376,7 +3565,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
 
                   {clubTransactions.length === 0 ? (
                     <div className="p-4 rounded-xl bg-[var(--app-surface-2)]/60 border border-[var(--app-border)] text-center text-xs text-[var(--app-text-muted)] italic">
-                      Belum ada transaksi tercatat dengan {club.clubName}.
+                      {t('affiliate.tx.empty', { club: club.clubName })}
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -3410,24 +3599,29 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                             : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
                                         }`}
                                       >
-                                        {AFFILIATE_TX_TYPE_LABELS[tx.type]}
+                                        {t(AFFILIATE_TX_TYPE_LABEL_KEYS[tx.type])}
                                       </span>
                                       <h5 className="text-sm font-bold text-[var(--app-text)] truncate" title={tx.playerName}>
                                         {tx.playerName}
                                         {tx.playerPosition ? ` (${tx.playerPosition})` : ''}
                                       </h5>
                                       <p className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                                        {formatShortIdDate(tx.date)} · Musim {tx.seasonYear}
+                                        {t('affiliate.tx.dateSeason', {
+                                          date: formatShortIdDate(tx.date),
+                                          season: tx.seasonYear,
+                                        })}
                                       </p>
                                     </div>
                                   </div>
 
                                 <ResponsiveActionMenu
-                                  ariaLabel={`Aksi transaksi ${tx.playerName}`}
+                                  ariaLabel={t('affiliate.tx.actionsAria', {
+                                    player: tx.playerName,
+                                  })}
                                   items={[
                                     {
                                       id: 'edit',
-                                      label: 'Edit Transaksi',
+                                      label: t('affiliate.tx.edit'),
                                       icon: <Edit2 className="w-3.5 h-3.5" />,
                                       onClick: () => {
                                         setEditingTx(tx);
@@ -3436,7 +3630,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                     },
                                     {
                                       id: 'delete',
-                                      label: 'Hapus Transaksi',
+                                      label: t('affiliate.tx.deleteTitle'),
                                       icon: <Trash2 className="w-3.5 h-3.5" />,
                                       tone: 'danger',
                                       onClick: () =>
@@ -3444,9 +3638,12 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                           isOpen: true,
                                           type: 'DELETE_TX',
                                           tx,
-                                          title: 'Hapus Transaksi',
-                                          message: `Hapus catatan transaksi "${tx.playerName}" dengan ${club.clubName}?`,
-                                          confirmLabel: 'Hapus',
+                                          title: t('affiliate.tx.deleteTitle'),
+                                          message: t('affiliate.tx.deleteMessage', {
+                                            player: tx.playerName,
+                                            club: club.clubName,
+                                          }),
+                                          confirmLabel: t('affiliate.card.deleteConfirm'),
                                           isDestructive: true,
                                         }),
                                     },
@@ -3457,37 +3654,41 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--app-text-secondary)] tabular-nums">
                                 {tx.type === 'BUY_FROM_AFFILIATE' && (
                                   <>
-                                    <span>Normal: {formatAffiliateEuro(tx.normalPrice ?? 0)}</span>
-                                    <span>Diskon {tx.discountPercentApplied ?? 0}%</span>
+                                    <span>{t('affiliate.tx.normal', { value: formatAffiliateEuro(tx.normalPrice ?? 0) })}</span>
+                                    <span>{t('affiliate.tx.discount', { value: tx.discountPercentApplied ?? 0 })}</span>
                                     <span className="font-bold text-[var(--app-text)]">
-                                      Akhir: {formatAffiliateEuro(tx.amount)}
+                                      {t('affiliate.tx.final', { value: formatAffiliateEuro(tx.amount) })}
                                     </span>
                                     <span className="font-bold text-emerald-700 dark:text-emerald-300">
-                                      Hemat: {formatAffiliateEuro(tx.discountSaved ?? 0)}
+                                      {t('affiliate.tx.saved', { value: formatAffiliateEuro(tx.discountSaved ?? 0) })}
                                     </span>
                                   </>
                                 )}
                                 {isLoanTx && (
                                   <>
-                                    <span>Biaya: {formatAffiliateEuro(tx.amount)}</span>
-                                    <span>Gaji: {tx.salaryContributionPercent ?? 0}%</span>
+                                    <span>{t('affiliate.tx.fee', { value: formatAffiliateEuro(tx.amount) })}</span>
+                                    <span>{t('affiliate.tx.salary', { value: tx.salaryContributionPercent ?? 0 })}</span>
                                     {tx.minutesGuarantee && (
-                                      <span>Menit: {tx.minutesGuarantee}</span>
+                                      <span>{t('affiliate.tx.minutes', { value: tx.minutesGuarantee })}</span>
                                     )}
                                   </>
                                 )}
                                 {tx.type === 'SELL_TO_AFFILIATE' && (
                                   <>
                                     <span className="font-bold text-[var(--app-text)]">
-                                      Jual: {formatAffiliateEuro(tx.amount)}
+                                      {t('affiliate.tx.sell', { value: formatAffiliateEuro(tx.amount) })}
                                     </span>
                                     <span>
-                                      Sell-on: {tx.sellOnPercent ?? 0}% (est.{' '}
-                                      {formatAffiliateEuro(sellOnEstNominal)})
+                                      {t('affiliate.tx.sellOn', {
+                                        value: tx.sellOnPercent ?? 0,
+                                        estimate: formatAffiliateEuro(sellOnEstNominal),
+                                      })}
                                     </span>
                                     {tx.buybackPrice !== null && (
                                       <span className="text-[var(--club-accent-text)] font-semibold">
-                                        Beli kembali: {formatAffiliateEuro(tx.buybackPrice)}
+                                        {t('affiliate.tx.buyback', {
+                                          value: formatAffiliateEuro(tx.buybackPrice),
+                                        })}
                                       </span>
                                     )}
                                   </>
@@ -3511,7 +3712,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                         : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                                     }`}
                                   >
-                                    {tx.isLoanActive ? 'Pinjaman Aktif' : 'Selesai'}
+                                    {tx.isLoanActive
+                                      ? t('affiliate.tx.loanActive')
+                                      : t('affiliate.tx.loanFinished')}
                                   </button>
                                 )}
 
@@ -3527,8 +3730,8 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   <span>
                                     {tx.executedInGame
-                                      ? 'Sudah dijalankan'
-                                      : 'Belum dijalankan'}
+                                      ? t('affiliate.tx.executed')
+                                      : t('affiliate.tx.notExecuted')}
                                   </span>
                                 </button>
                                 </div>
@@ -3544,19 +3747,19 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                           <thead className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] text-[11px] border-b border-[var(--app-border)]">
                             <tr>
                               {txCols.isVisible('type') && (
-                                <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>Jenis</th>
+                                <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>{t('affiliate.columns.type')}</th>
                               )}
-                              <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>Pemain</th>
+                              <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>{t('affiliate.columns.player')}</th>
                               {txCols.isVisible('date') && (
-                                <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>Tanggal &amp; Musim</th>
+                                <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>{t('affiliate.columns.dateSeason')}</th>
                               )}
                               {txCols.isVisible('details') && (
-                                <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>Rincian Nilai</th>
+                                <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>{t('affiliate.columns.details')}</th>
                               )}
                               {txCols.isVisible('status') && (
-                                <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>Status</th>
+                                <th className={isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}>{t('affiliate.columns.status')}</th>
                               )}
-                              <th className={`${isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'} text-right`}>Aksi</th>
+                              <th className={`${isTxCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3'} text-right`}>{t('affiliate.columns.actions')}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[var(--app-border)]">
@@ -3586,7 +3789,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                             : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
                                         }`}
                                       >
-                                        {AFFILIATE_TX_TYPE_LABELS[tx.type]}
+                                        {t(AFFILIATE_TX_TYPE_LABEL_KEYS[tx.type])}
                                       </span>
                                     </td>
                                   )}
@@ -3608,7 +3811,10 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                   </td>
                                   {txCols.isVisible('date') && (
                                     <td className={`${txCell} text-[var(--app-text-muted)] whitespace-nowrap tabular-nums`}>
-                                      {formatShortIdDate(tx.date)} · Musim {tx.seasonYear}
+                                      {t('affiliate.tx.dateSeason', {
+                                        date: formatShortIdDate(tx.date),
+                                        season: tx.seasonYear,
+                                      })}
                                     </td>
                                   )}
                                   {txCols.isVisible('details') && (
@@ -3616,12 +3822,19 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                       {tx.type === 'BUY_FROM_AFFILIATE' && (
                                         <div className="space-y-0.5">
                                           <div>
-                                            Normal: {formatAffiliateEuro(tx.normalPrice ?? 0)} (Diskon {tx.discountPercentApplied ?? 0}%)
+                                            {t('affiliate.tx.buyNormal', {
+                                              price: formatAffiliateEuro(tx.normalPrice ?? 0),
+                                              discount: tx.discountPercentApplied ?? 0,
+                                            })}
                                           </div>
                                           <div className="font-bold text-[var(--app-text)]">
-                                            Akhir: {formatAffiliateEuro(tx.amount)}{' '}
+                                            {t('affiliate.tx.buyFinal', {
+                                              price: formatAffiliateEuro(tx.amount),
+                                            })}{' '}
                                             <span className="text-emerald-700 dark:text-emerald-300">
-                                              (Hemat {formatAffiliateEuro(tx.discountSaved ?? 0)})
+                                              {t('affiliate.tx.buySaved', {
+                                                value: formatAffiliateEuro(tx.discountSaved ?? 0),
+                                              })}
                                             </span>
                                           </div>
                                         </div>
@@ -3629,11 +3842,16 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                       {isLoanTx && (
                                         <div className="space-y-0.5">
                                           <div>
-                                            Biaya: {formatAffiliateEuro(tx.amount)} · Gaji {tx.salaryContributionPercent ?? 0}%
+                                            {t('affiliate.tx.feeSalary', {
+                                              fee: formatAffiliateEuro(tx.amount),
+                                              salary: tx.salaryContributionPercent ?? 0,
+                                            })}
                                           </div>
                                           {tx.minutesGuarantee && (
                                             <div className="text-[var(--app-text-muted)]">
-                                              Jaminan menit: {tx.minutesGuarantee}
+                                              {t('affiliate.tx.minutesGuarantee', {
+                                                value: tx.minutesGuarantee,
+                                              })}
                                             </div>
                                           )}
                                         </div>
@@ -3641,12 +3859,19 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                       {tx.type === 'SELL_TO_AFFILIATE' && (
                                         <div className="space-y-0.5">
                                           <div className="font-bold text-[var(--app-text)]">
-                                            Nilai Jual: {formatAffiliateEuro(tx.amount)}
+                                            {t('affiliate.tx.sellValue', {
+                                              value: formatAffiliateEuro(tx.amount),
+                                            })}
                                           </div>
                                           <div>
-                                            Sell-on {tx.sellOnPercent ?? 0}% (est. {formatAffiliateEuro(sellOnEstNominal)})
+                                            {t('affiliate.tx.sellOnDetail', {
+                                              percent: tx.sellOnPercent ?? 0,
+                                              estimate: formatAffiliateEuro(sellOnEstNominal),
+                                            })}
                                             {tx.buybackPrice !== null
-                                              ? ` · Beli kembali ${formatAffiliateEuro(tx.buybackPrice)}`
+                                              ? t('affiliate.tx.buybackDetail', {
+                                                  value: formatAffiliateEuro(tx.buybackPrice),
+                                                })
                                               : ''}
                                           </div>
                                         </div>
@@ -3666,7 +3891,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                                 : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                                             }`}
                                           >
-                                            {tx.isLoanActive ? 'Pinjaman Aktif' : 'Selesai'}
+                                            {tx.isLoanActive
+                                              ? t('affiliate.tx.loanActive')
+                                              : t('affiliate.tx.loanFinished')}
                                           </button>
                                         )}
                                         <button
@@ -3680,7 +3907,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                         >
                                           <CheckCircle2 className="w-3 h-3" />
                                           <span>
-                                            {tx.executedInGame ? 'Sudah dijalankan' : 'Belum dijalankan'}
+                                            {tx.executedInGame
+                                              ? t('affiliate.tx.executed')
+                                              : t('affiliate.tx.notExecuted')}
                                           </span>
                                         </button>
                                       </div>
@@ -3695,8 +3924,8 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                           setTxModalClub(club);
                                         }}
                                         className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer"
-                                        title="Edit Transaksi"
-                                        aria-label="Edit Transaksi"
+                                        title={t('affiliate.tx.edit')}
+                                        aria-label={t('affiliate.tx.edit')}
                                       >
                                         <Edit2 className="w-3.5 h-3.5" />
                                       </button>
@@ -3707,15 +3936,18 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                                             isOpen: true,
                                             type: 'DELETE_TX',
                                             tx,
-                                            title: 'Hapus Transaksi',
-                                            message: `Hapus catatan transaksi "${tx.playerName}" dengan ${club.clubName}?`,
-                                            confirmLabel: 'Hapus',
+                                            title: t('affiliate.tx.deleteTitle'),
+                                            message: t('affiliate.tx.deleteMessage', {
+                                              player: tx.playerName,
+                                              club: club.clubName,
+                                            }),
+                                            confirmLabel: t('affiliate.card.deleteConfirm'),
                                             isDestructive: true,
                                           })
                                         }
                                         className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                                        title="Hapus Transaksi"
-                                        aria-label="Hapus Transaksi"
+                                        title={t('affiliate.tx.deleteTitle')}
+                                        aria-label={t('affiliate.tx.deleteTitle')}
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
                                       </button>
@@ -3732,7 +3964,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                         totalCount={clubTransactions.length}
                         visibleCount={txVisibleLimit}
                         step={20}
-                        itemLabel="transaksi"
+                        itemLabel={t('affiliate.tx.loadMore')}
                         onLoadMore={(next) =>
                           setVisibleTxByClub((prev) => ({
                             ...prev,
@@ -3752,13 +3984,13 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
             totalCount={filteredAffiliates.length}
             visibleCount={visibleAffiliatesCount}
             step={20}
-            itemLabel="klub afiliasi"
+            itemLabel={t('affiliate.view.loadMoreClubs')}
             onLoadMore={setVisibleAffiliatesCount}
           />
         </div>
       )}
 
-      {/* Modal: Tambah / Edit Klub Afiliasi */}
+      {/* Modal: Add / Edit Affiliate Club */}
       <AffiliateFormModal
         isOpen={isClubModalOpen}
         onClose={() => {
@@ -3802,10 +4034,13 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
         closeDisabled={relEventSaving}
         maxWidthClass="md:max-w-md"
         mobileVariant="bottom-sheet"
-        title="Catat Peristiwa Hubungan"
+        title={t('affiliate.relModal.title')}
         subtitle={
           relModalClub
-            ? `${relModalClub.clubName} (Saat ini: ${relModalClub.relationship})`
+            ? t('affiliate.relModal.subtitle', {
+                club: relModalClub.clubName,
+                value: relModalClub.relationship,
+              })
             : undefined
         }
         footer={
@@ -3817,7 +4052,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
               disabled={relEventSaving}
               className="w-full sm:w-auto"
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="submit"
@@ -3827,7 +4062,11 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
               className="w-full sm:w-auto"
             >
               <Check className="w-4 h-4" />
-              <span>{relEventSaving ? 'Menyimpan...' : 'Simpan Peristiwa'}</span>
+              <span>
+                {relEventSaving
+                  ? t('common.saving')
+                  : t('affiliate.relModal.save')}
+              </span>
             </AppButton>
           </div>
         }
@@ -3843,7 +4082,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
             <form id="affiliate-rel-event-form" onSubmit={handleSaveRelEvent} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                  Pilih Peristiwa
+                  {t('affiliate.relModal.selectEvent')}
                 </label>
                 <select
                   value={selectedRelEventId}
@@ -3855,21 +4094,21 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                       {ev.name} ({ev.points >= 0 ? `+${ev.points}` : ev.points})
                     </option>
                   ))}
-                  <option value="OTHER">Lainnya (isi angka manual)</option>
+                  <option value="OTHER">{t('affiliate.relModal.other')}</option>
                 </select>
               </div>
 
               {selectedRelEventId === 'OTHER' && (
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                    Perubahan Poin (+/-)
+                    {t('affiliate.relModal.deltaLabel')}
                   </label>
                   <input
                     type="number"
                     inputMode="numeric"
                     value={customRelDelta}
                     onChange={(e) => setCustomRelDelta(e.target.value)}
-                    placeholder="Contoh: 5 atau -10"
+                    placeholder={t('affiliate.relModal.deltaPlaceholder')}
                     className={`${APP_INPUT_CLS} tabular-nums`}
                   />
                 </div>
@@ -3877,7 +4116,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                  Tanggal Peristiwa
+                  {t('affiliate.relModal.dateLabel')}
                 </label>
                 <DatePicker
                   value={relEventDate}
@@ -3885,20 +4124,22 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                   clearable={false}
                   size="sm"
                   accent="cyan"
-                  label="Tanggal Peristiwa Hubungan"
+                  label={t('affiliate.relModal.datePickerLabel')}
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-                  Catatan / Alasan{' '}
-                  <span className="text-[var(--app-text-muted)] font-normal">(Opsional)</span>
+                  {t('affiliate.relModal.notesLabel')}{' '}
+                  <span className="text-[var(--app-text-muted)] font-normal">
+                    {t('affiliate.relModal.notesOptional')}
+                  </span>
                 </label>
                 <input
                   type="text"
                   value={customRelReason}
                   onChange={(e) => setCustomRelReason(e.target.value)}
-                  placeholder="Keterangan singkat..."
+                  placeholder={t('affiliate.relModal.notesPlaceholder')}
                   className={APP_INPUT_CLS}
                 />
               </div>
@@ -3929,9 +4170,9 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
                 });
                 return (
                   <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs flex items-center justify-between gap-2">
-                    <span className="text-[var(--app-text-muted)]">Pratinjau Hubungan:</span>
+                    <span className="text-[var(--app-text-muted)]">{t('affiliate.relModal.preview')}</span>
                     <span className="font-bold text-[var(--app-text)] tabular-nums">
-                      {relModalClub.relationship} → {nextRel} ({AFFILIATE_STATUS_META[nextSt].label})
+                      {relModalClub.relationship} → {nextRel} ({t(AFFILIATE_STATUS_META[nextSt].labelKey)})
                     </span>
                   </div>
                 );
