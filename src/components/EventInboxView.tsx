@@ -27,6 +27,7 @@ import {
   saveUnexpectedEvents,
 } from '../services/db';
 import { formatFirestoreError } from '../lib/firebase';
+import { useT } from '../context/LanguageContext';
 import {
   ALL_INBOX_EVENT_TYPES,
   calculateWeeklyEventChance,
@@ -81,13 +82,13 @@ import {
   useTableDensity,
 } from './ui/DesignSystem';
 
-const INBOX_COLUMNS: ColumnDef[] = [
-  { id: 'event', label: 'Kejadian & Ringkasan', locked: true },
-  { id: 'type', label: 'Jenis', defaultVisible: true },
-  { id: 'date', label: 'Tanggal Game', defaultVisible: true },
-  { id: 'source', label: 'Sumber', defaultVisible: true },
-  { id: 'status', label: 'Status', defaultVisible: true },
-  { id: 'actions', label: 'Aksi', locked: true },
+const getInboxColumns = (t: (key: string) => string): ColumnDef[] => [
+  { id: 'event', label: t('eventInbox.columns.eventSummary'), locked: true },
+  { id: 'type', label: t('eventInbox.columns.type'), defaultVisible: true },
+  { id: 'date', label: t('eventInbox.columns.gameDate'), defaultVisible: true },
+  { id: 'source', label: t('eventInbox.columns.source'), defaultVisible: true },
+  { id: 'status', label: t('eventInbox.columns.status'), defaultVisible: true },
+  { id: 'actions', label: t('eventInbox.columns.actions'), locked: true },
 ];
 
 interface EventInboxViewProps {
@@ -111,6 +112,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
   onInboxDataSynced,
   onUnexpectedDataSynced,
 }) => {
+  const t = useT();
   const [data, setData] = useState<EventInboxData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -126,7 +128,8 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
   const [expandedDrawIds, setExpandedDrawIds] = useState<Record<string, boolean>>({});
   const [showSettings, setShowSettings] = useState(false);
   const [bankTab, setBankTab] = useState<BankEditorTab>('GENERAL');
-  const colVis = useColumnVisibility('event_inbox_table', INBOX_COLUMNS);
+  const inboxColumns = useMemo(() => getInboxColumns(t), [t]);
+  const colVis = useColumnVisibility('event_inbox_table', inboxColumns);
   const { density, setDensity, isCompact } = useTableDensity('event_inbox_table');
 
   // Settings draft state
@@ -291,7 +294,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
     const nextEvents = data.events.map((e) => ({ ...e, status: 'READ' as const }));
     await persistInbox(
       { ...data, events: nextEvents },
-      'Semua kejadian ditandai sudah dilihat.'
+      t('eventInbox.toast.markAllRead')
     );
   };
 
@@ -317,7 +320,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
         ...data,
         settings: targetSettings,
       },
-      msg || 'Pengaturan Mesin Kejadian disimpan.'
+      msg || t('eventInbox.toast.settingsSaved')
     );
 
     const ueCfg = targetSettings.eventConfigs?.UNEXPECTED_EVENT;
@@ -365,7 +368,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
       JSON.stringify(DEFAULT_EVENT_INBOX_SETTINGS)
     ) as EventInboxSettings;
     setSettingsDraft(fresh);
-    await handleSaveSettings(fresh, 'Pengaturan dikembalikan ke nilai bawaan.');
+    await handleSaveSettings(fresh, t('eventInbox.toast.settingsReset'));
   };
 
   // Owner Objective Auto-Template Handlers
@@ -436,7 +439,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
   const handleSaveOwnerTpl = async () => {
     const cleanTitle = tplTitle.trim();
     if (!cleanTitle) {
-      setError('Judul templat objektif owner wajib diisi.');
+      setError(t('eventInbox.validation.ownerTemplateTitleRequired'));
       return;
     }
     const parsedTarget = tplHasProgress
@@ -483,7 +486,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
     };
     setSettingsDraft(nextSettings);
     setOwnerTplFormOpen(false);
-    await handleSaveSettings(nextSettings, 'Templat objektif owner diperbarui.');
+    await handleSaveSettings(nextSettings, t('eventInbox.toast.ownerTemplateUpdated'));
   };
 
   const handleDeleteOwnerTpl = async (tplId: string) => {
@@ -494,7 +497,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
       ),
     };
     setSettingsDraft(nextSettings);
-    await handleSaveSettings(nextSettings, 'Templat objektif owner dihapus.');
+    await handleSaveSettings(nextSettings, t('eventInbox.toast.ownerTemplateDeleted'));
   };
 
   // Bank Item (Trust / Affiliate Rel) Handlers
@@ -525,7 +528,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
     if (!bankEditKind) return;
     const cleanTitle = bankTitle.trim();
     if (!cleanTitle) {
-      setError('Judul kejadian di bank kalimat wajib diisi.');
+      setError(t('eventInbox.validation.bankTitleRequired'));
       return;
     }
     const minD = Math.round(Number(bankMinDelta) || 0);
@@ -551,7 +554,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
       };
       setSettingsDraft(nextSettings);
       setBankEditKind(null);
-      await handleSaveSettings(nextSettings, 'Bank kejadian kepercayaan owner diperbarui.');
+      await handleSaveSettings(nextSettings, t('eventInbox.toast.trustBankUpdated'));
     } else {
       const entry: AffiliateRelEventTemplate = {
         id: editingBankId || `aff_ev_${Date.now()}`,
@@ -572,7 +575,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
       };
       setSettingsDraft(nextSettings);
       setBankEditKind(null);
-      await handleSaveSettings(nextSettings, 'Bank kejadian hubungan afiliasi diperbarui.');
+      await handleSaveSettings(nextSettings, t('eventInbox.toast.affiliateBankUpdated'));
     }
   };
 
@@ -588,7 +591,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
         ),
       };
       setSettingsDraft(nextSettings);
-      await handleSaveSettings(nextSettings, 'Kejadian kepercayaan owner dihapus.');
+      await handleSaveSettings(nextSettings, t('eventInbox.toast.trustItemDeleted'));
     } else {
       const nextSettings: EventInboxSettings = {
         ...settingsDraft,
@@ -597,21 +600,21 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
         ),
       };
       setSettingsDraft(nextSettings);
-      await handleSaveSettings(nextSettings, 'Kejadian hubungan afiliasi dihapus.');
+      await handleSaveSettings(nextSettings, t('eventInbox.toast.affiliateItemDeleted'));
     }
   };
 
   if (loading) {
-    return <WorkspaceSkeleton label="Memuat Kotak Masuk Kejadian" />;
+    return <WorkspaceSkeleton label={t('eventInbox.loading')} />;
   }
 
   const getRelatedLabel = (item: EventInboxItem) => {
     const meta = EVENT_TYPE_META[item.eventType];
     return item.eventType === 'OBJECTIVE_AUTO_CLOSED'
       ? item.relatedTab === 'ASSISTANT_OBJECTIVES'
-        ? 'Buka Objektif Asisten'
-        : 'Buka Objektif Owner'
-      : meta.relatedTabLabel;
+        ? t('eventEngine.related.openAssistantObjectives')
+        : t('eventEngine.related.openOwnerObjectives')
+      : t(meta.relatedTabLabel);
   };
 
   const firstColPad = isCompact ? 'py-2 px-4' : 'py-3.5 px-4';
@@ -623,9 +626,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
       <PageHeroBand
         moduleGroup="events"
         icon={<Inbox className="w-6 h-6" />}
-        eyebrow="Pusat Notifikasi & Mesin Kejadian"
-        title="Kotak Masuk Kejadian"
-        subtitle="Keputusan dan kejadian otomatis dari Mesin Kejadian saat Tanggal game sekarang dimajukan (dipecah per 7 hari)."
+        eyebrow={t('eventInbox.heroEyebrow')}
+        title={t('header.inbox.title')}
+        subtitle={t('eventInbox.heroSubtitle')}
         actions={
           <>
             <AppButton
@@ -636,7 +639,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
               onClick={handleMarkAllRead}
             >
               <CheckCheck className="w-4 h-4 text-[var(--club-accent-text)]" />
-              <span>Tandai semua dilihat</span>
+              <span>{t('header.inbox.markAllSeen')}</span>
             </AppButton>
             <AppButton
               type="button"
@@ -645,39 +648,43 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
               onClick={() => setShowSettings((prev) => !prev)}
             >
               <Settings className="w-4 h-4" />
-              <span>Pengaturan Mesin</span>
+              <span>{t('eventInbox.settingsButton')}</span>
             </AppButton>
           </>
         }
         stats={[
           {
-            label: 'Belum Dibaca',
+            label: t('eventInbox.stats.unreadLabel'),
             value: unreadCount,
             numericValue: unreadCount,
             tone: unreadCount > 0 ? 'warning' : 'success',
-            hint: unreadCount > 0 ? 'Menunggu ditinjau' : 'Semua sudah terbaca',
+            hint: unreadCount > 0
+              ? t('eventInbox.stats.waitingReview')
+              : t('eventInbox.stats.allRead'),
           },
           {
-            label: 'Total Kejadian',
+            label: t('eventInbox.stats.totalEventsLabel'),
             value: events.length,
             numericValue: events.length,
-            hint: `Ditampilkan ${filteredEvents.length} sesuai filter`,
+            hint: t('eventInbox.stats.shownCount', { count: filteredEvents.length }),
           },
           {
-            label: 'Sisa Hari Siklus',
-            value: `${data?.remainderDays ?? 0}/7 hr`,
+            label: t('eventInbox.stats.cycleRemainderLabel'),
+            value: t('eventInbox.stats.cycleRemainderValue', {
+              days: data?.remainderDays ?? 0,
+            }),
             numericValue: data?.remainderDays ?? 0,
-            formatValue: (n) => `${n}/7 hr`,
+            formatValue: (n) => t('eventInbox.stats.cycleRemainderValue', { days: n }),
             tone: 'accent',
-            hint: 'Menuju irisan 7 hari berikutnya',
+            hint: t('eventInbox.stats.nextSliceHint'),
           },
         ]}
         belowStats={
           data?.lastProcessedGameDate ? (
             <div className="pt-2 border-t border-[var(--app-border)] text-xs text-[var(--app-text-muted)] tabular-nums">
-              Terakhir diproses pada tanggal game:{' '}
+              {t('eventInbox.stats.lastProcessedPrefix')}{' '}
               <strong className="text-[var(--app-text)]">
-                {formatGameDateLabel(data.lastProcessedGameDate)}
+                {formatGameDateLabel(data.lastProcessedGameDate, t)}
               </strong>
             </div>
           ) : undefined
@@ -704,10 +711,10 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
             <div className="min-w-0">
               <h3 className="text-base font-bold text-[var(--app-text)] flex items-center gap-2">
                 <Dices className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
-                <span>Pengaturan Mesin Kejadian</span>
+                <span>{t('eventInbox.settings.title')}</span>
               </h3>
               <p className="text-xs text-[var(--app-text-muted)] mt-0.5 break-words">
-                Atur tingkat ketidakpastian, frekuensi, tenggat minimal tugas, batas banjir kejadian, dan peluang per bulan (otomatis dibagi 4,3 per 7 hari).
+                {t('eventInbox.settings.description')}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -719,7 +726,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                 onClick={handleResetSettings}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Bawaan</span>
+                <span>{t('eventInbox.settings.resetDefaults')}</span>
               </AppButton>
               <AppButton
                 type="button"
@@ -728,7 +735,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                 disabled={saving}
                 onClick={() => handleSaveSettings()}
               >
-                <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+                <span>{saving ? t('common.saving') : t('eventInbox.settings.saveSettings')}</span>
               </AppButton>
             </div>
           </div>
@@ -737,32 +744,38 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {(
               [
-                { id: 'GENERAL', label: 'Umum & Peluang Bulanan' },
+                { id: 'GENERAL', label: t('eventInbox.settings.tabs.general') },
                 {
                   id: 'OWNER_TEMPLATES',
-                  label: `Templat Owner (${settingsDraft.ownerObjectiveTemplates.length})`,
+                  label: t('eventInbox.settings.tabs.ownerTemplates', {
+                    count: settingsDraft.ownerObjectiveTemplates.length,
+                  }),
                 },
                 {
                   id: 'TRUST_BANK',
-                  label: `Bank Kepercayaan (${settingsDraft.trustEventTemplates.length})`,
+                  label: t('eventInbox.settings.tabs.trustBank', {
+                    count: settingsDraft.trustEventTemplates.length,
+                  }),
                 },
                 {
                   id: 'AFFILIATE_BANK',
-                  label: `Bank Afiliasi (${settingsDraft.affiliateRelEventTemplates.length})`,
+                  label: t('eventInbox.settings.tabs.affiliateBank', {
+                    count: settingsDraft.affiliateRelEventTemplates.length,
+                  }),
                 },
               ] as { id: BankEditorTab; label: string }[]
-            ).map((t) => (
+            ).map((tab) => (
               <button
-                key={t.id}
+                key={tab.id}
                 type="button"
-                onClick={() => setBankTab(t.id)}
+                onClick={() => setBankTab(tab.id)}
                 className={`min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                  bankTab === t.id
+                  bankTab === tab.id
                     ? 'bg-[var(--club-primary-soft)] border-[var(--club-primary-border)] text-[var(--club-accent-text)]'
                     : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                 }`}
               >
-                {t.label}
+                {tab.label}
               </button>
             ))}
           </div>
@@ -774,7 +787,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2.5">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Tingkat ketidakpastian
+                    {t('eventInbox.settings.uncertaintyLabel')}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {(['LOW', 'MEDIUM', 'HIGH'] as EventEngineUncertaintyLevel[]).map(
@@ -794,19 +807,19 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                               : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                           }`}
                         >
-                          {EVENT_ENGINE_UNCERTAINTY_META[lvl].label}
+                          {t(EVENT_ENGINE_UNCERTAINTY_META[lvl].label)}
                         </button>
                       )
                     )}
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    {EVENT_ENGINE_UNCERTAINTY_META[settingsDraft.uncertaintyLevel].description}
+                    {t(EVENT_ENGINE_UNCERTAINTY_META[settingsDraft.uncertaintyLevel].description)}
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2.5">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Frekuensi kejadian
+                    {t('eventInbox.settings.frequencyLabel')}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {(['RARE', 'MEDIUM', 'FREQUENT'] as EventEngineFrequency[]).map(
@@ -826,13 +839,13 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                               : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                           }`}
                         >
-                          {EVENT_ENGINE_FREQUENCY_META[freq].label}
+                          {t(EVENT_ENGINE_FREQUENCY_META[freq].label)}
                         </button>
                       )
                     )}
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    {EVENT_ENGINE_FREQUENCY_META[settingsDraft.frequency].description}
+                    {t(EVENT_ENGINE_FREQUENCY_META[settingsDraft.frequency].description)}
                   </p>
                 </div>
               </div>
@@ -842,10 +855,10 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[var(--app-text)]">
-                      Izinkan membatalkan objektif otomatis
+                      {t('eventInbox.settings.allowCancelTitle')}
                     </div>
                     <p className="text-[11px] text-[var(--app-text-muted)] mt-0.5 break-words">
-                      Secara bawaan mati: objektif Owner maupun Asisten Manager yang dibuat oleh Mesin Kejadian tidak dapat dibatalkan atau dihapus secara manual.
+                      {t('eventInbox.settings.allowCancelDesc')}
                     </p>
                   </div>
                   <button
@@ -862,17 +875,19 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)]'
                     }`}
                   >
-                    {settingsDraft.allowCancelAutoObjectives ? 'Aktif (Diizinkan)' : 'Mati (Terkunci)'}
+                    {settingsDraft.allowCancelAutoObjectives
+                      ? t('eventInbox.settings.allowCancelOn')
+                      : t('eventInbox.settings.allowCancelOff')}
                   </button>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[var(--app-text)]">
-                      Izinkan penentuan manual
+                      {t('eventInbox.settings.allowManualTitle')}
                     </div>
                     <p className="text-[11px] text-[var(--app-text-muted)] mt-0.5 break-words">
-                      Secara bawaan mati: objektif Asisten Manager dan objektif Owner dengan progres terukur ditutup otomatis oleh sistem. Aktifkan untuk menyalakan tombol Berhasil/Gagal manual di semua objektif.
+                      {t('eventInbox.settings.allowManualDesc')}
                     </p>
                   </div>
                   <button
@@ -891,8 +906,8 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                     }`}
                   >
                     {settingsDraft.allowManualObjectiveDetermination
-                      ? 'Aktif (Semua Manual)'
-                      : 'Mati (Penutupan Otomatis)'}
+                      ? t('eventInbox.settings.allowManualOn')
+                      : t('eventInbox.settings.allowManualOff')}
                   </button>
                 </div>
               </div>
@@ -902,7 +917,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <label className="text-xs font-bold text-[var(--app-text)]">
-                      Tenggat tugas minimal (hari)
+                      {t('eventInbox.settings.minTaskDeadlineLabel')}
                     </label>
                     <input
                       type="number"
@@ -923,14 +938,14 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                     />
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    Nilai awal 14 hari. Tenggat objektif &amp; tugas kejadian minimal sejauh ini dari Tanggal game sekarang agar tidak langsung kedaluwarsa saat lompat tanggal.
+                    {t('eventInbox.settings.minTaskDeadlineDesc', { days: 14 })}
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <label className="text-xs font-bold text-[var(--app-text)]">
-                      Batas banjir kejadian per lompatan
+                      {t('eventInbox.settings.maxEventsLabel')}
                     </label>
                     <input
                       type="number"
@@ -951,7 +966,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                     />
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    Nilai awal 3. Membatasi kejadian undian baru dalam 1 kali lompatan tanggal agar kotak masuk tidak membanjir.
+                    {t('eventInbox.settings.maxEventsDesc', { count: 3 })}
                   </p>
                 </div>
               </div>
@@ -959,9 +974,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
               {/* Per-event-type probability & toggle */}
               <div className="space-y-2.5">
                 <div className="text-xs font-bold text-[var(--app-text)]">
-                  Jenis Kejadian &amp; Peluang Dasar Per Bulan{' '}
+                  {t('eventInbox.settings.eventTypesHeading')}{' '}
                   <span className="text-[var(--app-text-muted)] font-normal">
-                    (diundi per irisan 7 hari = peluang bulanan ÷ 4,3)
+                    {t('eventInbox.settings.eventTypesHeadingNote')}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
@@ -986,21 +1001,21 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                             <span
                               className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${meta.badgeCls}`}
                             >
-                              {meta.shortLabel}
+                              {t(meta.shortLabel)}
                             </span>
                             <span className="text-xs font-bold text-[var(--app-text)]">
-                              {meta.label}
+                              {t(meta.label)}
                             </span>
                           </div>
                           <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                            {meta.description}
+                            {t(meta.description)}
                           </p>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3 shrink-0">
                           <div className="flex items-center gap-1.5">
                             <label className="text-[11px] text-[var(--app-text-muted)]">
-                              Dasar/bln:
+                              {t('eventInbox.labels.basePerMonth')}
                             </label>
                             <input
                               type="number"
@@ -1027,7 +1042,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                           </div>
 
                           <div className="text-[11px] text-[var(--app-text-muted)] tabular-nums min-w-[96px] sm:text-right">
-                            Efektif/7hr:{' '}
+                            {t('eventInbox.settings.effectivePer7Days')}{' '}
                             <strong className="text-[var(--club-accent-text)]">
                               {cfg.enabled ? `${calc.effectiveChancePercent}%` : '0%'}
                             </strong>
@@ -1050,7 +1065,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                                 : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                             }`}
                           >
-                            {cfg.enabled ? 'Aktif' : 'Mati'}
+                            {cfg.enabled
+                              ? t('common.active')
+                              : t('eventInbox.settings.inactiveToggle')}
                           </button>
                         </div>
                       </div>
@@ -1059,14 +1076,16 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                 </div>
               </div>
 
-              {/* Rentang acak trust pada Objektif Owner baru */}
+              {/* Random trust range for new Owner Objectives */}
               <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-3">
                 <div className="text-xs font-bold text-[var(--app-text)]">
-                  Rentang Efek Kepercayaan untuk Objektif Owner Otomatis
+                  {t('eventInbox.settings.trustRangeTitle')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[var(--app-text-secondary)] min-w-[110px]">Jika berhasil (+):</span>
+                    <span className="text-[var(--app-text-secondary)] min-w-[110px]">
+                      {t('eventInbox.settings.trustSuccess')}
+                    </span>
                     <input
                       type="number"
                       inputMode="numeric"
@@ -1083,7 +1102,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       }
                       className={`${APP_INPUT_CLS} !w-20 tabular-nums`}
                     />
-                    <span className="text-[var(--app-text-muted)]">s.d.</span>
+                    <span className="text-[var(--app-text-muted)]">
+                      {t('eventInbox.labels.rangeTo')}
+                    </span>
                     <input
                       type="number"
                       inputMode="numeric"
@@ -1102,7 +1123,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[var(--app-text-secondary)] min-w-[110px]">Jika gagal (-):</span>
+                    <span className="text-[var(--app-text-secondary)] min-w-[110px]">
+                      {t('eventInbox.settings.trustFailure')}
+                    </span>
                     <input
                       type="number"
                       inputMode="numeric"
@@ -1119,7 +1142,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       }
                       className={`${APP_INPUT_CLS} !w-20 tabular-nums`}
                     />
-                    <span className="text-[var(--app-text-muted)]">s.d.</span>
+                    <span className="text-[var(--app-text-muted)]">
+                      {t('eventInbox.labels.rangeTo')}
+                    </span>
                     <input
                       type="number"
                       inputMode="numeric"
@@ -1140,16 +1165,18 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                 </div>
               </div>
 
-              {/* Rentang variasi angka hadiah/hukuman Objektif Asisten Manager otomatis */}
+              {/* Random reward/penalty value variance range for automatic Assistant Manager Objectives */}
               <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2.5">
                 <div className="text-xs font-bold text-[var(--app-text)]">
-                  Rentang Variasi Angka Hadiah &amp; Hukuman (Objektif Asisten Manager Otomatis)
+                  {t('eventInbox.settings.varianceTitle')}
                 </div>
                 <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                  Setiap angka bonus atribut atau hukuman pada objektif Asisten Manager otomatis diacak dengan selisih dari rentang ini agar nilainya tidak tetap.
+                  {t('eventInbox.settings.varianceDesc')}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-[var(--app-text-secondary)]">Variasi acak per tier:</span>
+                  <span className="text-[var(--app-text-secondary)]">
+                    {t('eventInbox.settings.variancePerTier')}
+                  </span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -1162,7 +1189,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                     }
                     className={`${APP_INPUT_CLS} !w-20 tabular-nums`}
                   />
-                  <span className="text-[var(--app-text-muted)]">s.d.</span>
+                  <span className="text-[var(--app-text-muted)]">
+                    {t('eventInbox.labels.rangeTo')}
+                  </span>
                   <input
                     type="number"
                     inputMode="numeric"
@@ -1175,7 +1204,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                     }
                     className={`${APP_INPUT_CLS} !w-20 tabular-nums`}
                   />
-                  <span className="text-[11px] text-[var(--app-text-muted)]">(poin per angka)</span>
+                  <span className="text-[11px] text-[var(--app-text-muted)]">
+                    {t('eventInbox.settings.varianceUnit')}
+                  </span>
                 </div>
               </div>
             </div>
@@ -1186,7 +1217,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
             <div key="OWNER_TEMPLATES" className="app-page-enter space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <p className="text-xs text-[var(--app-text-muted)] break-words">
-                  Templat yang dipilih secara acak ketika kejadian Objektif Owner Baru muncul.
+                  {t('eventInbox.templates.ownerListDesc')}
                 </p>
                 <AppButton
                   type="button"
@@ -1196,14 +1227,18 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                   className="self-start sm:self-auto"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Templat</span>
+                  <span>{t('eventInbox.templates.addButton')}</span>
                 </AppButton>
               </div>
 
               <ResponsiveModal
                 isOpen={ownerTplFormOpen}
                 onClose={() => setOwnerTplFormOpen(false)}
-                title={editingOwnerTpl ? 'Edit Templat Objektif Owner' : 'Tambah Templat Objektif Owner'}
+                title={
+                  editingOwnerTpl
+                    ? t('eventInbox.templates.modalEditTitle')
+                    : t('eventInbox.templates.modalAddTitle')
+                }
                 maxWidthClass="md:max-w-xl"
                 footer={
                   <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
@@ -1213,7 +1248,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       onClick={() => setOwnerTplFormOpen(false)}
                       className="w-full sm:w-auto"
                     >
-                      Batal
+                      {t('common.cancel')}
                     </AppButton>
                     <AppButton
                       type="button"
@@ -1222,24 +1257,28 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       disabled={saving}
                       className="w-full sm:w-auto"
                     >
-                      Simpan Templat
+                      {t('eventInbox.templates.saveButton')}
                     </AppButton>
                   </div>
                 }
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
-                    <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">Judul</label>
+                    <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
+                      {t('eventInbox.templates.titleLabel')}
+                    </label>
                     <input
                       type="text"
                       value={tplTitle}
                       onChange={(e) => setTplTitle(e.target.value)}
-                      placeholder="Misal: Menangi 4 laga beruntun"
+                      placeholder={t('eventInbox.templates.titlePlaceholder', { count: 4 })}
                       className={APP_INPUT_CLS}
                     />
                   </div>
                   <div>
-                    <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">Batas Waktu</label>
+                    <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
+                      {t('eventInbox.templates.deadlineLabel')}
+                    </label>
                     <select
                       value={tplDeadlinePref}
                       onChange={(e) =>
@@ -1249,18 +1288,22 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       }
                       className={`w-full ${APP_SELECT_CLS}`}
                     >
-                      <option value="END_OF_SEASON">Akhir musim ini</option>
-                      <option value="MID_SEASON">Tanggal tertentu (45–110 hari)</option>
-                      <option value="NONE">Tanpa batas</option>
+                      <option value="END_OF_SEASON">{t('seasonLabel.endOfThisSeason')}</option>
+                      <option value="MID_SEASON">
+                        {t('eventInbox.templates.deadlineSpecific', { min: 45, max: 110 })}
+                      </option>
+                      <option value="NONE">{t('seasonLabel.noLimit')}</option>
                     </select>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">Deskripsi</label>
+                    <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
+                      {t('eventInbox.templates.descriptionLabel')}
+                    </label>
                     <input
                       type="text"
                       value={tplDesc}
                       onChange={(e) => setTplDesc(e.target.value)}
-                      placeholder="Penjelasan singkat arahan owner..."
+                      placeholder={t('eventInbox.templates.descriptionPlaceholder')}
                       className={APP_INPUT_CLS}
                     />
                   </div>
@@ -1272,7 +1315,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         onChange={(e) => setTplHasProgress(e.target.checked)}
                         className="w-4 h-4 rounded border-[var(--app-border-strong)] accent-[var(--club-primary)]"
                       />
-                      <span>Gunakan target angka progres</span>
+                      <span>{t('eventInbox.templates.progressCheckbox')}</span>
                     </label>
                     {tplHasProgress && (
                       <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
@@ -1282,14 +1325,14 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                           min={1}
                           value={tplProgressTarget}
                           onChange={(e) => setTplProgressTarget(e.target.value)}
-                          placeholder="Target"
+                          placeholder={t('eventInbox.templates.targetPlaceholder')}
                           className={`${APP_INPUT_CLS} !w-24 tabular-nums`}
                         />
                         <input
                           type="text"
                           value={tplProgressUnit}
                           onChange={(e) => setTplProgressUnit(e.target.value)}
-                          placeholder="Satuan (misal: laga / gol)"
+                          placeholder={t('eventInbox.templates.unitPlaceholder')}
                           className={`${APP_INPUT_CLS} flex-1 min-w-[140px]`}
                         />
                       </div>
@@ -1297,31 +1340,31 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Hadiah (opsional)
+                      {t('eventInbox.templates.rewardLabel')}
                     </label>
                     <input
                       type="text"
                       value={tplReward}
                       onChange={(e) => setTplReward(e.target.value)}
-                      placeholder="Misal: Tambahan dana transfer"
+                      placeholder={t('eventInbox.templates.rewardPlaceholder')}
                       className={APP_INPUT_CLS}
                     />
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Hukuman (opsional)
+                      {t('eventInbox.templates.penaltyLabel')}
                     </label>
                     <input
                       type="text"
                       value={tplPenalty}
                       onChange={(e) => setTplPenalty(e.target.value)}
-                      placeholder="Misal: Teguran resmi direksi"
+                      placeholder={t('eventInbox.templates.penaltyPlaceholder')}
                       className={APP_INPUT_CLS}
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="block text-[var(--app-text-secondary)] font-semibold">
-                      Rentang Nilai Acak Hadiah (opsional)
+                      {t('eventInbox.templates.rewardRangeLabel')}
                     </label>
                     <div className="flex items-center gap-1.5">
                       <input
@@ -1329,7 +1372,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         value={tplRewardPrefix}
                         onChange={(e) => setTplRewardPrefix(e.target.value)}
                         placeholder="€"
-                        title="Awalan (misal € atau +)"
+                        title={t('eventInbox.templates.prefixPlusTitle')}
                         className={`${APP_INPUT_CLS} !w-14 text-center`}
                       />
                       <input
@@ -1338,7 +1381,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         min={0}
                         value={tplRewardMin}
                         onChange={(e) => setTplRewardMin(e.target.value)}
-                        placeholder="Min"
+                        placeholder={t('eventInbox.labels.min')}
                         className={`${APP_INPUT_CLS} flex-1 min-w-[70px] tabular-nums`}
                       />
                       <span className="text-[var(--app-text-muted)]">–</span>
@@ -1348,14 +1391,14 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         min={0}
                         value={tplRewardMax}
                         onChange={(e) => setTplRewardMax(e.target.value)}
-                        placeholder="Maks"
+                        placeholder={t('eventInbox.labels.max')}
                         className={`${APP_INPUT_CLS} flex-1 min-w-[70px] tabular-nums`}
                       />
                     </div>
                   </div>
                   <div className="space-y-1">
                     <label className="block text-[var(--app-text-secondary)] font-semibold">
-                      Rentang Nilai Acak Hukuman (opsional)
+                      {t('eventInbox.templates.penaltyRangeLabel')}
                     </label>
                     <div className="flex items-center gap-1.5">
                       <input
@@ -1363,7 +1406,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         value={tplPenaltyPrefix}
                         onChange={(e) => setTplPenaltyPrefix(e.target.value)}
                         placeholder="€"
-                        title="Awalan (misal € atau -)"
+                        title={t('eventInbox.templates.prefixMinusTitle')}
                         className={`${APP_INPUT_CLS} !w-14 text-center`}
                       />
                       <input
@@ -1372,7 +1415,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         min={0}
                         value={tplPenaltyMin}
                         onChange={(e) => setTplPenaltyMin(e.target.value)}
-                        placeholder="Min"
+                        placeholder={t('eventInbox.labels.min')}
                         className={`${APP_INPUT_CLS} flex-1 min-w-[70px] tabular-nums`}
                       />
                       <span className="text-[var(--app-text-muted)]">–</span>
@@ -1382,7 +1425,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         min={0}
                         value={tplPenaltyMax}
                         onChange={(e) => setTplPenaltyMax(e.target.value)}
-                        placeholder="Maks"
+                        placeholder={t('eventInbox.labels.max')}
                         className={`${APP_INPUT_CLS} flex-1 min-w-[70px] tabular-nums`}
                       />
                     </div>
@@ -1404,12 +1447,17 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       <div className="flex flex-wrap gap-2 text-[10px] text-[var(--app-text-muted)]">
                         {tpl.hasProgress && tpl.progressTarget && (
                           <span className="text-[var(--club-accent-text)] font-semibold">
-                            Target: {tpl.progressTarget} {tpl.progressUnit}
+                            {t('eventInbox.templates.targetLine', {
+                              target: tpl.progressTarget,
+                              unit: tpl.progressUnit,
+                            })}
                           </span>
                         )}
                         {tpl.rewardDescription && (
                           <span className="break-words">
-                            Hadiah: {tpl.rewardDescription}
+                            {t('eventInbox.templates.rewardLine', {
+                              description: tpl.rewardDescription,
+                            })}
                             {tpl.rewardValueMin !== null &&
                               tpl.rewardValueMin !== undefined &&
                               tpl.rewardValueMax !== null &&
@@ -1426,7 +1474,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         )}
                         {tpl.penaltyDescription && (
                           <span className="break-words">
-                            Hukuman: {tpl.penaltyDescription}
+                            {t('eventInbox.templates.penaltyLine', {
+                              description: tpl.penaltyDescription,
+                            })}
                             {tpl.penaltyValueMin !== null &&
                               tpl.penaltyValueMin !== undefined &&
                               tpl.penaltyValueMax !== null &&
@@ -1446,17 +1496,17 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                     <div className="flex items-center gap-1 shrink-0">
                       <div className="md:hidden">
                         <ResponsiveActionMenu
-                          ariaLabel={`Aksi templat ${tpl.title}`}
+                          ariaLabel={t('eventInbox.templates.actionsAria', { name: tpl.title })}
                           items={[
                             {
                               id: 'edit',
-                              label: 'Edit Templat',
+                              label: t('eventInbox.templates.editAction'),
                               icon: <Edit2 className="w-3.5 h-3.5" />,
                               onClick: () => openEditOwnerTpl(tpl),
                             },
                             {
                               id: 'delete',
-                              label: 'Hapus',
+                              label: t('common.delete'),
                               icon: <Trash2 className="w-3.5 h-3.5" />,
                               tone: 'danger',
                               onClick: () => handleDeleteOwnerTpl(tpl.id),
@@ -1469,7 +1519,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                           type="button"
                           onClick={() => openEditOwnerTpl(tpl)}
                           className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)] cursor-pointer"
-                          title="Edit"
+                          title={t('common.edit')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -1477,7 +1527,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                           type="button"
                           onClick={() => handleDeleteOwnerTpl(tpl.id)}
                           className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer"
-                          title="Hapus"
+                          title={t('common.delete')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1495,8 +1545,8 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <p className="text-xs text-[var(--app-text-muted)] break-words">
                   {bankTab === 'TRUST_BANK'
-                    ? 'Bank kalimat dan rentang perubahan poin kepercayaan owner yang bisa ditambah, diubah, atau dihapus.'
-                    : 'Bank kalimat dan rentang perubahan hubungan klub afiliasi yang bisa ditambah, diubah, atau dihapus.'}
+                    ? t('eventInbox.bank.trustListDesc')
+                    : t('eventInbox.bank.affiliateListDesc')}
                 </p>
                 <AppButton
                   type="button"
@@ -1508,14 +1558,18 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                   className="self-start sm:self-auto"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Kalimat Kejadian</span>
+                  <span>{t('eventInbox.bank.addButton')}</span>
                 </AppButton>
               </div>
 
               <ResponsiveModal
                 isOpen={bankEditKind !== null}
                 onClose={() => setBankEditKind(null)}
-                title={editingBankId ? 'Edit Kejadian' : 'Tambah Kejadian Baru'}
+                title={
+                  editingBankId
+                    ? t('eventInbox.bank.modalEditTitle')
+                    : t('eventInbox.bank.modalAddTitle')
+                }
                 maxWidthClass="md:max-w-lg"
                 footer={
                   <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
@@ -1525,7 +1579,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       onClick={() => setBankEditKind(null)}
                       className="w-full sm:w-auto"
                     >
-                      Batal
+                      {t('common.cancel')}
                     </AppButton>
                     <AppButton
                       type="button"
@@ -1534,7 +1588,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       disabled={saving}
                       className="w-full sm:w-auto"
                     >
-                      Simpan
+                      {t('common.save')}
                     </AppButton>
                   </div>
                 }
@@ -1542,19 +1596,19 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="sm:col-span-2">
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Judul Kejadian
+                      {t('eventInbox.bank.titleLabel')}
                     </label>
                     <input
                       type="text"
                       value={bankTitle}
                       onChange={(e) => setBankTitle(e.target.value)}
-                      placeholder="Misal: Owner mengapresiasi perkembangan tim"
+                      placeholder={t('eventInbox.bank.titlePlaceholder')}
                       className={APP_INPUT_CLS}
                     />
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Sifat
+                      {t('eventInbox.bank.sentimentLabel')}
                     </label>
                     <select
                       value={bankSentiment}
@@ -1563,27 +1617,27 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       }
                       className={`w-full ${APP_SELECT_CLS}`}
                     >
-                      <option value="positive">Positif</option>
-                      <option value="neutral">Netral</option>
-                      <option value="negative">Negatif</option>
+                      <option value="positive">{t(SENTIMENT_META.positive.label)}</option>
+                      <option value="neutral">{t(SENTIMENT_META.neutral.label)}</option>
+                      <option value="negative">{t(SENTIMENT_META.negative.label)}</option>
                     </select>
                   </div>
                   <div className="sm:col-span-3">
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Keterangan / Alasan
+                      {t('eventInbox.bank.descriptionLabel')}
                     </label>
                     <input
                       type="text"
                       value={bankDesc}
                       onChange={(e) => setBankDesc(e.target.value)}
-                      placeholder="Penjelasan kalimat yang tampil di kotak masuk & riwayat..."
+                      placeholder={t('eventInbox.bank.descriptionPlaceholder')}
                       className={APP_INPUT_CLS}
                     />
                   </div>
                   <div className="sm:col-span-3 grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Min Poin
+                        {t('eventInbox.bank.minPointsLabel')}
                       </label>
                       <input
                         type="number"
@@ -1595,7 +1649,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                     </div>
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Maks Poin
+                        {t('eventInbox.bank.maxPointsLabel')}
                       </label>
                       <input
                         type="number"
@@ -1626,13 +1680,16 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                           <span
                             className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${sMeta.badgeCls}`}
                           >
-                            {sMeta.label}
+                            {t(sMeta.label)}
                           </span>
                           <span className="text-xs font-bold text-[var(--app-text)] break-words">
                             {item.title}
                           </span>
                           <span className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                            ({item.minDelta} s.d. {item.maxDelta} poin)
+                            {t('eventInbox.bank.pointsRange', {
+                              min: item.minDelta,
+                              max: item.maxDelta,
+                            })}
                           </span>
                         </div>
                         {item.description && (
@@ -1644,17 +1701,17 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       <div className="flex items-center gap-1 shrink-0">
                         <div className="md:hidden">
                           <ResponsiveActionMenu
-                            ariaLabel={`Aksi ${item.title}`}
+                            ariaLabel={t('eventInbox.bank.actionsAria', { name: item.title })}
                             items={[
                               {
                                 id: 'edit',
-                                label: 'Edit Kalimat',
+                                label: t('eventInbox.bank.editAction'),
                                 icon: <Edit2 className="w-3.5 h-3.5" />,
                                 onClick: () => openEditBankItem(kind, item),
                               },
                               {
                                 id: 'delete',
-                                label: 'Hapus',
+                                label: t('common.delete'),
                                 icon: <Trash2 className="w-3.5 h-3.5" />,
                                 tone: 'danger',
                                 onClick: () => handleDeleteBankItem(kind, item.id),
@@ -1667,7 +1724,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                             type="button"
                             onClick={() => openEditBankItem(kind, item)}
                             className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)] cursor-pointer"
-                            title="Edit"
+                            title={t('common.edit')}
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -1675,7 +1732,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                             type="button"
                             onClick={() => handleDeleteBankItem(kind, item.id)}
                             className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer"
-                            title="Hapus"
+                            title={t('common.delete')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1699,7 +1756,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari judul atau ringkasan kejadian..."
+              placeholder={t('eventInbox.filters.searchPlaceholder')}
               className={`${APP_INPUT_CLS} pl-9`}
             />
           </div>
@@ -1722,7 +1779,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                       : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                   }`}
                 >
-                  Semua ({events.length})
+                  {t('eventInbox.filters.all', { count: events.length })}
                 </button>
                 {ALL_INBOX_EVENT_TYPES.map((evType) => {
                   const meta = EVENT_TYPE_META[evType];
@@ -1738,7 +1795,10 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                           : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                       }`}
                     >
-                      {meta.shortLabel} ({count})
+                      {t('eventInbox.filters.typeCount', {
+                        label: t(meta.shortLabel),
+                        count,
+                      })}
                     </button>
                   );
                 })}
@@ -1747,9 +1807,17 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { id: 'ALL', label: 'Semua status' },
-                    { id: 'UNREAD', label: `Baru (${unreadCount})` },
-                    { id: 'READ', label: `Sudah dilihat (${events.length - unreadCount})` },
+                    { id: 'ALL', label: t('eventInbox.filters.allStatus') },
+                    {
+                      id: 'UNREAD',
+                      label: t('eventInbox.filters.statusNewCount', { count: unreadCount }),
+                    },
+                    {
+                      id: 'READ',
+                      label: t('eventInbox.filters.statusSeenCount', {
+                        count: events.length - unreadCount,
+                      }),
+                    },
                   ] as { id: StatusFilter; label: string }[]
                 ).map((s) => (
                   <button
@@ -1772,7 +1840,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <TableDensityControl density={density} onChange={setDensity} />
             <ColumnVisibilityControl
-              columns={INBOX_COLUMNS}
+              columns={inboxColumns}
               isVisible={colVis.isVisible}
               onToggle={colVis.toggleColumn}
               onReset={colVis.resetColumns}
@@ -1786,8 +1854,8 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
       {filteredEvents.length === 0 ? (
         <AppEmptyState
           icon={<Inbox className="w-6 h-6" />}
-          title="Belum ada kejadian di kotak masuk"
-          description='Majukan "Tanggal game" lewat kontrol di header atas atau halaman Training Center agar Mesin Kejadian memproses irisan 7 hari dan mengundi peristiwa secara otomatis.'
+          title={t('eventInbox.empty.title')}
+          description={t('eventInbox.empty.description')}
         />
       ) : (
         <div className={`${APP_CARD_CLS} overflow-hidden`}>
@@ -1824,19 +1892,23 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                           {meta.shortLabel}
                         </span>
                         <StatusBadge tone={isUnread ? 'accent' : 'neutral'} pulse={isUnread}>
-                          {isUnread ? 'Baru' : 'Sudah dilihat'}
+                          {isUnread
+                            ? t('eventInbox.events.statusNew')
+                            : t('eventInbox.events.statusSeen')}
                         </StatusBadge>
                         {item.eventType === 'UNEXPECTED_EVENT' &&
                           item.drawDetails?.randomParams?.Sumber && (
                             <StatusBadge tone={isAiWritten ? 'violet' : 'neutral'}>
-                              {isAiWritten ? 'Ditulis AI' : 'Templat'}
+                              {isAiWritten
+                                ? t('eventInbox.events.sourceAiWritten')
+                                : t('eventInbox.events.sourceTemplate')}
                             </StatusBadge>
                           )}
                       </div>
                     </div>
 
                     <ResponsiveActionMenu
-                      ariaLabel={`Aksi ${item.title}`}
+                      ariaLabel={t('eventInbox.events.actionsAria', { name: item.title })}
                       items={[
                         {
                           id: 'open',
@@ -1847,7 +1919,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         },
                         {
                           id: 'toggle-read',
-                          label: isUnread ? 'Tandai sudah dilihat' : 'Tandai sebagai baru',
+                          label: isUnread
+                            ? t('eventInbox.events.markSeen')
+                            : t('eventInbox.events.markNew'),
                           icon: isUnread ? (
                             <Check className="w-3.5 h-3.5" />
                           ) : (
@@ -1861,10 +1935,10 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                               {
                                 id: 'toggle-draw',
                                 label: isDrawExpanded
-                                  ? 'Sembunyikan detail'
+                                  ? t('eventInbox.events.hideDetails')
                                   : item.eventType === 'OBJECTIVE_AUTO_CLOSED'
-                                  ? 'Lihat detail penutupan'
-                                  : 'Lihat detail undian',
+                                  ? t('eventInbox.events.showClosureDetails')
+                                  : t('eventInbox.events.showDrawDetails'),
                                 icon: <Dices className="w-3.5 h-3.5" />,
                                 onClick: () =>
                                   setExpandedDrawIds((prev) => ({
@@ -1884,12 +1958,14 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--app-text-muted)] tabular-nums">
                     <span>
-                      Terjadi pada{' '}
+                      {t('eventInbox.events.occurredOnPrefix')}{' '}
                       <strong className="text-[var(--app-text)]">
-                        {formatGameDateLabel(item.gameDate)}
+                        {formatGameDateLabel(item.gameDate, t)}
                       </strong>
                     </span>
-                    {item.seasonYear && <span>Musim {item.seasonYear}</span>}
+                    {item.seasonYear && (
+                      <span>{t('header.seasonLabel', { season: item.seasonYear })}</span>
+                    )}
                   </div>
 
                   {isDrawExpanded && item.drawDetails && (
@@ -1898,33 +1974,40 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         <div className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
                           {item.drawDetails.sliceStartDate ? (
                             <span>
-                              Irisan 7 Hari:{' '}
+                              {t('eventInbox.draw.sliceDays', { days: 7 })}{' '}
                               <strong className="text-[var(--app-text)]">
-                                #{item.drawDetails.sliceIndex || 1} (
-                                {formatGameDateLabel(item.drawDetails.sliceStartDate)} –{' '}
-                                {formatGameDateLabel(
-                                  item.drawDetails.sliceEndDate ||
-                                    item.drawDetails.sliceStartDate
-                                )}
-                                )
+                                {t('eventInbox.draw.sliceRange', {
+                                  index: item.drawDetails.sliceIndex || 1,
+                                  start: formatGameDateLabel(
+                                    item.drawDetails.sliceStartDate,
+                                    t
+                                  ),
+                                  end: formatGameDateLabel(
+                                    item.drawDetails.sliceEndDate ||
+                                      item.drawDetails.sliceStartDate,
+                                    t
+                                  ),
+                                })}
                               </strong>
                             </span>
                           ) : (
                             <span>
-                              Bulan:{' '}
+                              {t('eventInbox.draw.month')}{' '}
                               <strong className="text-[var(--app-text)]">
-                                {formatMonthKeyLabel(item.drawDetails.monthKey)}
+                                {formatMonthKeyLabel(item.drawDetails.monthKey, t)}
                               </strong>
                             </span>
                           )}
                           <span>
-                            Dasar/bln:{' '}
+                            {t('eventInbox.labels.basePerMonth')}{' '}
                             <strong className="text-[var(--app-text)]">
                               {item.drawDetails.baseChancePercent}%
                             </strong>
                           </span>
                           <span>
-                            Efektif{item.drawDetails.sliceStartDate ? ' (/7hr)' : ''}:{' '}
+                            {item.drawDetails.sliceStartDate
+                              ? t('eventInbox.draw.effectiveWeekly', { days: 7 })
+                              : t('eventInbox.draw.effectiveMonthly')}{' '}
                             <strong className="text-[var(--club-accent-text)]">
                               {item.drawDetails.weeklyChancePercent ??
                                 item.drawDetails.effectiveChancePercent}
@@ -1932,7 +2015,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                             </strong>
                           </span>
                           <span>
-                            Undian:{' '}
+                            {t('eventInbox.draw.drawNumber')}{' '}
                             <strong className="text-[var(--app-text)]">
                               {item.drawDetails.lotteryRoll}
                             </strong>
@@ -1965,12 +2048,20 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] uppercase tracking-wider text-[var(--app-text-muted)]">
-                  <th className="py-3 px-4">Kejadian &amp; Ringkasan</th>
-                  {colVis.isVisible('type') && <th className="py-3 px-3">Jenis</th>}
-                  {colVis.isVisible('date') && <th className="py-3 px-3">Tanggal Game</th>}
-                  {colVis.isVisible('source') && <th className="py-3 px-3">Sumber</th>}
-                  {colVis.isVisible('status') && <th className="py-3 px-3">Status</th>}
-                  <th className="py-3 px-4 text-right">Aksi</th>
+                  <th className="py-3 px-4">{t('eventInbox.columns.eventSummary')}</th>
+                  {colVis.isVisible('type') && (
+                    <th className="py-3 px-3">{t('eventInbox.columns.type')}</th>
+                  )}
+                  {colVis.isVisible('date') && (
+                    <th className="py-3 px-3">{t('eventInbox.columns.gameDate')}</th>
+                  )}
+                  {colVis.isVisible('source') && (
+                    <th className="py-3 px-3">{t('eventInbox.columns.source')}</th>
+                  )}
+                  {colVis.isVisible('status') && (
+                    <th className="py-3 px-3">{t('eventInbox.columns.status')}</th>
+                  )}
+                  <th className="py-3 px-4 text-right">{t('eventInbox.columns.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--app-border)]">
@@ -2018,8 +2109,8 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                                     <EyeOff className="w-3.5 h-3.5" />
                                     <span>
                                       {item.eventType === 'OBJECTIVE_AUTO_CLOSED'
-                                        ? 'Sembunyikan detail penutupan'
-                                        : 'Sembunyikan detail undian'}
+                                        ? t('eventInbox.events.hideClosureDetails')
+                                        : t('eventInbox.events.hideDrawDetails')}
                                     </span>
                                     <ChevronUp className="w-3.5 h-3.5" />
                                   </>
@@ -2028,8 +2119,8 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                                     <Dices className="w-3.5 h-3.5" />
                                     <span>
                                       {item.eventType === 'OBJECTIVE_AUTO_CLOSED'
-                                        ? 'Lihat detail penutupan'
-                                        : 'Lihat detail undian'}
+                                        ? t('eventInbox.events.showClosureDetails')
+                                        : t('eventInbox.events.showDrawDetails')}
                                     </span>
                                     <ChevronDown className="w-3.5 h-3.5" />
                                   </>
@@ -2043,18 +2134,18 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                             <span
                               className={`inline-block px-2 py-0.5 rounded-lg text-[10px] font-bold border ${meta.badgeCls}`}
                             >
-                              {meta.shortLabel}
+                              {t(meta.shortLabel)}
                             </span>
                           </td>
                         )}
                         {colVis.isVisible('date') && (
                           <td className={`${rowPad} align-top whitespace-nowrap tabular-nums`}>
                             <div className="font-semibold text-[var(--app-text)]">
-                              {formatGameDateLabel(item.gameDate)}
+                              {formatGameDateLabel(item.gameDate, t)}
                             </div>
                             {item.seasonYear && (
                               <div className="text-[11px] text-[var(--app-text-muted)]">
-                                Musim {item.seasonYear}
+                                {t('header.seasonLabel', { season: item.seasonYear })}
                               </div>
                             )}
                           </td>
@@ -2064,14 +2155,18 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                             {item.eventType === 'UNEXPECTED_EVENT' &&
                             item.drawDetails?.randomParams?.Sumber ? (
                               <div className="flex items-center gap-1">
-                                <StatusBadge tone="neutral">Fiksi</StatusBadge>
+                                <StatusBadge tone="neutral">
+                                  {t('eventInbox.events.sourceFictional')}
+                                </StatusBadge>
                                 <StatusBadge tone={isAiWritten ? 'violet' : 'neutral'}>
-                                  {isAiWritten ? 'Ditulis AI' : 'Templat'}
+                                  {isAiWritten
+                                ? t('eventInbox.events.sourceAiWritten')
+                                : t('eventInbox.events.sourceTemplate')}
                                 </StatusBadge>
                               </div>
                             ) : (
                               <span className="text-[11px] text-[var(--app-text-muted)]">
-                                Mesin Kejadian
+                                {t('eventInbox.events.sourceEventEngine')}
                               </span>
                             )}
                           </td>
@@ -2079,7 +2174,9 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                         {colVis.isVisible('status') && (
                           <td className={`${rowPad} align-top whitespace-nowrap`}>
                             <StatusBadge tone={isUnread ? 'accent' : 'neutral'} pulse={isUnread}>
-                              {isUnread ? 'Baru' : 'Sudah dilihat'}
+                              {isUnread
+                            ? t('eventInbox.events.statusNew')
+                            : t('eventInbox.events.statusSeen')}
                             </StatusBadge>
                           </td>
                         )}
@@ -2100,17 +2197,21 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                               size="sm"
                               disabled={saving}
                               onClick={() => handleToggleReadStatus(item)}
-                              title={isUnread ? 'Tandai sudah dilihat' : 'Tandai sebagai baru'}
+                              title={
+                                isUnread
+                                  ? t('eventInbox.events.markSeen')
+                                  : t('eventInbox.events.markNew')
+                              }
                             >
                               {isUnread ? (
                                 <>
                                   <Check className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                                  <span>Dilihat</span>
+                                  <span>{t('eventInbox.events.seenButton')}</span>
                                 </>
                               ) : (
                                 <>
                                   <Eye className="w-3.5 h-3.5" />
-                                  <span>Baru</span>
+                                  <span>{t('eventInbox.events.statusNew')}</span>
                                 </>
                               )}
                             </AppButton>
@@ -2125,45 +2226,52 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                                 <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
                                   {item.drawDetails.sliceStartDate ? (
                                     <span>
-                                      Irisan 7 Hari:{' '}
+                                      {t('eventInbox.draw.sliceDays', { days: 7 })}{' '}
                                       <strong className="text-[var(--app-text)]">
-                                        #{item.drawDetails.sliceIndex || 1} (
-                                        {formatGameDateLabel(item.drawDetails.sliceStartDate)} –{' '}
-                                        {formatGameDateLabel(
-                                          item.drawDetails.sliceEndDate ||
-                                            item.drawDetails.sliceStartDate
-                                        )}
-                                        )
+                                        {t('eventInbox.draw.sliceRange', {
+                                          index: item.drawDetails.sliceIndex || 1,
+                                          start: formatGameDateLabel(
+                                            item.drawDetails.sliceStartDate,
+                                            t
+                                          ),
+                                          end: formatGameDateLabel(
+                                            item.drawDetails.sliceEndDate ||
+                                              item.drawDetails.sliceStartDate,
+                                            t
+                                          ),
+                                        })}
                                       </strong>
                                     </span>
                                   ) : (
                                     <span>
-                                      Bulan:{' '}
+                                      {t('eventInbox.draw.month')}{' '}
                                       <strong className="text-[var(--app-text)]">
-                                        {formatMonthKeyLabel(item.drawDetails.monthKey)}
+                                        {formatMonthKeyLabel(item.drawDetails.monthKey, t)}
                                       </strong>
                                     </span>
                                   )}
                                   <span>
-                                    Peluang dasar/bln:{' '}
+                                    {t('eventInbox.draw.baseChanceMonthly')}{' '}
                                     <strong className="text-[var(--app-text)]">
                                       {item.drawDetails.baseChancePercent}%
                                     </strong>
                                   </span>
                                   <span>
-                                    Pengubah frekuensi:{' '}
+                                    {t('eventInbox.draw.frequencyModifier')}{' '}
                                     <strong className="text-[var(--app-text)]">
                                       {item.drawDetails.frequencyModifier}×
                                     </strong>
                                   </span>
                                   <span>
-                                    Pengubah ketidakpastian:{' '}
+                                    {t('eventInbox.draw.uncertaintyModifier')}{' '}
                                     <strong className="text-[var(--app-text)]">
                                       {item.drawDetails.uncertaintyModifier}×
                                     </strong>
                                   </span>
                                   <span>
-                                    Peluang efektif{item.drawDetails.sliceStartDate ? ' (/7hr)' : ''}:{' '}
+                                    {item.drawDetails.sliceStartDate
+                                      ? t('eventInbox.draw.effectiveChanceWeekly', { days: 7 })
+                                      : t('eventInbox.draw.effectiveChanceMonthly')}{' '}
                                     <strong className="text-[var(--club-accent-text)]">
                                       {item.drawDetails.weeklyChancePercent ??
                                         item.drawDetails.effectiveChancePercent}
@@ -2171,7 +2279,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
                                     </strong>
                                   </span>
                                   <span>
-                                    Angka undian:{' '}
+                                    {t('eventInbox.draw.lotteryNumber')}{' '}
                                     <strong className="text-[var(--app-text)]">
                                       {item.drawDetails.lotteryRoll}
                                     </strong>
@@ -2214,7 +2322,7 @@ export const EventInboxView: React.FC<EventInboxViewProps> = ({
             visibleCount={visibleCount}
             step={20}
             onLoadMore={setVisibleCount}
-            itemLabel="kejadian"
+            itemLabel={t('eventInbox.events.loadMoreItem')}
           />
         </div>
       )}

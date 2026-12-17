@@ -96,19 +96,19 @@ export const EVENT_ENGINE_UNCERTAINTY_META: Record<
   { label: string; modifier: number; description: string }
 > = {
   LOW: {
-    label: 'Rendah',
+    label: 'eventEngine.uncertainty.low.label',
     modifier: 0.85,
-    description: 'Peluang lebih terkendali dan fluktuasi kejutan lebih kecil (0.85×).',
+    description: 'eventEngine.uncertainty.low.description',
   },
   MEDIUM: {
-    label: 'Sedang',
+    label: 'eventEngine.uncertainty.medium.label',
     modifier: 1.0,
-    description: 'Peluang berjalan sesuai nilai dasar bulanan (1.0×).',
+    description: 'eventEngine.uncertainty.medium.description',
   },
   HIGH: {
-    label: 'Tinggi',
+    label: 'eventEngine.uncertainty.high.label',
     modifier: 1.15,
-    description: 'Kejadian dan dinamika tak terduga lebih sering muncul (1.15×).',
+    description: 'eventEngine.uncertainty.high.description',
   },
 };
 
@@ -117,19 +117,19 @@ export const EVENT_ENGINE_FREQUENCY_META: Record<
   { label: string; modifier: number; description: string }
 > = {
   RARE: {
-    label: 'Jarang',
+    label: 'eventEngine.frequency.rare.label',
     modifier: 0.5,
-    description: 'Mengurangi peluang bulanan menjadi setengahnya (0.5×).',
+    description: 'eventEngine.frequency.rare.description',
   },
   MEDIUM: {
-    label: 'Sedang',
+    label: 'eventEngine.frequency.medium.label',
     modifier: 1.0,
-    description: 'Frekuensi standar sesuai peluang dasar tiap jenis kejadian (1.0×).',
+    description: 'eventEngine.frequency.medium.description',
   },
   FREQUENT: {
-    label: 'Sering',
+    label: 'eventEngine.frequency.frequent.label',
     modifier: 1.6,
-    description: 'Meningkatkan peluang kemunculan kejadian bulanan (1.6×).',
+    description: 'eventEngine.frequency.frequent.description',
   },
 };
 
@@ -159,66 +159,59 @@ export const EVENT_TYPE_META: Record<
   }
 > = {
   NEW_OWNER_OBJECTIVE: {
-    label: 'Objektif Owner Baru',
-    shortLabel: 'Objektif Owner',
-    description:
-      'Owner memberi target baru langsung berstatus Aktif jika kuota objektif aktif belum penuh.',
+    label: 'eventEngine.eventTypes.newOwnerObjective.label',
+    shortLabel: 'eventTypeShort.ownerObjective',
+    description: 'eventEngine.eventTypes.newOwnerObjective.description',
     relatedTab: 'OWNER_OBJECTIVES',
-    relatedTabLabel: 'Buka Objektif Owner',
+    relatedTabLabel: 'eventEngine.eventTypes.newOwnerObjective.relatedTabLabel',
     badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
   },
   NEW_ASSISTANT_OBJECTIVE: {
-    label: 'Objektif Asisten Manager Baru',
-    shortLabel: 'Objektif Asisten',
-    description:
-      'Membuat target pemain atau kelompok otomatis dengan sponsor fiktif jika slot aktif belum penuh.',
+    label: 'eventEngine.eventTypes.newAssistantObjective.label',
+    shortLabel: 'eventTypeShort.assistantObjective',
+    description: 'eventEngine.eventTypes.newAssistantObjective.description',
     relatedTab: 'ASSISTANT_OBJECTIVES',
-    relatedTabLabel: 'Buka Objektif Asisten Manager',
+    relatedTabLabel: 'eventEngine.eventTypes.newAssistantObjective.relatedTabLabel',
     badgeCls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
   },
   OWNER_TRUST_EVENT: {
-    label: 'Kejadian Kepercayaan Owner',
-    shortLabel: 'Kepercayaan Owner',
-    description:
-      'Kejadian positif, netral, atau negatif yang menggeser meter kepercayaan owner dan tercatat di riwayat.',
+    label: 'eventEngine.eventTypes.ownerTrustEvent.label',
+    shortLabel: 'eventTypeShort.ownerTrust',
+    description: 'eventEngine.eventTypes.ownerTrustEvent.description',
     relatedTab: 'OWNER_OBJECTIVES',
-    relatedTabLabel: 'Buka Objektif Owner',
+    relatedTabLabel: 'eventEngine.eventTypes.ownerTrustEvent.relatedTabLabel',
     badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
   },
   AFFILIATE_RELATIONSHIP_EVENT: {
-    label: 'Kejadian Hubungan Afiliasi',
-    shortLabel: 'Hubungan Afiliasi',
-    description:
-      'Kejadian acak pada salah satu klub afiliasi aktif yang mengubah meter hubungan dan tercatat di riwayat.',
+    label: 'eventEngine.eventTypes.affiliateRelationshipEvent.label',
+    shortLabel: 'eventTypeShort.affiliateRelationship',
+    description: 'eventEngine.eventTypes.affiliateRelationshipEvent.description',
     relatedTab: 'AFFILIATE_CLUB',
-    relatedTabLabel: 'Buka Klub Afiliasi',
+    relatedTabLabel: 'eventEngine.eventTypes.affiliateRelationshipEvent.relatedTabLabel',
     badgeCls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35',
   },
   AFFILIATE_OFFER: {
-    label: 'Tawaran Kemitraan Afiliasi',
-    shortLabel: 'Tawaran Afiliasi',
-    description:
-      'Klub lain menawarkan kemitraan baru jika slot afiliasi masih tersedia dan kepercayaan owner mencukupi.',
+    label: 'eventEngine.eventTypes.affiliateOffer.label',
+    shortLabel: 'eventTypeShort.affiliateOffer',
+    description: 'eventEngine.eventTypes.affiliateOffer.description',
     relatedTab: 'AFFILIATE_CLUB',
-    relatedTabLabel: 'Buka Klub Afiliasi',
+    relatedTabLabel: 'eventEngine.eventTypes.affiliateOffer.relatedTabLabel',
     badgeCls: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
   },
   OBJECTIVE_AUTO_CLOSED: {
-    label: 'Penutupan Objektif Otomatis',
-    shortLabel: 'Penutupan Objektif',
-    description:
-      'Objektif ditutup otomatis oleh sistem saat target tercapai atau batas waktu terlewati.',
+    label: 'eventEngine.eventTypes.objectiveAutoClosed.label',
+    shortLabel: 'eventTypeShort.objectiveAutoClosed',
+    description: 'eventEngine.eventTypes.objectiveAutoClosed.description',
     relatedTab: 'OWNER_OBJECTIVES',
-    relatedTabLabel: 'Buka Halaman Objektif',
+    relatedTabLabel: 'eventEngine.eventTypes.objectiveAutoClosed.relatedTabLabel',
     badgeCls: 'bg-violet-500/15 text-violet-300 border-violet-500/35',
   },
   UNEXPECTED_EVENT: {
-    label: 'Kejadian Tak Terduga',
-    shortLabel: 'Kejadian Tak Terduga',
-    description:
-      'Peristiwa mendadak dengan tugas konkret di game/Live Editor, tenggat waktu, masa tenang, dan konsekuensi otomatis.',
+    label: 'eventEngine.eventTypes.unexpectedEvent.label',
+    shortLabel: 'eventTypeShort.unexpectedEvent',
+    description: 'eventEngine.eventTypes.unexpectedEvent.description',
     relatedTab: 'UNEXPECTED_EVENTS',
-    relatedTabLabel: 'Buka Tugas Kejadian',
+    relatedTabLabel: 'eventEngine.eventTypes.unexpectedEvent.relatedTabLabel',
     badgeCls: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
   },
 };
@@ -228,17 +221,24 @@ export const SENTIMENT_META: Record<
   { label: string; badgeCls: string }
 > = {
   positive: {
-    label: 'Positif',
+    label: 'eventEngine.sentiment.positive',
     badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
   },
   neutral: {
-    label: 'Netral',
+    label: 'eventEngine.sentiment.neutral',
     badgeCls: 'bg-slate-800 text-slate-300 border-slate-700',
   },
   negative: {
-    label: 'Negatif',
+    label: 'eventEngine.sentiment.negative',
     badgeCls: 'bg-red-500/15 text-red-300 border-red-500/35',
   },
+};
+
+// Label sentimen yang ditulis ke dokumen kejadian tersimpan (jangan diubah).
+const STORED_SENTIMENT_LABELS: Record<EventEngineSentiment, string> = {
+  positive: 'Positif',
+  neutral: 'Netral',
+  negative: 'Negatif',
 };
 
 function randomInt(min: number, max: number): number {
@@ -586,7 +586,25 @@ export function randomDateInMonth(
   return `${monthKey}-${String(day).padStart(2, '0')}`;
 }
 
-export function formatMonthKeyLabel(monthKey: string): string {
+const MONTH_KEY_NAMES = [
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'may',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'oct',
+  'nov',
+  'dec',
+];
+
+export function formatMonthKeyLabel(
+  monthKey: string,
+  t?: (key: string, params?: Record<string, string | number>) => string
+): string {
   const parts = monthKey.split('-');
   if (parts.length !== 2) return monthKey;
   const monthNames = [
@@ -604,7 +622,12 @@ export function formatMonthKeyLabel(monthKey: string): string {
     'Des',
   ];
   const mIdx = Number(parts[1]) - 1;
-  return `${monthNames[mIdx] || parts[1]} ${parts[0]}`;
+  const monthName = t
+    ? MONTH_KEY_NAMES[mIdx]
+      ? t(`datePicker.shortMonths.${MONTH_KEY_NAMES[mIdx]}`)
+      : undefined
+    : monthNames[mIdx];
+  return `${monthName || parts[1]} ${parts[0]}`;
 }
 
 /**
@@ -1849,7 +1872,7 @@ export async function runEventEngineForDateAdvance(
           randomParams: {
             'Irisan 7 Hari': sliceLabel,
             Kejadian: tpl.title,
-            Sifat: SENTIMENT_META[tpl.sentiment].label,
+            Sifat: STORED_SENTIMENT_LABELS[tpl.sentiment],
             'Rentang Poin': `${tpl.minDelta} s.d. ${tpl.maxDelta}`,
             'Perubahan Aktual': `${deltaLabel} (${prevTrust} → ${nextTrust})`,
           },
@@ -1955,7 +1978,7 @@ export async function runEventEngineForDateAdvance(
             'Irisan 7 Hari': sliceLabel,
             'Klub Mitra': club.clubName,
             Kejadian: tpl.title,
-            Sifat: SENTIMENT_META[tpl.sentiment].label,
+            Sifat: STORED_SENTIMENT_LABELS[tpl.sentiment],
             'Perubahan Hubungan': `${deltaLabel} (${prevRel} → ${nextRel})`,
           },
         },

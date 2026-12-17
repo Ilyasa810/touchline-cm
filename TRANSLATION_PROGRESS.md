@@ -44,4 +44,5 @@
 - [x] `src/components/EventInboxView.tsx`
 - [x] `src/components/UnexpectedEventsView.tsx`
 - [x] `src/components/UnexpectedEventPopupModal.tsx`
+- [x] `src/utils/eventEngine.ts`
 - [x] `src/components/LinimasaView.tsx`
