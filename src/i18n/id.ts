@@ -2755,6 +2755,432 @@ export const id = {
       confirmUnlock: 'Konfirmasi & Buka Slot',
     },
   },
+  trainingCenter: {
+    branch: {
+      trainingCamp: 'Training Camp',
+      camp: 'Camp',
+      gym: 'Gym',
+    },
+    catalog: {
+      technicalMentalGk: 'Teknis, Mental & Kiper',
+      physicalAttributes: 'Atribut Fisik',
+    },
+    trainingType: {
+      position: 'Posisi',
+      other: 'Lainnya',
+      attribute: 'Atribut',
+    },
+    defaultLevelName: 'Level {number}',
+    result: {
+      positionComplete:
+        'Bisa bermain sebagai {attribute} ({elapsed}/{target} bln)',
+      incomplete: 'Belum selesai ({elapsed}/{target} bln)',
+      otherComplete: 'Selesai ({elapsed}/{target} bln)',
+    },
+    pendingLine: {
+      position:
+        '- {player} ({position}): Selesai posisi {attribute} ({elapsed}/{target} bln) [{level} Slot #{slot}]',
+      other:
+        '- {player} ({position}): Selesai {attribute} ({elapsed}/{target} bln) [{level} Slot #{slot}]',
+      otherWithNote:
+        '- {player} ({position}): Selesai {attribute} — {note} ({elapsed}/{target} bln) [{level} Slot #{slot}]',
+      attribute:
+        '- {player} ({position}): {attribute} +{points} [{level} Slot #{slot}]',
+    },
+    loading: {
+      loading: 'Memuat Training Center...',
+      errorTitle: 'Gagal Memuat Training Center',
+      errorDescription: 'Data Training Center tidak dapat dimuat.',
+    },
+    hero: {
+      eyebrow: '{club} • {branch}',
+      title: 'Training Center',
+      subtitle:
+        'Pantau pembukaan fasilitas Training Camp & Gym, pemasangan pemain per slot, dan peningkatan tiap tanggal 1 per save ({club}).',
+    },
+    stats: {
+      spent: 'Pengeluaran ({branch})',
+      spentHint: 'Dari {count} level terbuka',
+      levelSlots: 'Level & Slot ({branch})',
+      levelSlotsValue:
+        '{unlocked}/{levels} lvl • {assigned}/{open} slot',
+      emptySlotsHint: '{count} slot terbuka masih kosong',
+      pending: 'Perlu Diterapkan ({branch})',
+      pendingValue: '{count} slot',
+      pendingHintBoth: '+{points} poin • {count} selesai',
+      pendingHintPoints: '+{points} poin jatuh tempo',
+      pendingHintCompleted: '{count} latihan selesai',
+      pendingHintNone: 'Semua sudah diterapkan',
+    },
+    pendingSection: {
+      title: 'Perlu diterapkan hari ini',
+      summaryBoth: '(+{points} poin, {count} selesai)',
+      summaryPoints: '(+{points} poin)',
+      summaryCompleted: '({count} selesai)',
+      summaryNone: '(semua sudah diterapkan)',
+      campCount: 'Camp: {count}',
+      gymCount: 'Gym: {count}',
+      slotRef: '• {level} #{slot}',
+      itemPositionDone: 'Selesai posisi {attribute}',
+      itemOtherDone: 'Selesai: {attribute}',
+      markAppliedTitle: 'Tandai sudah diterapkan di game',
+      apply: 'Terapkan',
+    },
+    copy: {
+      pendingCopied: 'Daftar {branch} disalin!',
+      copyPendingList: 'Salin daftar ({branch})',
+      allCopied: 'Semua disalin!',
+      copyAll: 'Salin semua',
+      pendingHeader: '{branch} — Perlu Diterapkan ({date}):',
+      campSection: 'Camp:\\n{body}',
+      gymSection: 'Gym:\\n{body}',
+      combinedHeader:
+        'Training Center — Perlu Diterapkan Hari Ini ({date}):\\n\\n{sections}',
+    },
+    settings: {
+      title: 'Pengaturan Training Center',
+      subtitle:
+        'Berlaku bersama untuk Training Camp & Gym • Tanggal game sinkron dengan header & Mesin Kejadian',
+      gameDateLabel: 'Tanggal game sekarang',
+      advance1DayTitle: 'Majukan tanggal game +1 hari',
+      advance1Day: '+1 hari',
+      advance7DaysTitle: 'Majukan tanggal game +7 hari',
+      advance7Days: '+7 hari',
+      advance1MonthTitle: 'Majukan tanggal game +1 bulan',
+      advance1Month: '+1 bulan',
+      setTodayTitle: 'Setel ke tanggal hari ini',
+      onePlayerPerSlotLabel:
+        'Satu pemain hanya boleh di satu slot (Camp + Gym)',
+      currencyLabel: 'Mata uang biaya level',
+      currencyPlaceholder: '€',
+      attributeCapLabel: 'Batas nilai atribut (opsional)',
+      attributeCapPlaceholder: 'Tanpa batas',
+    },
+    preset: {
+      big: 'Tim besar (4 slot)',
+      small: 'Tim kecil (10 slot)',
+      bigApplied: 'Preset Tim besar (4 slot) diterapkan.',
+      smallApplied: 'Preset Tim kecil (10 slot) diterapkan.',
+    },
+    toolbar: {
+      catalogButton: 'Katalog {branch} ({count})',
+      addLevel: 'Tambah Level',
+    },
+    empty: {
+      noLevelsTitle: 'Belum ada level {branch}',
+      noLevelsDescription:
+        'Tambahkan level baru untuk mulai membuka slot latihan bagi pemain.',
+      addFirstLevel: 'Tambah Level Pertama',
+    },
+    status: {
+      unlocked: 'Terbuka',
+      locked: 'Terkunci',
+    },
+    level: {
+      slotsFilled: '{slots} slot ({filled} terisi)',
+      unlockCost: 'Biaya buka: {amount}',
+      recurring: 'Berkala: {amount} / {period}',
+      periodYear: 'tahun',
+      periodMonth: 'bulan',
+      priceWarning: 'Level yang lebih tinggi sebaiknya lebih mahal',
+      moveUp: 'Geser level ke atas',
+      cannotMoveUp: 'Tidak dapat digeser lebih atas',
+      moveDown: 'Geser level ke bawah',
+      cannotMoveDown: 'Tidak dapat digeser lebih bawah',
+      edit: 'Edit level',
+      delete: 'Hapus level',
+      unlock: 'Buka Level',
+      unlockFirst: 'Buka {name} dulu',
+      lockedSlotsNote:
+        '{slots} slot latihan terkunci. Buka level ini untuk mulai memasang pemain.',
+    },
+    slot: {
+      label: 'Slot #{slot}',
+      emptyReady: 'Kosong — siap dipasang pemain',
+      assignPlayer: 'Pasang Pemain',
+      reachedCap: 'Mencapai batas',
+      attributeRate: '(+1 / {months} bulan)',
+      positionPrefix: 'Posisi',
+      targetMonths: '(Target {months} bulan)',
+      notes: 'Catatan: {notes}',
+      editTraining: 'Edit latihan di slot ini',
+      removePlayer: 'Cabut Pemain',
+      removeShort: 'Cabut',
+      mismatchAttribute:
+        'Perkiraan baru (+{due}) lebih kecil dari yang sudah ditandai diterapkan (+{applied}). Poin diterapkan tidak dikurangi otomatis.',
+      mismatchCompletion:
+        'Latihan ini sudah ditandai diterapkan di game, tetapi progres terbaru ({elapsed} / {target} bulan) belum mencapai selesai.',
+      initialValue: 'Nilai Awal',
+      monthsElapsed: 'Bulan Berjalan',
+      monthsShort: '{months} bln',
+      estimatedCurrent: 'Perkiraan Kini',
+      startDate: 'Mulai: {date}',
+      alreadyApplied: 'Sudah diterapkan: +{points}',
+      needsApplying: 'Perlu diterapkan: +{pending} pada {attribute}',
+      markApplied: 'Tandai sudah diterapkan',
+      allDueApplied: 'Semua kenaikan yang jatuh tempo sudah diterapkan.',
+      noDueIncrease: 'Belum ada kenaikan yang jatuh tempo.',
+      trainingProgress: 'Progres Latihan',
+      progressRightLabel: '{elapsed} / {target} bulan ({pct}%)',
+      statusLabel: 'Status:',
+      statusDoneApplied: 'Selesai & sudah diterapkan',
+      statusDoneNeedsApply: 'Selesai — perlu diterapkan',
+      statusInProgress: 'Sedang berjalan',
+      completedPosition:
+        'Selesai: {player} bisa bermain sebagai {attribute}',
+      completedOther: 'Selesai: {player} — {attribute}',
+      appliedInGame: 'Sudah diterapkan di game',
+      remainingMonths: 'Sisa {months} bulan lagi hingga selesai.',
+      resetAppliedStatus: 'Reset status diterapkan',
+    },
+    columns: {
+      level: 'Level',
+      slotCount: 'Jumlah Slot',
+      costPaid: 'Biaya Dibayar',
+      gameDate: 'Tanggal Game',
+      season: 'Musim',
+      slot: 'Slot',
+      player: 'Pemain',
+      type: 'Jenis',
+      training: 'Latihan',
+      speedOrDuration: 'Kecepatan / Lama',
+      durationSpeedMobile: 'Lama / Kecepatan',
+      period: 'Periode',
+      result: 'Hasil',
+      applied: 'Diterapkan',
+      status: 'Status',
+    },
+    history: {
+      levelTitle: 'Riwayat Pembukaan Level ({branch})',
+      cancelLastEnabledTitle: 'Batalkan pembukaan level terakhir',
+      cancelLastDisabledTitle:
+        'Kosongkan semua slot di level terakhir untuk membatalkan',
+      cancelLastButton: 'Batalkan ({name})',
+      cancelLastBlockedNote:
+        'Pembukaan {name} tidak bisa dibatalkan selama masih ada pemain terpasang di salah satu slotnya.',
+      levelEmpty: 'Belum ada level {branch} yang dibuka.',
+      slotCountLabel: 'Jumlah slot:',
+      slotCountValue: '{count} slot',
+      slotTitle: 'Riwayat Latihan Per Slot ({branch})',
+      filterAria: 'Filter riwayat berdasarkan level',
+      filterAllLevels: 'Semua Level',
+      slotEmpty:
+        'Belum ada riwayat pemain yang dicabut dari slot {branch}.',
+      speedAttribute: '+1/{months} bln ({elapsed} bln)',
+      speedDuration: '{elapsed} / {duration} bln',
+      appliedPointsBadge: '+{points} diterapkan',
+      appliedYes: 'Sudah diterapkan',
+      appliedNo: 'Belum diterapkan',
+      appliedShortYes: 'Sudah',
+      appliedShortNo: 'Belum',
+    },
+    modal: {
+      levelEditTitle: 'Edit {name} ({branch})',
+      levelAddTitle: 'Tambah Level {branch}',
+      saveLevel: 'Simpan Level',
+      levelNameLabel: 'Nama Level',
+      levelNamePlaceholder: 'Contoh: Level 1',
+      slotCountLabel: 'Jumlah Slot',
+      unlockCostLabel: 'Biaya Buka ({currency})',
+      recurringCostLabel: 'Biaya Berkala (opsional)',
+      recurringCostPlaceholder: 'Kosong = tidak ada',
+      recurringPeriodLabel: 'Periode Berkala',
+      monthly: 'Bulanan',
+      yearly: 'Tahunan',
+      catalogTitle: 'Katalog Atribut {branch}',
+      catalogSubtitle:
+        'Atur kecepatan peningkatan +1 setiap N bulan (N bilangan bulat minimal 1).',
+      editAttributeTitle: 'Ubah Atribut: {name}',
+      addAttributeTitle: 'Tambah Atribut ({category})',
+      attributeNameLabel: 'Nama Atribut',
+      attributeNamePlaceholderGym: 'Contoh: Stamina',
+      attributeNamePlaceholderCamp: 'Contoh: Finishing',
+      monthsPerPointLabel: '+1 setiap N bulan',
+      goalkeeper: 'Kiper',
+      goalkeeperInline: ' (Kiper)',
+      searchCatalogPlaceholder: 'Cari atribut di katalog...',
+      resetCatalogButton: 'Reset ke Bawaan',
+      noMatchingAttributes: 'Tidak ada atribut yang cocok.',
+      rateShort: '+1 / {months} bln',
+      editAttributeAria: 'Ubah {name}',
+      deleteAttributeAria: 'Hapus {name}',
+      editSlotTitle: 'Edit Slot — {level} Slot #{slot}',
+      assignSlotTitle: 'Pasang Pemain — {level} Slot #{slot}',
+      editSlotSubtitle:
+        'Ubah target latihan, kecepatan/durasi, atau tanggal mulai tanpa mencabut pemain.',
+      assignSlotSubtitle:
+        '{branch} • Pilih dari seluruh pemain di skuad (tanpa batas usia).',
+      saveChanges: 'Simpan Perubahan',
+      assignToSlot: 'Pasang ke Slot',
+      playerInSlot: 'Pemain di Slot',
+      selectPlayer: 'Pilih Pemain',
+      searchPlayerPlaceholder:
+        'Cari nama, posisi, atau kategori pemain...',
+      noMatchingPlayers: 'Tidak ada pemain yang sesuai.',
+      playerAtBranch: 'Di {branch}',
+      playerConflictPrefix: 'Pemain sudah ada di',
+      playerConflictLocation: '{branch}, {level}, Slot {slot}',
+      playerConflictSuffix:
+        '. Aturan "Satu pemain hanya boleh di satu slot" sedang aktif.',
+      trainingTypeLabel: 'Jenis Latihan',
+      gymTrainingTypeLabel: 'Jenis Latihan Gym',
+      attributeWithCategory: 'Atribut ({category})',
+      selectAttributeWithCategory: 'Pilih Atribut ({category})',
+      fromCatalog: 'Dari Katalog',
+      customInput: 'Ketik sendiri',
+      searchAttributePlaceholder: 'Cari atribut {branch}...',
+      emptyCatalog: 'Katalog kosong — pilih "Ketik sendiri".',
+      customAttributePlaceholderGym: 'Ketik nama atribut fisik...',
+      customAttributePlaceholderCamp: 'Ketik nama atribut...',
+      otherBranchHint:
+        'Petunjuk: Atribut "{name}" tersedia di katalog {branch} ({category}). Anda tetap bisa menggunakannya di sini.',
+      saveToCatalog: 'Simpan ke katalog {branch}',
+      slotMonthsPerPointLabel: '+1 setiap N bulan (khusus slot ini)',
+      initialValueLabel: 'Nilai atribut sekarang',
+      quickPositionsLabel: 'Daftar Cepat Posisi',
+      targetPositionLabel: 'Posisi target',
+      targetPositionPlaceholder: 'Contoh: CAM atau ketik sendiri',
+      durationMonthsLabel: 'Lama latihan (bulan)',
+      trainingNameLabel: 'Nama latihan',
+      trainingNamePlaceholder:
+        'Contoh: Weak Foot / Skill Moves / PlayStyle',
+      durationLabel: 'Lama (bulan)',
+      notesLabel: 'Catatan (opsional)',
+      notesPlaceholder: 'Catatan tambahan untuk latihan ini...',
+      startDateLabel: 'Tanggal mulai',
+      startDatePickerLabel: 'Tanggal mulai latihan',
+      startDateAria: 'Tanggal mulai',
+      editMismatchAttribute:
+        'Perhatian: Dengan pengaturan ini perkiraan hasil (+{due}) lebih kecil dari poin yang sudah diterapkan di game (+{applied}). Nilai yang sudah diterapkan tidak akan dikurangi otomatis.',
+      editMismatchCompletion:
+        'Perhatian: Slot ini sudah ditandai diterapkan di game, namun dengan pengaturan ini progres ({elapsed}/{target} bulan) belum selesai. Status diterapkan tidak akan dihapus otomatis.',
+    },
+    validation: {
+      attributeCapInvalid:
+        'Batas nilai atribut harus berupa bilangan bulat minimal 1 atau dikosongkan.',
+      levelNameRequired: 'Nama level wajib diisi.',
+      slotCountInvalid: 'Jumlah slot harus bilangan bulat minimal 1.',
+      unlockCostInvalid: 'Biaya buka harus angka 0 atau lebih.',
+      recurringCostInvalid:
+        'Biaya berkala harus angka valid atau dikosongkan.',
+      slotDecreaseBlocked:
+        'Slot #{slot} sedang terisi pemain. Cabut pemain di slot tersebut sebelum mengurangi jumlah slot menjadi {count}.',
+      attributeNameRequired: 'Nama atribut wajib diisi.',
+      monthsPerPointInvalid:
+        'Kecepatan N bulan harus bilangan bulat minimal 1.',
+      startDateRequired: 'Tanggal mulai wajib diisi.',
+      catalogAttributeRequired: 'Pilih atribut dari katalog.',
+      attributeNameInputRequired: 'Masukkan nama atribut.',
+      initialValueInvalid:
+        'Nilai atribut sekarang harus berupa bilangan bulat 0 atau lebih.',
+      positionRequired: 'Pilih atau ketik posisi target.',
+      durationInvalid:
+        'Lama latihan (bulan) harus bilangan bulat minimal 1.',
+      trainingNameRequired: 'Masukkan nama latihan.',
+      playerRequired: 'Pilih pemain terlebih dahulu.',
+    },
+    toast: {
+      copyFailed: 'Gagal menyalin ke clipboard browser.',
+      gameDateUpdated: 'Tanggal game diperbarui.',
+      gameDateUpdatedWithEvents:
+        'Tanggal game diperbarui. {count} kejadian baru masuk ke Kotak Masuk!',
+      onePlayerEnabled:
+        'Aturan satu pemain per slot (Camp & Gym) diaktifkan.',
+      onePlayerDisabled: 'Aturan satu pemain per slot dimatikan.',
+      settingsSaved: 'Pengaturan Training Center disimpan.',
+      levelUpdated: 'Level "{name}" diperbarui.',
+      levelAdded: 'Level "{name}" ditambahkan.',
+      levelMoved: 'Urutan "{name}" dipindahkan.',
+      attributeUpdated: 'Atribut "{name}" diperbarui.',
+      attributeAdded: 'Atribut "{name}" ditambahkan ke katalog {branch}.',
+      attributeDeleted: 'Atribut dihapus dari katalog.',
+      slotUpdatedCatalogAdded:
+        'Slot {level} Slot #{slot} diperbarui & "{attribute}" disimpan ke katalog.',
+      slotUpdated:
+        'Latihan di {level} Slot #{slot} berhasil diperbarui.',
+      playerAssignedCatalogAdded:
+        '{player} dipasang ke {level} Slot #{slot} & "{attribute}" disimpan ke katalog.',
+      playerAssigned: '{player} dipasang ke {level} Slot #{slot}.',
+      attributeAppliedMarked:
+        'Peningkatan atribut ditandai sudah diterapkan di game.',
+      trainingAppliedMarked:
+        'Latihan ditandai sudah diterapkan di game.',
+      appliedStatusCancelled: 'Status diterapkan di game dibatalkan.',
+      levelUnlocked: '{name} ({branch}) berhasil dibuka.',
+      lastUnlockCancelled: 'Pembukaan {name} dibatalkan.',
+      playerRemoved:
+        '{player} dicabut dan dicatat ke riwayat {branch}.',
+      playerMoved:
+        '{player} dipindahkan ke {branch}, {level} Slot #{slot}.',
+      levelDeleted: 'Level berhasil dihapus.',
+      catalogReset:
+        'Katalog atribut dikembalikan ke bawaan {branch}.',
+    },
+    error: {
+      levelOrderLocked:
+        'Level yang sudah terbuka dan yang masih terkunci tidak dapat ditukar urutannya.',
+      levelAlreadyUnlocked:
+        'Level "{name}" sudah dibuka. Batalkan pembukaan level terlebih dahulu jika ingin menghapusnya.',
+      presetPlayersAssigned:
+        'Masih ada pemain yang terpasang di slot aktif. Cabut semua pemain terlebih dahulu sebelum mengganti preset level.',
+      cancelUnlockSlotsNotEmpty:
+        'Semua slot pada {level} harus kosong sebelum pembukaan level ini bisa dibatalkan.',
+      attributeDuplicate:
+        'Atribut "{name}" sudah ada di katalog {branch}.',
+      playerConflict:
+        'Pemain sudah ada di {branch}, {level}, Slot {slot}. Gunakan tombol "Pindahkan ke sini" atau matikan aturan "Satu pemain hanya boleh di satu slot".',
+    },
+    confirm: {
+      deleteLevelTitle: 'Hapus Level {branch}',
+      deleteLevelMessage: 'Hapus "{name}" ({slots} slot)?',
+      deleteLevelConfirm: 'Hapus Level',
+      applyPresetTitle: 'Terapkan Preset {preset}',
+      applyPresetResetMessage:
+        'Daftar level akan diganti ke preset "{preset}" dan seluruh level dimulai dalam keadaan terkunci (riwayat pembukaan level direset). Lanjutkan?',
+      applyPresetMessage:
+        'Daftar level akan diatur ke preset "{preset}". Anda tetap bisa mengeditnya sesudah ini.',
+      applyPresetConfirm: 'Terapkan Preset',
+      unlockTitle: 'Buka {name} ({branch})',
+      unlockMessage:
+        'Buka {name} ({slots} slot) dengan biaya {cost} pada tanggal game {date} (Musim {season})?',
+      unlockConfirm: 'Buka Level',
+      cancelLastUnlockTitle: 'Batalkan Pembukaan Level Terakhir',
+      cancelLastUnlockMessage:
+        'Batalkan pembukaan "{name}" dan hapus catatan pengeluaran sebesar {cost} dari riwayat {branch}?',
+      cancelLastUnlockConfirm: 'Batalkan Pembukaan',
+      resetCatalogTitle: 'Kembalikan Katalog Bawaan {branch}',
+      resetCatalogMessage:
+        'Kembalikan daftar atribut {branch} ke {count} atribut bawaan? Perubahan kustom di katalog ini akan tergantikan.',
+      resetCatalogConfirm: 'Kembalikan Bawaan',
+      moveTitle: 'Pindahkan {player}',
+      moveMessage:
+        'Cabut {player} dari {from} dan pindahkan ke {to}? Tambahan/progres yang sudah jatuh tempo di slot lama akan tetap tercatat ke riwayat.',
+      moveConfirm: 'Pindahkan ke sini',
+      removeTitle: 'Cabut {player}',
+      removeMessage:
+        'Cabut {player} dari slot ini? Riwayat latihan ({detail}) akan tetap tersimpan di Riwayat Per Slot.{pending}',
+      removeConfirm: 'Cabut Pemain',
+      removeDetailAttribute:
+        '{months} bulan, total +{due} {attribute}, nilai akhir {value}',
+      removePendingAttributeNote:
+        ' Masih ada +{pending} pada {attribute} yang belum ditandai diterapkan di game.',
+      removeDetailPosition: 'Posisi {attribute}, {status}',
+      removeDetailOther: '{attribute}, {status}',
+      removePendingPositionNote:
+        ' Latihan posisi {attribute} sudah selesai tetapi belum ditandai diterapkan di game.',
+      removePendingOtherNote:
+        ' Latihan "{attribute}" sudah selesai tetapi belum ditandai diterapkan di game.',
+    },
+    removeStatus: {
+      positionComplete: 'selesai — bisa bermain sebagai {attribute}',
+      complete: 'selesai',
+      progress: 'progres {elapsed}/{target} bulan',
+    },
+    location: '{branch}, {level}, Slot #{slot}',
+    aria: {
+      closeError: 'Tutup pesan error',
+    },
+  },
 } as const;
 
 export type I18nDict = typeof id;

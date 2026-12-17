@@ -2755,4 +2755,430 @@ export const en = {
       confirmUnlock: 'Confirm & Unlock Slot',
     },
   },
+  trainingCenter: {
+    branch: {
+      trainingCamp: 'Training Camp',
+      camp: 'Camp',
+      gym: 'Gym',
+    },
+    catalog: {
+      technicalMentalGk: 'Technical, Mental & Goalkeeper',
+      physicalAttributes: 'Physical Attributes',
+    },
+    trainingType: {
+      position: 'Position',
+      other: 'Other',
+      attribute: 'Attribute',
+    },
+    defaultLevelName: 'Level {number}',
+    result: {
+      positionComplete:
+        'Can play as {attribute} ({elapsed}/{target} mo)',
+      incomplete: 'Not complete ({elapsed}/{target} mo)',
+      otherComplete: 'Complete ({elapsed}/{target} mo)',
+    },
+    pendingLine: {
+      position:
+        '- {player} ({position}): Position {attribute} complete ({elapsed}/{target} mo) [{level} Slot #{slot}]',
+      other:
+        '- {player} ({position}): {attribute} complete ({elapsed}/{target} mo) [{level} Slot #{slot}]',
+      otherWithNote:
+        '- {player} ({position}): {attribute} complete — {note} ({elapsed}/{target} mo) [{level} Slot #{slot}]',
+      attribute:
+        '- {player} ({position}): {attribute} +{points} [{level} Slot #{slot}]',
+    },
+    loading: {
+      loading: 'Loading Training Center...',
+      errorTitle: 'Failed to Load Training Center',
+      errorDescription: 'Training Center data could not be loaded.',
+    },
+    hero: {
+      eyebrow: '{club} • {branch}',
+      title: 'Training Center',
+      subtitle:
+        'Monitor Training Camp & Gym facility unlocks, player assignments per slot, and progression every 1st of the month per save ({club}).',
+    },
+    stats: {
+      spent: 'Spending ({branch})',
+      spentHint: 'From {count} unlocked levels',
+      levelSlots: 'Levels & Slots ({branch})',
+      levelSlotsValue:
+        '{unlocked}/{levels} lvl • {assigned}/{open} slots',
+      emptySlotsHint: '{count} open slots still empty',
+      pending: 'Needs Applying ({branch})',
+      pendingValue: '{count} slots',
+      pendingHintBoth: '+{points} points • {count} completed',
+      pendingHintPoints: '+{points} points due',
+      pendingHintCompleted: '{count} trainings completed',
+      pendingHintNone: 'All applied',
+    },
+    pendingSection: {
+      title: 'Needs applying today',
+      summaryBoth: '(+{points} points, {count} completed)',
+      summaryPoints: '(+{points} points)',
+      summaryCompleted: '({count} completed)',
+      summaryNone: '(all applied)',
+      campCount: 'Camp: {count}',
+      gymCount: 'Gym: {count}',
+      slotRef: '• {level} #{slot}',
+      itemPositionDone: 'Position {attribute} complete',
+      itemOtherDone: 'Complete: {attribute}',
+      markAppliedTitle: 'Mark as already applied in game',
+      apply: 'Apply',
+    },
+    copy: {
+      pendingCopied: '{branch} list copied!',
+      copyPendingList: 'Copy list ({branch})',
+      allCopied: 'All copied!',
+      copyAll: 'Copy all',
+      pendingHeader: '{branch} — Needs Applying ({date}):',
+      campSection: 'Camp:\\n{body}',
+      gymSection: 'Gym:\\n{body}',
+      combinedHeader:
+        'Training Center — Needs Applying Today ({date}):\\n\\n{sections}',
+    },
+    settings: {
+      title: 'Training Center Settings',
+      subtitle:
+        'Shared by Training Camp & Gym • Game date stays in sync with the header & Event Engine',
+      gameDateLabel: 'Current game date',
+      advance1DayTitle: 'Advance game date by +1 day',
+      advance1Day: '+1 day',
+      advance7DaysTitle: 'Advance game date by +7 days',
+      advance7Days: '+7 days',
+      advance1MonthTitle: 'Advance game date by +1 month',
+      advance1Month: '+1 month',
+      setTodayTitle: "Set to today's date",
+      onePlayerPerSlotLabel:
+        'One player per slot only (Camp + Gym)',
+      currencyLabel: 'Level cost currency',
+      currencyPlaceholder: '€',
+      attributeCapLabel: 'Attribute value cap (optional)',
+      attributeCapPlaceholder: 'No cap',
+    },
+    preset: {
+      big: 'Big team (4 slots)',
+      small: 'Small team (10 slots)',
+      bigApplied: 'Big team preset (4 slots) applied.',
+      smallApplied: 'Small team preset (10 slots) applied.',
+    },
+    toolbar: {
+      catalogButton: '{branch} Catalog ({count})',
+      addLevel: 'Add Level',
+    },
+    empty: {
+      noLevelsTitle: 'No levels for {branch} yet',
+      noLevelsDescription:
+        'Add a new level to start unlocking training slots for players.',
+      addFirstLevel: 'Add First Level',
+    },
+    status: {
+      unlocked: 'Unlocked',
+      locked: 'Locked',
+    },
+    level: {
+      slotsFilled: '{slots} slots ({filled} filled)',
+      unlockCost: 'Unlock cost: {amount}',
+      recurring: 'Recurring: {amount} / {period}',
+      periodYear: 'year',
+      periodMonth: 'month',
+      priceWarning: 'Higher levels should cost more',
+      moveUp: 'Move level up',
+      cannotMoveUp: 'Cannot move further up',
+      moveDown: 'Move level down',
+      cannotMoveDown: 'Cannot move further down',
+      edit: 'Edit level',
+      delete: 'Delete level',
+      unlock: 'Unlock Level',
+      unlockFirst: 'Unlock {name} first',
+      lockedSlotsNote:
+        '{slots} training slots locked. Unlock this level to start assigning players.',
+    },
+    slot: {
+      label: 'Slot #{slot}',
+      emptyReady: 'Empty — ready for a player',
+      assignPlayer: 'Assign Player',
+      reachedCap: 'Cap reached',
+      attributeRate: '(+1 / {months} months)',
+      positionPrefix: 'Position',
+      targetMonths: '(Target {months} months)',
+      notes: 'Notes: {notes}',
+      editTraining: 'Edit training in this slot',
+      removePlayer: 'Remove Player',
+      removeShort: 'Remove',
+      mismatchAttribute:
+        'The new estimate (+{due}) is lower than what has been marked as applied (+{applied}). Applied points are not reduced automatically.',
+      mismatchCompletion:
+        'This training has been marked as applied in game, but the latest progress ({elapsed} / {target} months) has not reached completion.',
+      initialValue: 'Initial Value',
+      monthsElapsed: 'Elapsed Months',
+      monthsShort: '{months} mo',
+      estimatedCurrent: 'Current Estimate',
+      startDate: 'Start: {date}',
+      alreadyApplied: 'Already applied: +{points}',
+      needsApplying: 'Needs applying: +{pending} to {attribute}',
+      markApplied: 'Mark as applied',
+      allDueApplied: 'All due increases have been applied.',
+      noDueIncrease: 'No due increases yet.',
+      trainingProgress: 'Training Progress',
+      progressRightLabel: '{elapsed} / {target} months ({pct}%)',
+      statusLabel: 'Status:',
+      statusDoneApplied: 'Completed & applied',
+      statusDoneNeedsApply: 'Completed — needs applying',
+      statusInProgress: 'In progress',
+      completedPosition:
+        'Complete: {player} can play as {attribute}',
+      completedOther: 'Complete: {player} — {attribute}',
+      appliedInGame: 'Already applied in game',
+      remainingMonths: '{months} months remaining until completion.',
+      resetAppliedStatus: 'Reset applied status',
+    },
+    columns: {
+      level: 'Level',
+      slotCount: 'Slot Count',
+      costPaid: 'Cost Paid',
+      gameDate: 'Game Date',
+      season: 'Season',
+      slot: 'Slot',
+      player: 'Player',
+      type: 'Type',
+      training: 'Training',
+      speedOrDuration: 'Speed / Duration',
+      durationSpeedMobile: 'Duration / Speed',
+      period: 'Period',
+      result: 'Result',
+      applied: 'Applied',
+      status: 'Status',
+    },
+    history: {
+      levelTitle: 'Level Unlock History ({branch})',
+      cancelLastEnabledTitle: 'Cancel the last level unlock',
+      cancelLastDisabledTitle:
+        'Empty all slots in the last level to cancel',
+      cancelLastButton: 'Cancel ({name})',
+      cancelLastBlockedNote:
+        'The unlock of {name} cannot be cancelled while any player is still assigned to one of its slots.',
+      levelEmpty: 'No {branch} levels unlocked yet.',
+      slotCountLabel: 'Slot count:',
+      slotCountValue: '{count} slots',
+      slotTitle: 'Training History Per Slot ({branch})',
+      filterAria: 'Filter history by level',
+      filterAllLevels: 'All Levels',
+      slotEmpty:
+        'No history of removed players from {branch} slots yet.',
+      speedAttribute: '+1/{months} mo ({elapsed} mo)',
+      speedDuration: '{elapsed} / {duration} mo',
+      appliedPointsBadge: '+{points} applied',
+      appliedYes: 'Already applied',
+      appliedNo: 'Not applied',
+      appliedShortYes: 'Yes',
+      appliedShortNo: 'No',
+    },
+    modal: {
+      levelEditTitle: 'Edit {name} ({branch})',
+      levelAddTitle: 'Add {branch} Level',
+      saveLevel: 'Save Level',
+      levelNameLabel: 'Level Name',
+      levelNamePlaceholder: 'Example: Level 1',
+      slotCountLabel: 'Slot Count',
+      unlockCostLabel: 'Unlock Cost ({currency})',
+      recurringCostLabel: 'Recurring Cost (optional)',
+      recurringCostPlaceholder: 'Empty = none',
+      recurringPeriodLabel: 'Recurring Period',
+      monthly: 'Monthly',
+      yearly: 'Yearly',
+      catalogTitle: '{branch} Attribute Catalog',
+      catalogSubtitle:
+        'Set the +1 increase rate every N months (N is a whole number of at least 1).',
+      editAttributeTitle: 'Edit Attribute: {name}',
+      addAttributeTitle: 'Add Attribute ({category})',
+      attributeNameLabel: 'Attribute Name',
+      attributeNamePlaceholderGym: 'Example: Stamina',
+      attributeNamePlaceholderCamp: 'Example: Finishing',
+      monthsPerPointLabel: '+1 every N months',
+      goalkeeper: 'Goalkeeper',
+      goalkeeperInline: ' (Goalkeeper)',
+      searchCatalogPlaceholder: 'Search catalog attributes...',
+      resetCatalogButton: 'Reset to Defaults',
+      noMatchingAttributes: 'No matching attributes.',
+      rateShort: '+1 / {months} mo',
+      editAttributeAria: 'Edit {name}',
+      deleteAttributeAria: 'Delete {name}',
+      editSlotTitle: 'Edit Slot — {level} Slot #{slot}',
+      assignSlotTitle: 'Assign Player — {level} Slot #{slot}',
+      editSlotSubtitle:
+        'Change the training target, speed/duration, or start date without removing the player.',
+      assignSlotSubtitle:
+        '{branch} • Choose from all squad players (no age limit).',
+      saveChanges: 'Save Changes',
+      assignToSlot: 'Assign to Slot',
+      playerInSlot: 'Player in Slot',
+      selectPlayer: 'Select Player',
+      searchPlayerPlaceholder:
+        'Search player name, position, or category...',
+      noMatchingPlayers: 'No matching players.',
+      playerAtBranch: 'At {branch}',
+      playerConflictPrefix: 'Player is already in',
+      playerConflictLocation: '{branch}, {level}, Slot {slot}',
+      playerConflictSuffix:
+        '. The "One player per slot only" rule is active.',
+      trainingTypeLabel: 'Training Type',
+      gymTrainingTypeLabel: 'Gym Training Type',
+      attributeWithCategory: 'Attribute ({category})',
+      selectAttributeWithCategory: 'Select Attribute ({category})',
+      fromCatalog: 'From Catalog',
+      customInput: 'Enter Custom',
+      searchAttributePlaceholder: 'Search {branch} attributes...',
+      emptyCatalog: 'Catalog is empty — choose "Enter Custom".',
+      customAttributePlaceholderGym: 'Enter physical attribute name...',
+      customAttributePlaceholderCamp: 'Enter attribute name...',
+      otherBranchHint:
+        'Hint: Attribute "{name}" is available in the {branch} catalog ({category}). You can still use it here.',
+      saveToCatalog: 'Save to {branch} catalog',
+      slotMonthsPerPointLabel: '+1 every N months (this slot only)',
+      initialValueLabel: 'Current attribute value',
+      quickPositionsLabel: 'Quick Position List',
+      targetPositionLabel: 'Target position',
+      targetPositionPlaceholder: 'Example: CAM or type your own',
+      durationMonthsLabel: 'Training duration (months)',
+      trainingNameLabel: 'Training name',
+      trainingNamePlaceholder:
+        'Example: Weak Foot / Skill Moves / PlayStyle',
+      durationLabel: 'Duration (months)',
+      notesLabel: 'Notes (optional)',
+      notesPlaceholder: 'Additional notes for this training...',
+      startDateLabel: 'Start date',
+      startDatePickerLabel: 'Training start date',
+      startDateAria: 'Start date',
+      editMismatchAttribute:
+        'Warning: With these settings the estimated result (+{due}) is lower than the points already applied in game (+{applied}). Applied values will not be reduced automatically.',
+      editMismatchCompletion:
+        'Warning: This slot is marked as applied in game, but with these settings the progress ({elapsed}/{target} months) is not complete yet. The applied status will not be removed automatically.',
+    },
+    validation: {
+      attributeCapInvalid:
+        'Attribute value cap must be a whole number of at least 1 or left empty.',
+      levelNameRequired: 'Level name is required.',
+      slotCountInvalid: 'Slot count must be a whole number of at least 1.',
+      unlockCostInvalid: 'Unlock cost must be 0 or more.',
+      recurringCostInvalid:
+        'Recurring cost must be a valid number or left empty.',
+      slotDecreaseBlocked:
+        'Slot #{slot} is occupied by a player. Remove the player in that slot before reducing the slot count to {count}.',
+      attributeNameRequired: 'Attribute name is required.',
+      monthsPerPointInvalid:
+        'Months per point must be a whole number of at least 1.',
+      startDateRequired: 'Start date is required.',
+      catalogAttributeRequired: 'Select an attribute from the catalog.',
+      attributeNameInputRequired: 'Enter an attribute name.',
+      initialValueInvalid:
+        'Current attribute value must be a whole number of 0 or more.',
+      positionRequired: 'Select or type a target position.',
+      durationInvalid:
+        'Training duration (months) must be a whole number of at least 1.',
+      trainingNameRequired: 'Enter a training name.',
+      playerRequired: 'Select a player first.',
+    },
+    toast: {
+      copyFailed: 'Failed to copy to browser clipboard.',
+      gameDateUpdated: 'Game date updated.',
+      gameDateUpdatedWithEvents:
+        'Game date updated. {count} new events entered the Inbox!',
+      onePlayerEnabled:
+        'The one player per slot rule (Camp & Gym) is enabled.',
+      onePlayerDisabled: 'The one player per slot rule is disabled.',
+      settingsSaved: 'Training Center settings saved.',
+      levelUpdated: 'Level "{name}" updated.',
+      levelAdded: 'Level "{name}" added.',
+      levelMoved: 'Order of "{name}" moved.',
+      attributeUpdated: 'Attribute "{name}" updated.',
+      attributeAdded: 'Attribute "{name}" added to the {branch} catalog.',
+      attributeDeleted: 'Attribute deleted from catalog.',
+      slotUpdatedCatalogAdded:
+        'Slot {level} Slot #{slot} updated & "{attribute}" saved to catalog.',
+      slotUpdated:
+        'Training in {level} Slot #{slot} updated successfully.',
+      playerAssignedCatalogAdded:
+        '{player} assigned to {level} Slot #{slot} & "{attribute}" saved to catalog.',
+      playerAssigned: '{player} assigned to {level} Slot #{slot}.',
+      attributeAppliedMarked:
+        'Attribute increase marked as applied in game.',
+      trainingAppliedMarked:
+        'Training marked as applied in game.',
+      appliedStatusCancelled: 'Applied-in-game status cancelled.',
+      levelUnlocked: '{name} ({branch}) unlocked successfully.',
+      lastUnlockCancelled: 'Unlock of {name} cancelled.',
+      playerRemoved:
+        '{player} removed and recorded in {branch} history.',
+      playerMoved:
+        '{player} moved to {branch}, {level} Slot #{slot}.',
+      levelDeleted: 'Level deleted successfully.',
+      catalogReset:
+        'Attribute catalog reset to {branch} defaults.',
+    },
+    error: {
+      levelOrderLocked:
+        'Unlocked and locked levels cannot be swapped in order.',
+      levelAlreadyUnlocked:
+        'Level "{name}" is already unlocked. Cancel the level unlock first if you want to delete it.',
+      presetPlayersAssigned:
+        'There are still players assigned to active slots. Remove all players first before changing the level preset.',
+      cancelUnlockSlotsNotEmpty:
+        'All slots in {level} must be empty before this level unlock can be cancelled.',
+      attributeDuplicate:
+        'Attribute "{name}" already exists in the {branch} catalog.',
+      playerConflict:
+        'Player is already in {branch}, {level}, Slot {slot}. Use the "Move here" button or turn off the "One player per slot only" rule.',
+    },
+    confirm: {
+      deleteLevelTitle: 'Delete {branch} Level',
+      deleteLevelMessage: 'Delete "{name}" ({slots} slots)?',
+      deleteLevelConfirm: 'Delete Level',
+      applyPresetTitle: 'Apply {preset} Preset',
+      applyPresetResetMessage:
+        'The level list will be replaced with the "{preset}" preset and all levels will start locked (level unlock history reset). Continue?',
+      applyPresetMessage:
+        'The level list will be set to the "{preset}" preset. You can still edit it afterward.',
+      applyPresetConfirm: 'Apply Preset',
+      unlockTitle: 'Unlock {name} ({branch})',
+      unlockMessage:
+        'Unlock {name} ({slots} slots) for {cost} on game date {date} (Season {season})?',
+      unlockConfirm: 'Unlock Level',
+      cancelLastUnlockTitle: 'Cancel Last Level Unlock',
+      cancelLastUnlockMessage:
+        'Cancel the unlock of "{name}" and remove the expense record of {cost} from {branch} history?',
+      cancelLastUnlockConfirm: 'Cancel Unlock',
+      resetCatalogTitle: 'Reset {branch} Catalog to Defaults',
+      resetCatalogMessage:
+        'Reset the {branch} attribute list to {count} default attributes? Custom changes in this catalog will be replaced.',
+      resetCatalogConfirm: 'Reset to Defaults',
+      moveTitle: 'Move {player}',
+      moveMessage:
+        'Remove {player} from {from} and move to {to}? Increases/progress already due in the old slot will still be recorded in history.',
+      moveConfirm: 'Move here',
+      removeTitle: 'Remove {player}',
+      removeMessage:
+        'Remove {player} from this slot? The training history ({detail}) will remain saved in History Per Slot.{pending}',
+      removeConfirm: 'Remove Player',
+      removeDetailAttribute:
+        '{months} months, total +{due} {attribute}, final value {value}',
+      removePendingAttributeNote:
+        ' There are still +{pending} on {attribute} not yet marked as applied in game.',
+      removeDetailPosition: 'Position {attribute}, {status}',
+      removeDetailOther: '{attribute}, {status}',
+      removePendingPositionNote:
+        ' The position training {attribute} is complete but not yet marked as applied in game.',
+      removePendingOtherNote:
+        ' The training "{attribute}" is complete but not yet marked as applied in game.',
+    },
+    removeStatus: {
+      positionComplete: 'complete — can play as {attribute}',
+      complete: 'complete',
+      progress: 'progress {elapsed}/{target} months',
+    },
+    location: '{branch}, {level}, Slot #{slot}',
+    aria: {
+      closeError: 'Close error message',
+    },
+  },
 } as const;

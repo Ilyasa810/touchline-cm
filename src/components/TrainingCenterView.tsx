@@ -23,6 +23,7 @@ import {
 } from '../types';
 import { getTrainingCenter, saveTrainingCenter } from '../services/db';
 import { formatFirestoreError } from '../lib/firebase';
+import { useT } from '../context/LanguageContext';
 import {
   getEffectiveAgeReferenceDate,
   getTodayIsoDate,
@@ -98,24 +99,30 @@ import {
   PageHeroBand,
 } from './ui/DesignSystem';
 
-const LEVEL_HISTORY_COLUMNS: ColumnDef[] = [
-  { id: 'level', label: 'Level', locked: true },
-  { id: 'slots', label: 'Jumlah Slot' },
-  { id: 'cost', label: 'Biaya Dibayar' },
-  { id: 'date', label: 'Tanggal Game' },
-  { id: 'season', label: 'Musim' },
-];
+type Translator = (key: string, params?: Record<string, string | number>) => string;
 
-const SLOT_HISTORY_COLUMNS: ColumnDef[] = [
-  { id: 'slot', label: 'Slot' },
-  { id: 'player', label: 'Pemain', locked: true },
-  { id: 'type', label: 'Jenis' },
-  { id: 'training', label: 'Latihan' },
-  { id: 'speed', label: 'Kecepatan / Lama' },
-  { id: 'period', label: 'Periode' },
-  { id: 'result', label: 'Hasil' },
-  { id: 'applied', label: 'Diterapkan' },
-];
+function getLevelHistoryColumns(t: Translator): ColumnDef[] {
+  return [
+    { id: 'level', label: t('trainingCenter.columns.level'), locked: true },
+    { id: 'slots', label: t('trainingCenter.columns.slotCount') },
+    { id: 'cost', label: t('trainingCenter.columns.costPaid') },
+    { id: 'date', label: t('trainingCenter.columns.gameDate') },
+    { id: 'season', label: t('trainingCenter.columns.season') },
+  ];
+}
+
+function getSlotHistoryColumns(t: Translator): ColumnDef[] {
+  return [
+    { id: 'slot', label: t('trainingCenter.columns.slot') },
+    { id: 'player', label: t('trainingCenter.columns.player'), locked: true },
+    { id: 'type', label: t('trainingCenter.columns.type') },
+    { id: 'training', label: t('trainingCenter.columns.training') },
+    { id: 'speed', label: t('trainingCenter.columns.speedOrDuration') },
+    { id: 'period', label: t('trainingCenter.columns.period') },
+    { id: 'result', label: t('trainingCenter.columns.result') },
+    { id: 'applied', label: t('trainingCenter.columns.applied') },
+  ];
+}
 
 interface TrainingCenterViewProps {
   currentSave: CareerSave;
@@ -152,13 +159,13 @@ const QUICK_POSITIONS = [
   'GK',
 ];
 
-interface BranchMeta {
+interface BranchMetaConfig {
   branch: TrainingCenterBranch;
-  label: string;
-  shortLabel: string;
-  catalogCategoryLabel: string;
-  otherCatalogCategoryLabel: string;
-  otherBranchLabel: string;
+  labelKey: string;
+  shortLabelKey: string;
+  catalogCategoryLabelKey: string;
+  otherCatalogCategoryLabelKey: string;
+  otherBranchLabelKey: string;
   allowPositionAndOther: boolean;
   allowGoalkeeperToggle: boolean;
   allowTeamPresets: boolean;
@@ -182,14 +189,22 @@ interface BranchMeta {
   progressBarCls: string;
 }
 
-const BRANCH_META: Record<TrainingCenterBranch, BranchMeta> = {
+interface BranchMeta extends BranchMetaConfig {
+  label: string;
+  shortLabel: string;
+  catalogCategoryLabel: string;
+  otherCatalogCategoryLabel: string;
+  otherBranchLabel: string;
+}
+
+const BRANCH_META: Record<TrainingCenterBranch, BranchMetaConfig> = {
   CAMP: {
     branch: 'CAMP',
-    label: 'Training Camp',
-    shortLabel: 'Camp',
-    catalogCategoryLabel: 'Teknis, Mental & Kiper',
-    otherCatalogCategoryLabel: 'Atribut Fisik',
-    otherBranchLabel: 'Gym',
+    labelKey: 'trainingCenter.branch.trainingCamp',
+    shortLabelKey: 'trainingCenter.branch.camp',
+    catalogCategoryLabelKey: 'trainingCenter.catalog.technicalMentalGk',
+    otherCatalogCategoryLabelKey: 'trainingCenter.catalog.physicalAttributes',
+    otherBranchLabelKey: 'trainingCenter.branch.gym',
     allowPositionAndOther: true,
     allowGoalkeeperToggle: true,
     allowTeamPresets: true,
@@ -221,11 +236,11 @@ const BRANCH_META: Record<TrainingCenterBranch, BranchMeta> = {
   },
   GYM: {
     branch: 'GYM',
-    label: 'Gym',
-    shortLabel: 'Gym',
-    catalogCategoryLabel: 'Atribut Fisik',
-    otherCatalogCategoryLabel: 'Teknis, Mental & Kiper',
-    otherBranchLabel: 'Training Camp',
+    labelKey: 'trainingCenter.branch.gym',
+    shortLabelKey: 'trainingCenter.branch.gym',
+    catalogCategoryLabelKey: 'trainingCenter.catalog.physicalAttributes',
+    otherCatalogCategoryLabelKey: 'trainingCenter.catalog.technicalMentalGk',
+    otherBranchLabelKey: 'trainingCenter.branch.trainingCamp',
     allowPositionAndOther: false,
     allowGoalkeeperToggle: false,
     allowTeamPresets: false,
@@ -256,6 +271,23 @@ const BRANCH_META: Record<TrainingCenterBranch, BranchMeta> = {
     progressBarCls: 'bg-[var(--club-secondary)]',
   },
 };
+
+function resolveBranchMeta(
+  t: Translator
+): Record<TrainingCenterBranch, BranchMeta> {
+  const resolve = (config: BranchMetaConfig): BranchMeta => ({
+    ...config,
+    label: t(config.labelKey),
+    shortLabel: t(config.shortLabelKey),
+    catalogCategoryLabel: t(config.catalogCategoryLabelKey),
+    otherCatalogCategoryLabel: t(config.otherCatalogCategoryLabelKey),
+    otherBranchLabel: t(config.otherBranchLabelKey),
+  });
+  return {
+    CAMP: resolve(BRANCH_META.CAMP),
+    GYM: resolve(BRANCH_META.GYM),
+  };
+}
 
 function getFacilitySlice(
   data: TrainingCenterData,
@@ -307,37 +339,75 @@ function withFacilitySlice(
   };
 }
 
-function getTrainingTypeLabel(type?: TrainingCampTrainingType): string {
-  if (type === 'POSITION') return 'Posisi';
-  if (type === 'OTHER') return 'Lainnya';
-  return 'Atribut';
+function getTrainingTypeLabel(
+  t: Translator,
+  type?: TrainingCampTrainingType
+): string {
+  if (type === 'POSITION') return t('trainingCenter.trainingType.position');
+  if (type === 'OTHER') return t('trainingCenter.trainingType.other');
+  return t('trainingCenter.trainingType.attribute');
 }
 
-function getCategoryLabel(category: string): string {
-  if (category === 'FIRST_TEAM') return 'Skuad Utama';
-  if (category === 'U21') return 'U21';
-  if (category === 'ACADEMY') return 'Akademi';
+function getCategoryLabel(t: Translator, category: string): string {
+  if (category === 'FIRST_TEAM') return t('squad.categoryFirstTeam');
+  if (category === 'U21') return t('squad.categoryU21');
+  if (category === 'ACADEMY') return t('squad.categoryAcademy');
   return category;
 }
 
 function formatPendingCopyLine(
+  t: Translator,
   assignment: TrainingCampAssignment,
   progress: ComputedSlotProgress,
   levels: TrainingCampLevel[]
 ): string {
   const lvl = levels.find((l) => l.id === assignment.levelId);
-  const lvlLabel = lvl ? lvl.name : `Level ${assignment.levelNumber}`;
+  const lvlLabel = lvl
+    ? lvl.name
+    : t('trainingCenter.defaultLevelName', {
+        number: assignment.levelNumber,
+      });
   if (progress.trainingType === 'POSITION') {
-    return `- ${assignment.playerName} (${assignment.playerPosition}): Selesai posisi ${assignment.attributeName} (${progress.monthsElapsed}/${progress.targetDurationMonths} bln) [${lvlLabel} Slot #${assignment.slotIndex}]`;
+    return t('trainingCenter.pendingLine.position', {
+      player: assignment.playerName,
+      position: assignment.playerPosition,
+      attribute: assignment.attributeName,
+      elapsed: progress.monthsElapsed,
+      target: progress.targetDurationMonths,
+      level: lvlLabel,
+      slot: assignment.slotIndex,
+    });
   }
   if (progress.trainingType === 'OTHER') {
-    const noteSuffix = assignment.notes ? ` — ${assignment.notes}` : '';
-    return `- ${assignment.playerName} (${assignment.playerPosition}): Selesai ${assignment.attributeName}${noteSuffix} (${progress.monthsElapsed}/${progress.targetDurationMonths} bln) [${lvlLabel} Slot #${assignment.slotIndex}]`;
+    const params = {
+      player: assignment.playerName,
+      position: assignment.playerPosition,
+      attribute: assignment.attributeName,
+      elapsed: progress.monthsElapsed,
+      target: progress.targetDurationMonths,
+      level: lvlLabel,
+      slot: assignment.slotIndex,
+    };
+    if (assignment.notes) {
+      return t('trainingCenter.pendingLine.otherWithNote', {
+        ...params,
+        note: assignment.notes,
+      });
+    }
+    return t('trainingCenter.pendingLine.other', params);
   }
-  return `- ${assignment.playerName} (${assignment.playerPosition}): ${assignment.attributeName} +${progress.pendingToApply} [${lvlLabel} Slot #${assignment.slotIndex}]`;
+  return t('trainingCenter.pendingLine.attribute', {
+    player: assignment.playerName,
+    position: assignment.playerPosition,
+    attribute: assignment.attributeName,
+    points: progress.pendingToApply,
+    level: lvlLabel,
+    slot: assignment.slotIndex,
+  });
 }
 
 function buildSlotHistoryRecord(
+  t: Translator,
   assignment: TrainingCampAssignment,
   levels: TrainingCampLevel[],
   currentGameDate: string,
@@ -351,12 +421,25 @@ function buildSlotHistoryRecord(
   let resultLabel = '';
   if (progress.trainingType === 'POSITION') {
     resultLabel = progress.isCompleted
-      ? `Bisa bermain sebagai ${assignment.attributeName} (${progress.monthsElapsed}/${progress.targetDurationMonths} bln)`
-      : `Belum selesai (${progress.monthsElapsed}/${progress.targetDurationMonths} bln)`;
+      ? t('trainingCenter.result.positionComplete', {
+          attribute: assignment.attributeName,
+          elapsed: progress.monthsElapsed,
+          target: progress.targetDurationMonths,
+        })
+      : t('trainingCenter.result.incomplete', {
+          elapsed: progress.monthsElapsed,
+          target: progress.targetDurationMonths,
+        });
   } else if (progress.trainingType === 'OTHER') {
     resultLabel = progress.isCompleted
-      ? `Selesai (${progress.monthsElapsed}/${progress.targetDurationMonths} bln)`
-      : `Belum selesai (${progress.monthsElapsed}/${progress.targetDurationMonths} bln)`;
+      ? t('trainingCenter.result.otherComplete', {
+          elapsed: progress.monthsElapsed,
+          target: progress.targetDurationMonths,
+        })
+      : t('trainingCenter.result.incomplete', {
+          elapsed: progress.monthsElapsed,
+          target: progress.targetDurationMonths,
+        });
   } else {
     resultLabel = `${assignment.initialValue} → ${progress.estimatedCurrentValue} (+${progress.effectiveTotalDue})`;
   }
@@ -365,7 +448,11 @@ function buildSlotHistoryRecord(
     id: `${idPrefix}_hist_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     levelId: assignment.levelId,
     levelNumber: assignment.levelNumber,
-    levelName: lvl?.name || `Level ${assignment.levelNumber}`,
+    levelName:
+      lvl?.name ||
+      t('trainingCenter.defaultLevelName', {
+        number: assignment.levelNumber,
+      }),
     slotIndex: assignment.slotIndex,
     playerId: assignment.playerId,
     playerName: assignment.playerName,
@@ -428,10 +515,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
   onGameDateSynced,
   onEventInboxUpdated,
 }) => {
+  const t = useT();
+  const branchMetaMap = useMemo(() => resolveBranchMeta(t), [t]);
   const [activeSubTab, setActiveSubTab] = useState<'TRAINING_CAMP' | 'GYM'>('TRAINING_CAMP');
   const activeBranch: TrainingCenterBranch =
     activeSubTab === 'GYM' ? 'GYM' : 'CAMP';
-  const meta = BRANCH_META[activeBranch];
+  const meta = branchMetaMap[activeBranch];
 
   const [data, setData] = useState<TrainingCenterData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -520,7 +609,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     type: 'UNLOCK_LEVEL',
     title: '',
     message: '',
-    confirmLabel: 'Konfirmasi',
+    confirmLabel: t('common.confirm'),
   });
 
   // Filter riwayat per slot
@@ -690,7 +779,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       branch: TrainingCenterBranch,
       slice: TrainingFacilityData
     ) => {
-      const bMeta = BRANCH_META[branch];
+      const bMeta = branchMetaMap[branch];
       for (const a of slice.assignments) {
         if (!map.has(a.playerId)) {
           const lvl = slice.levels.find((l) => l.id === a.levelId);
@@ -699,7 +788,11 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
             branchLabel: bMeta.label,
             shortBranchLabel: bMeta.shortLabel,
             assignment: a,
-            levelName: lvl?.name || `Level ${a.levelNumber}`,
+            levelName:
+              lvl?.name ||
+              t('trainingCenter.defaultLevelName', {
+                number: a.levelNumber,
+              }),
           });
         }
       }
@@ -708,7 +801,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     registerBranch('CAMP', campSlice);
     registerBranch('GYM', gymSlice);
     return map;
-  }, [data, campSlice, gymSlice]);
+  }, [branchMetaMap, data, campSlice, gymSlice, t]);
 
   // Ringkasan gabungan lintas Camp + Gym ("Perlu diterapkan hari ini")
   const combinedPending = useMemo(() => {
@@ -738,7 +831,11 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
             branch,
             assignment: a,
             progress,
-            levelName: lvl?.name || `Level ${a.levelNumber}`,
+            levelName:
+              lvl?.name ||
+              t('trainingCenter.defaultLevelName', {
+                number: a.levelNumber,
+              }),
           };
         })
         .filter((item) => item.progress.needsAction);
@@ -755,7 +852,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     ).length;
 
     return { camp, gym, all, totalPoints, totalCompletedNonAttr };
-  }, [data, campSlice, gymSlice]);
+  }, [data, campSlice, gymSlice, t]);
 
   // Derived values untuk cabang aktif
   const unlockedLevelIds = useMemo(() => {
@@ -822,7 +919,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           currentGameDate: cleanNewDate,
         },
       },
-      'Tanggal game diperbarui.'
+      t('trainingCenter.toast.gameDateUpdated')
     );
     if (!ok) return;
     onGameDateSynced?.(cleanNewDate);
@@ -848,7 +945,9 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         );
         if (res.generatedEvents.length > 0) {
           showTempSuccess(
-            `Tanggal game diperbarui. ${res.generatedEvents.length} kejadian baru masuk ke Kotak Masuk!`
+            t('trainingCenter.toast.gameDateUpdatedWithEvents', {
+              count: res.generatedEvents.length,
+            })
           );
         }
       } catch (engineErr) {
@@ -889,8 +988,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         },
       },
       nextVal
-        ? 'Aturan satu pemain per slot (Camp & Gym) diaktifkan.'
-        : 'Aturan satu pemain per slot dimatikan.'
+        ? t('trainingCenter.toast.onePlayerEnabled')
+        : t('trainingCenter.toast.onePlayerDisabled')
     );
   };
 
@@ -901,9 +1000,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (capDraft.trim() !== '') {
       const n = Number(capDraft.trim());
       if (isNaN(n) || n < 1 || !Number.isInteger(n)) {
-        setError(
-          'Batas nilai atribut harus berupa bilangan bulat minimal 1 atau dikosongkan.'
-        );
+        setError(t('trainingCenter.validation.attributeCapInvalid'));
         return;
       }
       parsedCap = n;
@@ -919,7 +1016,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           attributeCap: parsedCap,
         },
       },
-      'Pengaturan Training Center disimpan.'
+      t('trainingCenter.toast.settingsSaved')
     );
   };
 
@@ -927,7 +1024,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
   const openAddLevelModal = () => {
     setEditingLevel(null);
     const nextNum = (facility?.levels.length || 0) + 1;
-    setLevelNameInput(`Level ${nextNum}`);
+    setLevelNameInput(t('trainingCenter.defaultLevelName', { number: nextNum }));
     setLevelSlotCountInput('2');
     setLevelUnlockCostInput('100000');
     setLevelRecurringCostInput('');
@@ -955,19 +1052,19 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (!data || !facility) return;
     const cleanName = levelNameInput.trim();
     if (!cleanName) {
-      setLevelModalError('Nama level wajib diisi.');
+      setLevelModalError(t('trainingCenter.validation.levelNameRequired'));
       return;
     }
 
     const slotCount = Number(levelSlotCountInput);
     if (!Number.isInteger(slotCount) || slotCount < 1) {
-      setLevelModalError('Jumlah slot harus bilangan bulat minimal 1.');
+      setLevelModalError(t('trainingCenter.validation.slotCountInvalid'));
       return;
     }
 
     const unlockCost = Number(levelUnlockCostInput);
     if (isNaN(unlockCost) || unlockCost < 0) {
-      setLevelModalError('Biaya buka harus angka 0 atau lebih.');
+      setLevelModalError(t('trainingCenter.validation.unlockCostInvalid'));
       return;
     }
 
@@ -975,7 +1072,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (levelRecurringCostInput.trim() !== '') {
       const rc = Number(levelRecurringCostInput.trim());
       if (isNaN(rc) || rc < 0) {
-        setLevelModalError('Biaya berkala harus angka valid atau dikosongkan.');
+        setLevelModalError(t('trainingCenter.validation.recurringCostInvalid'));
         return;
       }
       recurringCost = rc;
@@ -987,7 +1084,10 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         .reduce((max, a) => Math.max(max, a.slotIndex), 0);
       if (slotCount < maxOccupiedSlot) {
         setLevelModalError(
-          `Slot #${maxOccupiedSlot} sedang terisi pemain. Cabut pemain di slot tersebut sebelum mengurangi jumlah slot menjadi ${slotCount}.`
+          t('trainingCenter.validation.slotDecreaseBlocked', {
+            slot: maxOccupiedSlot,
+            count: slotCount,
+          })
         );
         return;
       }
@@ -1009,7 +1109,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       setIsLevelModalOpen(false);
       persistData(
         withFacilitySlice(data, activeBranch, { levels: nextLevels }),
-        `Level "${cleanName}" diperbarui.`
+        t('trainingCenter.toast.levelUpdated', { name: cleanName })
       );
     } else {
       const newLevel: TrainingCampLevel = {
@@ -1028,7 +1128,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         withFacilitySlice(data, activeBranch, {
           levels: [...facility.levels, newLevel],
         }),
-        `Level "${cleanName}" ditambahkan.`
+        t('trainingCenter.toast.levelAdded', { name: cleanName })
       );
     }
   };
@@ -1066,7 +1166,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     const targetLvl = facility.levels[targetIndex];
     if (unlockedLevelIds.has(currentLvl.id) !== unlockedLevelIds.has(targetLvl.id)) {
       setError(
-        'Level yang sudah terbuka dan yang masih terkunci tidak dapat ditukar urutannya.'
+        t('trainingCenter.error.levelOrderLocked')
       );
       return;
     }
@@ -1096,7 +1196,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         assignments: nextAssignments,
         levelUnlockHistory: nextUnlockHistory,
       }),
-      `Urutan "${currentLvl.name}" dipindahkan.`
+      t('trainingCenter.toast.levelMoved', { name: currentLvl.name })
     );
   };
 
@@ -1104,7 +1204,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (!facility) return;
     if (unlockedLevelIds.has(lvl.id)) {
       setError(
-        `Level "${lvl.name}" sudah dibuka. Batalkan pembukaan level terlebih dahulu jika ingin menghapusnya.`
+        t('trainingCenter.error.levelAlreadyUnlocked', { name: lvl.name })
       );
       return;
     }
@@ -1112,9 +1212,14 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       isOpen: true,
       type: 'DELETE_LEVEL',
       targetLevel: lvl,
-      title: `Hapus Level ${meta.label}`,
-      message: `Hapus "${lvl.name}" (${lvl.slotCount} slot)?`,
-      confirmLabel: 'Hapus Level',
+      title: t('trainingCenter.confirm.deleteLevelTitle', {
+        branch: meta.label,
+      }),
+      message: t('trainingCenter.confirm.deleteLevelMessage', {
+        name: lvl.name,
+        slots: lvl.slotCount,
+      }),
+      confirmLabel: t('trainingCenter.confirm.deleteLevelConfirm'),
       isDestructive: true,
     });
   };
@@ -1122,22 +1227,24 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
   const requestApplyPreset = (presetType: 'PRESET_BIG' | 'PRESET_SMALL') => {
     if (!facility) return;
     if (facility.assignments.length > 0) {
-      setError(
-        'Masih ada pemain yang terpasang di slot aktif. Cabut semua pemain terlebih dahulu sebelum mengganti preset level.'
-      );
+      setError(t('trainingCenter.error.presetPlayersAssigned'));
       return;
     }
     const label =
-      presetType === 'PRESET_BIG' ? 'Tim besar (4 slot)' : 'Tim kecil (10 slot)';
+      presetType === 'PRESET_BIG'
+        ? t('trainingCenter.preset.big')
+        : t('trainingCenter.preset.small');
     setConfirmState({
       isOpen: true,
       type: presetType,
-      title: `Terapkan Preset ${label}`,
+      title: t('trainingCenter.confirm.applyPresetTitle', { preset: label }),
       message:
         facility.levelUnlockHistory.length > 0
-          ? `Daftar level akan diganti ke preset "${label}" dan seluruh level dimulai dalam keadaan terkunci (riwayat pembukaan level direset). Lanjutkan?`
-          : `Daftar level akan diatur ke preset "${label}". Anda tetap bisa mengeditnya sesudah ini.`,
-      confirmLabel: 'Terapkan Preset',
+          ? t('trainingCenter.confirm.applyPresetResetMessage', {
+              preset: label,
+            })
+          : t('trainingCenter.confirm.applyPresetMessage', { preset: label }),
+      confirmLabel: t('trainingCenter.confirm.applyPresetConfirm'),
       isDestructive: facility.levelUnlockHistory.length > 0,
     });
   };
@@ -1149,12 +1256,18 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       isOpen: true,
       type: 'UNLOCK_LEVEL',
       targetLevel: lvl,
-      title: `Buka ${lvl.name} (${meta.label})`,
-      message: `Buka ${lvl.name} (${lvl.slotCount} slot) dengan biaya ${formatTrainingCurrency(
-        lvl.unlockCost,
-        currency
-      )} pada tanggal game ${data.settings.currentGameDate} (Musim ${currentSeason.seasonYear})?`,
-      confirmLabel: 'Buka Level',
+      title: t('trainingCenter.confirm.unlockTitle', {
+        name: lvl.name,
+        branch: meta.label,
+      }),
+      message: t('trainingCenter.confirm.unlockMessage', {
+        name: lvl.name,
+        slots: lvl.slotCount,
+        cost: formatTrainingCurrency(lvl.unlockCost, currency),
+        date: data.settings.currentGameDate,
+        season: currentSeason.seasonYear,
+      }),
+      confirmLabel: t('trainingCenter.confirm.unlockConfirm'),
       isDestructive: false,
     });
   };
@@ -1163,19 +1276,25 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (!data || !lastUnlockedRecord) return;
     if (!canCancelLastUnlock) {
       setError(
-        `Semua slot pada ${lastUnlockedRecord.levelName} harus kosong sebelum pembukaan level ini bisa dibatalkan.`
+        t('trainingCenter.error.cancelUnlockSlotsNotEmpty', {
+          level: lastUnlockedRecord.levelName,
+        })
       );
       return;
     }
     setConfirmState({
       isOpen: true,
       type: 'CANCEL_LAST_UNLOCK',
-      title: 'Batalkan Pembukaan Level Terakhir',
-      message: `Batalkan pembukaan "${lastUnlockedRecord.levelName}" dan hapus catatan pengeluaran sebesar ${formatTrainingCurrency(
-        lastUnlockedRecord.costPaid,
-        data.settings.currency
-      )} dari riwayat ${meta.label}?`,
-      confirmLabel: 'Batalkan Pembukaan',
+      title: t('trainingCenter.confirm.cancelLastUnlockTitle'),
+      message: t('trainingCenter.confirm.cancelLastUnlockMessage', {
+        name: lastUnlockedRecord.levelName,
+        cost: formatTrainingCurrency(
+          lastUnlockedRecord.costPaid,
+          data.settings.currency
+        ),
+        branch: meta.label,
+      }),
+      confirmLabel: t('trainingCenter.confirm.cancelLastUnlockConfirm'),
       isDestructive: true,
     });
   };
@@ -1201,13 +1320,13 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (!data || !facility) return;
     const cleanName = attrNameInput.trim();
     if (!cleanName) {
-      setAttrFormError('Nama atribut wajib diisi.');
+      setAttrFormError(t('trainingCenter.validation.attributeNameRequired'));
       return;
     }
 
     const months = Number(attrMonthsInput);
     if (!Number.isInteger(months) || months < 1) {
-      setAttrFormError('Kecepatan N bulan harus bilangan bulat minimal 1.');
+      setAttrFormError(t('trainingCenter.validation.monthsPerPointInvalid'));
       return;
     }
 
@@ -1217,7 +1336,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         (!editingAttr || a.id !== editingAttr.id)
     );
     if (duplicate) {
-      setAttrFormError(`Atribut "${cleanName}" sudah ada di katalog ${meta.label}.`);
+      setAttrFormError(
+        t('trainingCenter.error.attributeDuplicate', {
+          name: cleanName,
+          branch: meta.label,
+        })
+      );
       return;
     }
 
@@ -1232,7 +1356,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       resetAttrForm();
       persistData(
         withFacilitySlice(data, activeBranch, { attributeCatalog: nextCatalog }),
-        `Atribut "${cleanName}" diperbarui.`
+        t('trainingCenter.toast.attributeUpdated', { name: cleanName })
       );
     } else {
       const newAttr: TrainingCampAttributeItem = {
@@ -1248,7 +1372,10 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         withFacilitySlice(data, activeBranch, {
           attributeCatalog: [...facility.attributeCatalog, newAttr],
         }),
-        `Atribut "${cleanName}" ditambahkan ke katalog ${meta.label}.`
+        t('trainingCenter.toast.attributeAdded', {
+          name: cleanName,
+          branch: meta.label,
+        })
       );
     }
   };
@@ -1259,7 +1386,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (editingAttr?.id === attrId) resetAttrForm();
     persistData(
       withFacilitySlice(data, activeBranch, { attributeCatalog: nextCatalog }),
-      'Atribut dihapus dari katalog.'
+      t('trainingCenter.toast.attributeDeleted')
     );
   };
 
@@ -1433,7 +1560,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
   const validateSlotForm = (): ValidatedSlotFormPayload | null => {
     if (!facility) return null;
     if (!startDateInput) {
-      setAssignModalError('Tanggal mulai wajib diisi.');
+      setAssignModalError(t('trainingCenter.validation.startDateRequired'));
       return null;
     }
 
@@ -1452,7 +1579,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (effectiveType === 'ATTRIBUTE') {
       const n = Number(slotMonthsPerPointInput);
       if (!Number.isInteger(n) || n < 1) {
-        setAssignModalError('Kecepatan N bulan harus bilangan bulat minimal 1.');
+        setAssignModalError(t('trainingCenter.validation.monthsPerPointInvalid'));
         return null;
       }
       monthsPerPoint = n;
@@ -1462,14 +1589,18 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           (a) => a.id === selectedCatalogAttrId
         );
         if (!cat) {
-          setAssignModalError('Pilih atribut dari katalog.');
+          setAssignModalError(
+            t('trainingCenter.validation.catalogAttributeRequired')
+          );
           return null;
         }
         trainingName = cat.name;
       } else {
         trainingName = customAttrName.trim();
         if (!trainingName) {
-          setAssignModalError('Masukkan nama atribut.');
+          setAssignModalError(
+            t('trainingCenter.validation.attributeNameInputRequired')
+          );
           return null;
         }
         if (saveCustomAttrToCatalog) {
@@ -1494,7 +1625,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       const parsedInit = Number(initialAttrValueInput);
       if (!Number.isInteger(parsedInit) || parsedInit < 0) {
         setAssignModalError(
-          'Nilai atribut sekarang harus berupa bilangan bulat 0 atau lebih.'
+          t('trainingCenter.validation.initialValueInvalid')
         );
         return null;
       }
@@ -1502,24 +1633,24 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     } else if (effectiveType === 'POSITION') {
       trainingName = positionInput.trim().toUpperCase();
       if (!trainingName) {
-        setAssignModalError('Pilih atau ketik posisi target.');
+        setAssignModalError(t('trainingCenter.validation.positionRequired'));
         return null;
       }
       const dur = Number(durationMonthsInput);
       if (!Number.isInteger(dur) || dur < 1) {
-        setAssignModalError('Lama latihan (bulan) harus bilangan bulat minimal 1.');
+        setAssignModalError(t('trainingCenter.validation.durationInvalid'));
         return null;
       }
       durationMonths = dur;
     } else {
       trainingName = otherTrainingNameInput.trim();
       if (!trainingName) {
-        setAssignModalError('Masukkan nama latihan.');
+        setAssignModalError(t('trainingCenter.validation.trainingNameRequired'));
         return null;
       }
       const dur = Number(durationMonthsInput);
       if (!Number.isInteger(dur) || dur < 1) {
-        setAssignModalError('Lama latihan (bulan) harus bilangan bulat minimal 1.');
+        setAssignModalError(t('trainingCenter.validation.durationInvalid'));
         return null;
       }
       durationMonths = dur;
@@ -1547,7 +1678,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       : players.find((p) => p.id === selectedPlayerId);
 
     if (!editingAssignment && !existingPlayer) {
-      setAssignModalError('Pilih pemain terlebih dahulu.');
+      setAssignModalError(t('trainingCenter.validation.playerRequired'));
       return;
     }
 
@@ -1558,7 +1689,11 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       activePlayerConflict
     ) {
       setAssignModalError(
-        `Pemain sudah ada di ${activePlayerConflict.branchLabel}, ${activePlayerConflict.levelName}, Slot ${activePlayerConflict.assignment.slotIndex}. Gunakan tombol "Pindahkan ke sini" atau matikan aturan "Satu pemain hanya boleh di satu slot".`
+        t('trainingCenter.error.playerConflict', {
+          branch: activePlayerConflict.branchLabel,
+          level: activePlayerConflict.levelName,
+          slot: activePlayerConflict.assignment.slotIndex,
+        })
       );
       return;
     }
@@ -1566,7 +1701,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     const validated = validateSlotForm();
     if (!validated) return;
 
-    const targetName = `${assignTarget.level.name} Slot #${assignTarget.slotIndex}`;
+    const targetLevelName = assignTarget.level.name;
 
     if (editingAssignment) {
       const updatedAssignment: TrainingCampAssignment = {
@@ -1590,8 +1725,15 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           assignments: nextAssignments,
         }),
         validated.catalogAddedName
-          ? `Slot ${targetName} diperbarui & "${validated.catalogAddedName}" disimpan ke katalog.`
-          : `Latihan di ${targetName} berhasil diperbarui.`
+          ? t('trainingCenter.toast.slotUpdatedCatalogAdded', {
+              level: targetLevelName,
+              slot: assignTarget.slotIndex,
+              attribute: validated.catalogAddedName,
+            })
+          : t('trainingCenter.toast.slotUpdated', {
+              level: targetLevelName,
+              slot: assignTarget.slotIndex,
+            })
       );
       return;
     }
@@ -1628,8 +1770,17 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         assignments: [...facility.assignments, newAssignment],
       }),
       validated.catalogAddedName
-        ? `${existingPlayer.name} dipasang ke ${targetName} & "${validated.catalogAddedName}" disimpan ke katalog.`
-        : `${existingPlayer.name} dipasang ke ${targetName}.`
+        ? t('trainingCenter.toast.playerAssignedCatalogAdded', {
+            player: existingPlayer.name,
+            level: targetLevelName,
+            slot: assignTarget.slotIndex,
+            attribute: validated.catalogAddedName,
+          })
+        : t('trainingCenter.toast.playerAssigned', {
+            player: existingPlayer.name,
+            level: targetLevelName,
+            slot: assignTarget.slotIndex,
+          })
     );
   };
 
@@ -1637,14 +1788,22 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (!data || !assignTarget || !activePlayerConflict) return;
     const player = players.find((p) => p.id === selectedPlayerId);
     if (!player) {
-      setAssignModalError('Pilih pemain terlebih dahulu.');
+      setAssignModalError(t('trainingCenter.validation.playerRequired'));
       return;
     }
     const validated = validateSlotForm();
     if (!validated) return;
 
-    const oldLoc = `${activePlayerConflict.branchLabel}, ${activePlayerConflict.levelName}, Slot ${activePlayerConflict.assignment.slotIndex}`;
-    const newLoc = `${meta.label}, ${assignTarget.level.name}, Slot ${assignTarget.slotIndex}`;
+    const oldLoc = t('trainingCenter.location', {
+      branch: activePlayerConflict.branchLabel,
+      level: activePlayerConflict.levelName,
+      slot: activePlayerConflict.assignment.slotIndex,
+    });
+    const newLoc = t('trainingCenter.location', {
+      branch: meta.label,
+      level: assignTarget.level.name,
+      slot: assignTarget.slotIndex,
+    });
 
     setConfirmState({
       isOpen: true,
@@ -1656,9 +1815,13 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         targetSlotIndex: assignTarget.slotIndex,
         validatedForm: validated,
       },
-      title: `Pindahkan ${player.name}`,
-      message: `Cabut ${player.name} dari ${oldLoc} dan pindahkan ke ${newLoc}? Tambahan/progres yang sudah jatuh tempo di slot lama akan tetap tercatat ke riwayat.`,
-      confirmLabel: 'Pindahkan ke sini',
+      title: t('trainingCenter.confirm.moveTitle', { player: player.name }),
+      message: t('trainingCenter.confirm.moveMessage', {
+        player: player.name,
+        from: oldLoc,
+        to: newLoc,
+      }),
+      confirmLabel: t('trainingCenter.confirm.moveConfirm'),
       isDestructive: false,
     });
   };
@@ -1675,7 +1838,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     );
     persistData(
       withFacilitySlice(data, branch, { assignments: nextAssignments }),
-      'Peningkatan atribut ditandai sudah diterapkan di game.'
+      t('trainingCenter.toast.attributeAppliedMarked')
     );
   };
 
@@ -1692,8 +1855,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     persistData(
       withFacilitySlice(data, branch, { assignments: nextAssignments }),
       nextVal
-        ? 'Latihan ditandai sudah diterapkan di game.'
-        : 'Status diterapkan di game dibatalkan.'
+        ? t('trainingCenter.toast.trainingAppliedMarked')
+        : t('trainingCenter.toast.appliedStatusCancelled')
     );
   };
 
@@ -1709,26 +1872,52 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     let pendingNote = '';
 
     if (progress.trainingType === 'ATTRIBUTE') {
-      detailSummary = `${progress.monthsElapsed} bulan, total +${progress.effectiveTotalDue} ${assignment.attributeName}, nilai akhir ${progress.estimatedCurrentValue}`;
+      detailSummary = t('trainingCenter.confirm.removeDetailAttribute', {
+        months: progress.monthsElapsed,
+        due: progress.effectiveTotalDue,
+        attribute: assignment.attributeName,
+        value: progress.estimatedCurrentValue,
+      });
       pendingNote =
         progress.pendingToApply > 0
-          ? ` Masih ada +${progress.pendingToApply} pada ${assignment.attributeName} yang belum ditandai diterapkan di game.`
+          ? t('trainingCenter.confirm.removePendingAttributeNote', {
+              pending: progress.pendingToApply,
+              attribute: assignment.attributeName,
+            })
           : '';
     } else if (progress.trainingType === 'POSITION') {
       const statusTxt = progress.isCompleted
-        ? `selesai — bisa bermain sebagai ${assignment.attributeName}`
-        : `progres ${progress.monthsElapsed}/${progress.targetDurationMonths} bulan`;
-      detailSummary = `Posisi ${assignment.attributeName}, ${statusTxt}`;
+        ? t('trainingCenter.removeStatus.positionComplete', {
+            attribute: assignment.attributeName,
+          })
+        : t('trainingCenter.removeStatus.progress', {
+            elapsed: progress.monthsElapsed,
+            target: progress.targetDurationMonths,
+          });
+      detailSummary = t('trainingCenter.confirm.removeDetailPosition', {
+        attribute: assignment.attributeName,
+        status: statusTxt,
+      });
       pendingNote = progress.needsAction
-        ? ` Latihan posisi ${assignment.attributeName} sudah selesai tetapi belum ditandai diterapkan di game.`
+        ? t('trainingCenter.confirm.removePendingPositionNote', {
+            attribute: assignment.attributeName,
+          })
         : '';
     } else {
       const statusTxt = progress.isCompleted
-        ? 'selesai'
-        : `progres ${progress.monthsElapsed}/${progress.targetDurationMonths} bulan`;
-      detailSummary = `${assignment.attributeName}, ${statusTxt}`;
+        ? t('trainingCenter.removeStatus.complete')
+        : t('trainingCenter.removeStatus.progress', {
+            elapsed: progress.monthsElapsed,
+            target: progress.targetDurationMonths,
+          });
+      detailSummary = t('trainingCenter.confirm.removeDetailOther', {
+        attribute: assignment.attributeName,
+        status: statusTxt,
+      });
       pendingNote = progress.needsAction
-        ? ` Latihan "${assignment.attributeName}" sudah selesai tetapi belum ditandai diterapkan di game.`
+        ? t('trainingCenter.confirm.removePendingOtherNote', {
+            attribute: assignment.attributeName,
+          })
         : '';
     }
 
@@ -1736,9 +1925,15 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       isOpen: true,
       type: 'REMOVE_PLAYER',
       targetAssignment: assignment,
-      title: `Cabut ${assignment.playerName}`,
-      message: `Cabut ${assignment.playerName} dari slot ini? Riwayat latihan (${detailSummary}) akan tetap tersimpan di Riwayat Per Slot.${pendingNote}`,
-      confirmLabel: 'Cabut Pemain',
+      title: t('trainingCenter.confirm.removeTitle', {
+        player: assignment.playerName,
+      }),
+      message: t('trainingCenter.confirm.removeMessage', {
+        player: assignment.playerName,
+        detail: detailSummary,
+        pending: pendingNote,
+      }),
+      confirmLabel: t('trainingCenter.confirm.removeConfirm'),
       isDestructive: true,
     });
   };
@@ -1746,17 +1941,18 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
   const handleCopyPendingList = async () => {
     if (!data || !facility || pendingItems.length === 0) return;
     const lines = pendingItems.map(({ assignment, progress }) =>
-      formatPendingCopyLine(assignment, progress, facility.levels)
+      formatPendingCopyLine(t, assignment, progress, facility.levels)
     );
-    const text = `${meta.label} — Perlu Diterapkan (${data.settings.currentGameDate}):\n${lines.join(
-      '\n'
-    )}`;
+    const text = `${t('trainingCenter.copy.pendingHeader', {
+      branch: meta.label,
+      date: data.settings.currentGameDate,
+    })}\n${lines.join('\n')}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedPending(true);
       setTimeout(() => setCopiedPending(false), 2500);
     } catch {
-      setError('Gagal menyalin ke clipboard browser.');
+      setError(t('trainingCenter.toast.copyFailed'));
     }
   };
 
@@ -1766,27 +1962,36 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
 
     if (combinedPending.camp.length > 0) {
       const campLines = combinedPending.camp.map(({ assignment, progress }) =>
-        formatPendingCopyLine(assignment, progress, campSlice.levels)
+        formatPendingCopyLine(t, assignment, progress, campSlice.levels)
       );
-      sections.push(`Camp:\n${campLines.join('\n')}`);
+      sections.push(
+        t('trainingCenter.copy.campSection', {
+          body: campLines.join('\n'),
+        })
+      );
     }
 
     if (combinedPending.gym.length > 0) {
       const gymLines = combinedPending.gym.map(({ assignment, progress }) =>
-        formatPendingCopyLine(assignment, progress, gymSlice.levels)
+        formatPendingCopyLine(t, assignment, progress, gymSlice.levels)
       );
-      sections.push(`Gym:\n${gymLines.join('\n')}`);
+      sections.push(
+        t('trainingCenter.copy.gymSection', {
+          body: gymLines.join('\n'),
+        })
+      );
     }
 
-    const text = `Training Center — Perlu Diterapkan Hari Ini (${data.settings.currentGameDate}):\n\n${sections.join(
-      '\n\n'
-    )}`;
+    const text = t('trainingCenter.copy.combinedHeader', {
+      date: data.settings.currentGameDate,
+      sections: sections.join('\n\n'),
+    });
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCombined(true);
       setTimeout(() => setCopiedCombined(false), 2500);
     } catch {
-      setError('Gagal menyalin ke clipboard browser.');
+      setError(t('trainingCenter.toast.copyFailed'));
     }
   };
 
@@ -1813,7 +2018,10 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         withFacilitySlice(data, activeBranch, {
           levelUnlockHistory: [...facility.levelUnlockHistory, newRec],
         }),
-        `${lvl.name} (${meta.label}) berhasil dibuka.`
+        t('trainingCenter.toast.levelUnlocked', {
+          name: lvl.name,
+          branch: meta.label,
+        })
       );
       return;
     }
@@ -1824,7 +2032,9 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         withFacilitySlice(data, activeBranch, {
           levelUnlockHistory: nextHistory,
         }),
-        `Pembukaan ${lastUnlockedRecord.levelName} dibatalkan.`
+        t('trainingCenter.toast.lastUnlockCancelled', {
+          name: lastUnlockedRecord.levelName,
+        })
       );
       return;
     }
@@ -1832,6 +2042,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     if (confirmState.type === 'REMOVE_PLAYER' && confirmState.targetAssignment) {
       const a = confirmState.targetAssignment;
       const historyRec = buildSlotHistoryRecord(
+        t,
         a,
         facility.levels,
         data.settings.currentGameDate,
@@ -1845,7 +2056,10 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           assignments: nextAssignments,
           slotHistory: [historyRec, ...facility.slotHistory],
         }),
-        `${a.playerName} dicabut dan dicatat ke riwayat ${meta.label}.`
+        t('trainingCenter.toast.playerRemoved', {
+          player: a.playerName,
+          branch: meta.label,
+        })
       );
       return;
     }
@@ -1860,10 +2074,11 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       } = confirmState.movePayload;
 
       const sourceBranch = sourceConflict.branch;
-      const sourceMeta = BRANCH_META[sourceBranch];
+      const sourceMeta = branchMetaMap[sourceBranch];
       const sourceSlice = getFacilitySlice(data, sourceBranch);
 
       const historyRec = buildSlotHistoryRecord(
+        t,
         sourceConflict.assignment,
         sourceSlice.levels,
         data.settings.currentGameDate,
@@ -1922,7 +2137,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       setEditingAssignment(null);
       persistData(
         updatedData,
-        `${player.name} dipindahkan ke ${meta.label}, ${targetLevel.name} Slot #${targetSlotIndex}.`
+        t('trainingCenter.toast.playerMoved', {
+          player: player.name,
+          branch: meta.label,
+          level: targetLevel.name,
+          slot: targetSlotIndex,
+        })
       );
       return;
     }
@@ -1947,7 +2167,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           assignments: nextAssignments,
           levelUnlockHistory: nextUnlockHistory,
         }),
-        'Level berhasil dihapus.'
+        t('trainingCenter.toast.levelDeleted')
       );
       return;
     }
@@ -1966,8 +2186,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           levelUnlockHistory: [],
         }),
         confirmState.type === 'PRESET_BIG'
-          ? 'Preset Tim besar (4 slot) diterapkan.'
-          : 'Preset Tim kecil (10 slot) diterapkan.'
+          ? t('trainingCenter.preset.bigApplied')
+          : t('trainingCenter.preset.smallApplied')
       );
       return;
     }
@@ -1979,7 +2199,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       resetAttrForm();
       persistData(
         withFacilitySlice(data, activeBranch, { attributeCatalog: defaults }),
-        `Katalog atribut dikembalikan ke bawaan ${meta.label}.`
+        t('trainingCenter.toast.catalogReset', { branch: meta.label })
       );
     }
   };
@@ -2000,9 +2220,9 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.position.toLowerCase().includes(q) ||
-        getCategoryLabel(p.category).toLowerCase().includes(q)
+        getCategoryLabel(t, p.category).toLowerCase().includes(q)
     );
-  }, [players, playerSearch]);
+  }, [players, playerSearch, t]);
 
   const filteredSlotHistory = useMemo(() => {
     if (!facility) return [];
@@ -2010,21 +2230,23 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
     return facility.slotHistory.filter((h) => h.levelId === historyLevelFilter);
   }, [facility, historyLevelFilter]);
 
-  const levelCols = useColumnVisibility('tc_levels', LEVEL_HISTORY_COLUMNS);
-  const slotCols = useColumnVisibility('tc_slots', SLOT_HISTORY_COLUMNS);
+  const levelHistoryColumns = useMemo(() => getLevelHistoryColumns(t), [t]);
+  const slotHistoryColumns = useMemo(() => getSlotHistoryColumns(t), [t]);
+  const levelCols = useColumnVisibility('tc_levels', levelHistoryColumns);
+  const slotCols = useColumnVisibility('tc_slots', slotHistoryColumns);
   const { density: tcDensity, setDensity: setTcDensity, isCompact: isTcCompact } =
     useTableDensity('training_center');
 
   if (loading) {
-    return <WorkspaceSkeleton label="Memuat Training Center..." />;
+    return <WorkspaceSkeleton label={t('trainingCenter.loading.loading')} />;
   }
 
   if (!data || !facility) {
     return (
       <AppEmptyState
         icon={<AlertCircle className="w-6 h-6 text-rose-500" />}
-        title="Gagal Memuat Training Center"
-        description={error || 'Data Training Center tidak dapat dimuat.'}
+        title={t('trainingCenter.loading.errorTitle')}
+        description={error || t('trainingCenter.loading.errorDescription')}
       />
     );
   }
@@ -2038,9 +2260,14 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       <PageHeroBand
         moduleGroup="facilities"
         icon={activeBranch === 'GYM' ? <Zap className="w-5 h-5" /> : <Dumbbell className="w-5 h-5" />}
-        eyebrow={`${currentSave.club} • ${meta.label}`}
-        title="Training Center"
-        subtitle={`Pantau pembukaan fasilitas Training Camp & Gym, pemasangan pemain per slot, dan peningkatan tiap tanggal 1 per save (${currentSave.club}).`}
+        eyebrow={t('trainingCenter.hero.eyebrow', {
+          club: currentSave.club,
+          branch: meta.label,
+        })}
+        title={t('trainingCenter.hero.title')}
+        subtitle={t('trainingCenter.hero.subtitle', {
+          club: currentSave.club,
+        })}
         actions={
           <div className="flex items-center gap-1.5 bg-[var(--app-surface-2)] p-1 rounded-xl border border-[var(--app-border)]">
             <button
@@ -2053,7 +2280,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               }`}
             >
               <Target className="w-3.5 h-3.5" />
-              <span>Training Camp</span>
+              <span>{t('trainingCenter.branch.trainingCamp')}</span>
               {combinedPending.camp.length > 0 && (
                 <span
                   className={`text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums ${
@@ -2076,7 +2303,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               }`}
             >
               <Zap className="w-3.5 h-3.5" />
-              <span>Gym</span>
+              <span>{t('trainingCenter.branch.gym')}</span>
               {combinedPending.gym.length > 0 && (
                 <span
                   className={`text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums ${
@@ -2093,33 +2320,58 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         }
         stats={[
           {
-            label: `Pengeluaran (${meta.shortLabel})`,
+            label: t('trainingCenter.stats.spent', { branch: meta.shortLabel }),
             value: formatTrainingCurrency(totalSpent, currency),
             numericValue: totalSpent,
             formatValue: (v) => formatTrainingCurrency(v, currency),
-            hint: `Dari ${facility.levelUnlockHistory.length} level terbuka`,
+            hint: t('trainingCenter.stats.spentHint', {
+              count: facility.levelUnlockHistory.length,
+            }),
             icon: <Coins className="w-4 h-4" />,
             tone: 'accent',
           },
           {
-            label: `Level & Slot (${meta.shortLabel})`,
-            value: `${unlockedLevelIds.size}/${facility.levels.length} lvl • ${facility.assignments.length}/${totalOpenSlots} slot`,
-            hint: `${Math.max(0, totalOpenSlots - facility.assignments.length)} slot terbuka masih kosong`,
+            label: t('trainingCenter.stats.levelSlots', {
+              branch: meta.shortLabel,
+            }),
+            value: t('trainingCenter.stats.levelSlotsValue', {
+              unlocked: unlockedLevelIds.size,
+              levels: facility.levels.length,
+              assigned: facility.assignments.length,
+              open: totalOpenSlots,
+            }),
+            hint: t('trainingCenter.stats.emptySlotsHint', {
+              count: Math.max(0, totalOpenSlots - facility.assignments.length),
+            }),
             icon: <Users className="w-4 h-4" />,
           },
           {
-            label: `Perlu Diterapkan (${meta.shortLabel})`,
-            value: `${pendingItems.length} slot`,
+            label: t('trainingCenter.stats.pending', {
+              branch: meta.shortLabel,
+            }),
+            value: t('trainingCenter.stats.pendingValue', {
+              count: pendingItems.length,
+            }),
             numericValue: pendingItems.length,
-            formatValue: (v) => `${Math.round(v)} slot`,
+            formatValue: (v) =>
+              t('trainingCenter.stats.pendingValue', {
+                count: Math.round(v),
+              }),
             hint:
               totalPendingPoints > 0 && pendingNonAttributeCount > 0
-                ? `+${totalPendingPoints} poin • ${pendingNonAttributeCount} selesai`
+                ? t('trainingCenter.stats.pendingHintBoth', {
+                    points: totalPendingPoints,
+                    count: pendingNonAttributeCount,
+                  })
                 : totalPendingPoints > 0
-                ? `+${totalPendingPoints} poin jatuh tempo`
+                ? t('trainingCenter.stats.pendingHintPoints', {
+                    points: totalPendingPoints,
+                  })
                 : pendingNonAttributeCount > 0
-                ? `${pendingNonAttributeCount} latihan selesai`
-                : 'Semua sudah diterapkan',
+                ? t('trainingCenter.stats.pendingHintCompleted', {
+                    count: pendingNonAttributeCount,
+                  })
+                : t('trainingCenter.stats.pendingHintNone'),
             icon: <Sparkles className="w-4 h-4" />,
             tone: pendingItems.length > 0 ? 'warning' : 'success',
           },
@@ -2127,7 +2379,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         belowStats={
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span className="text-xs text-[var(--app-text-muted)]">
-              Tanggal game:{' '}
+              {t('trainingCenter.settings.gameDateLabel')}:{' '}
               <strong className="text-[var(--app-text)] tabular-nums">
                 {data.settings.currentGameDate}
               </strong>
@@ -2142,12 +2394,20 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               {copiedPending ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Daftar {meta.shortLabel} disalin!</span>
+                  <span>
+                    {t('trainingCenter.copy.pendingCopied', {
+                      branch: meta.shortLabel,
+                    })}
+                  </span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5" />
-                  <span>Salin daftar ({meta.shortLabel})</span>
+                  <span>
+                    {t('trainingCenter.copy.copyPendingList', {
+                      branch: meta.shortLabel,
+                    })}
+                  </span>
                 </>
               )}
             </AppButton>
@@ -2164,7 +2424,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
             <button
               type="button"
               onClick={() => setError(null)}
-              aria-label="Tutup pesan error"
+              aria-label={t('trainingCenter.aria.closeError')}
               className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center rounded-lg hover:bg-black/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -2188,7 +2448,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
 
       <div key={activeSubTab} className="space-y-6 app-page-enter">
 
-      {/* Ringkasan Gabungan: Perlu diterapkan hari ini (Training Camp + Gym) */}
+      {/* Combined Summary: Needs applying today (Training Camp + Gym) */}
       <section className={`${APP_CARD_CLS} p-4 sm:p-5 space-y-3`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
@@ -2198,7 +2458,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-bold text-[var(--app-text)]">
-                  Perlu diterapkan hari ini
+                  {t('trainingCenter.pendingSection.title')}
                 </h2>
                 <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
                   ({data.settings.currentGameDate})
@@ -2206,27 +2466,40 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               </div>
               <div className="flex flex-wrap items-center gap-2 mt-1 text-xs">
                 <span className="font-bold text-[var(--app-text)] tabular-nums">
-                  {combinedPending.all.length} slot
+                  {t('trainingCenter.stats.pendingValue', {
+                    count: combinedPending.all.length,
+                  })}
                 </span>
                 <span className="text-amber-700 dark:text-amber-300 font-semibold tabular-nums">
                   {combinedPending.totalPoints > 0 &&
                   combinedPending.totalCompletedNonAttr > 0
-                    ? `(+${combinedPending.totalPoints} poin, ${combinedPending.totalCompletedNonAttr} selesai)`
+                    ? t('trainingCenter.pendingSection.summaryBoth', {
+                        points: combinedPending.totalPoints,
+                        count: combinedPending.totalCompletedNonAttr,
+                      })
                     : combinedPending.totalPoints > 0
-                    ? `(+${combinedPending.totalPoints} poin)`
+                    ? t('trainingCenter.pendingSection.summaryPoints', {
+                        points: combinedPending.totalPoints,
+                      })
                     : combinedPending.totalCompletedNonAttr > 0
-                    ? `(${combinedPending.totalCompletedNonAttr} selesai)`
-                    : '(semua sudah diterapkan)'}
+                    ? t('trainingCenter.pendingSection.summaryCompleted', {
+                        count: combinedPending.totalCompletedNonAttr,
+                      })
+                    : t('trainingCenter.pendingSection.summaryNone')}
                 </span>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded border tabular-nums ${BRANCH_META.CAMP.badgeCls}`}
                 >
-                  Camp: {combinedPending.camp.length}
+                  {t('trainingCenter.pendingSection.campCount', {
+                    count: combinedPending.camp.length,
+                  })}
                 </span>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded border tabular-nums ${BRANCH_META.GYM.badgeCls}`}
                 >
-                  Gym: {combinedPending.gym.length}
+                  {t('trainingCenter.pendingSection.gymCount', {
+                    count: combinedPending.gym.length,
+                  })}
                 </span>
               </div>
             </div>
@@ -2242,12 +2515,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
             {copiedCombined ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Semua disalin!</span>
+                <span>{t('trainingCenter.copy.allCopied')}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                <span>Salin semua</span>
+                <span>{t('trainingCenter.copy.copyAll')}</span>
               </>
             )}
           </AppButton>
@@ -2256,7 +2529,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         {combinedPending.all.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
             {combinedPending.all.map(({ branch, assignment, progress, levelName }) => {
-              const bMeta = BRANCH_META[branch];
+              const bMeta = branchMetaMap[branch];
               return (
                 <div
                   key={`${branch}_${assignment.id}`}
@@ -2273,14 +2546,21 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                         {assignment.playerName}
                       </span>
                       <span className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                        • {levelName} #{assignment.slotIndex}
+                        {t('trainingCenter.pendingSection.slotRef', {
+                          level: levelName,
+                          slot: assignment.slotIndex,
+                        })}
                       </span>
                     </div>
                     <div className="text-xs text-amber-700 dark:text-amber-300 font-semibold mt-0.5 truncate tabular-nums">
                       {progress.trainingType === 'POSITION'
-                        ? `Selesai posisi ${assignment.attributeName}`
+                        ? t('trainingCenter.pendingSection.itemPositionDone', {
+                            attribute: assignment.attributeName,
+                          })
                         : progress.trainingType === 'OTHER'
-                        ? `Selesai: ${assignment.attributeName}`
+                        ? t('trainingCenter.pendingSection.itemOtherDone', {
+                            attribute: assignment.attributeName,
+                          })
                         : `${assignment.attributeName} +${progress.pendingToApply}`}
                     </div>
                   </div>
@@ -2297,10 +2577,10 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                           )
                         : handleToggleCompletionApplied(branch, assignment.id, true)
                     }
-                    title="Tandai sudah diterapkan di game"
+                    title={t('trainingCenter.pendingSection.markAppliedTitle')}
                   >
                     <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Terapkan</span>
+                    <span>{t('trainingCenter.pendingSection.apply')}</span>
                   </AppButton>
                 </div>
               );
@@ -2309,28 +2589,28 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         )}
       </section>
 
-      {/* Pengaturan Bersama Training Center */}
+      {/* Shared Training Center Settings */}
       <section className={`${APP_CARD_CLS} p-4 sm:p-5 space-y-4`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Settings className={`w-4 h-4 ${meta.accentIconCls}`} />
             <h2 className="text-sm font-bold text-[var(--app-text)]">
-              Pengaturan Training Center
+              {t('trainingCenter.settings.title')}
             </h2>
             {saving && (
               <Loader2 className={`w-3.5 h-3.5 animate-spin ${meta.accentIconCls}`} />
             )}
           </div>
           <span className="text-xs text-[var(--app-text-muted)]">
-            Berlaku bersama untuk Training Camp &amp; Gym • Tanggal game sinkron dengan header &amp; Mesin Kejadian
+            {t('trainingCenter.settings.subtitle')}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {/* Tanggal game sekarang */}
+          {/* Current game date */}
           <div className="bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-3.5">
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Tanggal game sekarang
+              {t('trainingCenter.settings.gameDateLabel')}
             </label>
             <div className="space-y-2">
               <DatePicker
@@ -2340,54 +2620,54 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 disabled={saving}
                 accent={activeBranch === 'GYM' ? 'cyan' : 'emerald'}
                 size="sm"
-                label="Tanggal game sekarang"
-                ariaLabel="Tanggal game sekarang"
+                label={t('trainingCenter.settings.gameDateLabel')}
+                ariaLabel={t('trainingCenter.settings.gameDateLabel')}
               />
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => handleAdvanceGameDateDays(1)}
-                  title="Majukan tanggal game +1 hari"
+                  title={t('trainingCenter.settings.advance1DayTitle')}
                   className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-xs font-semibold text-[var(--app-text)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
                 >
-                  +1 hari
+                  {t('trainingCenter.settings.advance1Day')}
                 </button>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => handleAdvanceGameDateDays(7)}
-                  title="Majukan tanggal game +7 hari"
+                  title={t('trainingCenter.settings.advance7DaysTitle')}
                   className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-xs font-semibold text-[var(--app-text)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
                 >
-                  +7 hari
+                  {t('trainingCenter.settings.advance7Days')}
                 </button>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={handleAdvanceGameDateOneMonth}
-                  title="Majukan tanggal game +1 bulan"
+                  title={t('trainingCenter.settings.advance1MonthTitle')}
                   className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-xs font-semibold text-[var(--app-text)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
                 >
-                  +1 bulan
+                  {t('trainingCenter.settings.advance1Month')}
                 </button>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={handleSetGameDateToday}
-                  title="Setel ke tanggal hari ini"
+                  title={t('trainingCenter.settings.setTodayTitle')}
                   className="min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-xs font-semibold text-[var(--app-text)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
                 >
-                  Hari ini
+                  {t('common.today')}
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Toggle Satu pemain hanya boleh di satu slot (Camp + Gym) */}
+          {/* Toggle One player per slot only (Camp + Gym) */}
           <div className="bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-3.5 flex flex-col justify-between gap-2">
             <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
-              Satu pemain hanya boleh di satu slot (Camp + Gym)
+              {t('trainingCenter.settings.onePlayerPerSlotLabel')}
             </span>
             <button
               type="button"
@@ -2398,7 +2678,11 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                   : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-muted)]'
               }`}
             >
-              <span>{data.settings.onePlayerPerSlot ? 'Aktif' : 'Nonaktif'}</span>
+              <span>
+                {data.settings.onePlayerPerSlot
+                  ? t('common.active')
+                  : t('common.inactive')}
+              </span>
               <span
                 className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
                   data.settings.onePlayerPerSlot
@@ -2414,14 +2698,14 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           {/* Mata uang */}
           <div className="bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-3.5 flex flex-col justify-between gap-2">
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)]">
-              Mata uang biaya level
+              {t('trainingCenter.settings.currencyLabel')}
             </label>
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={currencyDraft}
                 onChange={(e) => setCurrencyDraft(e.target.value)}
-                placeholder="€"
+                placeholder={t('trainingCenter.settings.currencyPlaceholder')}
                 maxLength={6}
                 className={APP_INPUT_CLS}
               />
@@ -2431,7 +2715,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 size="sm"
                 onClick={handleSaveCurrencyAndCap}
               >
-                Simpan
+                {t('common.save')}
               </AppButton>
             </div>
           </div>
@@ -2439,7 +2723,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           {/* Batas nilai atribut (opsional) */}
           <div className="bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-3.5 flex flex-col justify-between gap-2">
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)]">
-              Batas nilai atribut (opsional)
+              {t('trainingCenter.settings.attributeCapLabel')}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -2447,7 +2731,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 min={1}
                 value={capDraft}
                 onChange={(e) => setCapDraft(e.target.value)}
-                placeholder="Tanpa batas"
+                placeholder={t('trainingCenter.settings.attributeCapPlaceholder')}
                 className={APP_INPUT_CLS}
               />
               <AppButton
@@ -2456,7 +2740,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 size="sm"
                 onClick={handleSaveCurrencyAndCap}
               >
-                Simpan
+                {t('common.save')}
               </AppButton>
             </div>
           </div>
@@ -2479,7 +2763,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 size="sm"
                 onClick={() => requestApplyPreset('PRESET_BIG')}
               >
-                Tim besar (4 slot)
+                {t('trainingCenter.preset.big')}
               </AppButton>
               <AppButton
                 type="button"
@@ -2487,7 +2771,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 size="sm"
                 onClick={() => requestApplyPreset('PRESET_SMALL')}
               >
-                Tim kecil (10 slot)
+                {t('trainingCenter.preset.small')}
               </AppButton>
             </>
           )}
@@ -2506,7 +2790,10 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           >
             <BookOpen className={`w-3.5 h-3.5 ${meta.accentIconCls}`} />
             <span>
-              Katalog {meta.shortLabel} ({facility.attributeCatalog.length})
+              {t('trainingCenter.toolbar.catalogButton', {
+                branch: meta.shortLabel,
+                count: facility.attributeCatalog.length,
+              })}
             </span>
           </AppButton>
           <AppButton
@@ -2516,18 +2803,20 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
             onClick={openAddLevelModal}
           >
             <Plus className="w-4 h-4" />
-            <span>Tambah Level</span>
+            <span>{t('trainingCenter.toolbar.addLevel')}</span>
           </AppButton>
         </div>
       </div>
 
-      {/* Daftar Level & Slot */}
+      {/* Level & Slot List */}
       <div className="space-y-4">
         {facility.levels.length === 0 ? (
           <AppEmptyState
             icon={<Dumbbell className="w-6 h-6" />}
-            title={`Belum ada level ${meta.label}`}
-            description="Tambahkan level baru untuk mulai membuka slot latihan bagi pemain."
+            title={t('trainingCenter.empty.noLevelsTitle', {
+              branch: meta.label,
+            })}
+            description={t('trainingCenter.empty.noLevelsDescription')}
             action={
               <AppButton
                 type="button"
@@ -2535,7 +2824,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 onClick={openAddLevelModal}
               >
                 <Plus className="w-4 h-4" />
-                <span>Tambah Level Pertama</span>
+                <span>{t('trainingCenter.empty.addFirstLevel')}</span>
               </AppButton>
             }
           />
@@ -2590,20 +2879,37 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                             : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                         }`}
                       >
-                        {isUnlocked ? 'Terbuka' : 'Terkunci'}
+                        {isUnlocked
+                          ? t('trainingCenter.status.unlocked')
+                          : t('trainingCenter.status.locked')}
                       </span>
                       <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
-                        • {level.slotCount} slot ({levelAssignments.length} terisi)
+                        •{' '}
+                        {t('trainingCenter.level.slotsFilled', {
+                          slots: level.slotCount,
+                          filled: levelAssignments.length,
+                        })}
                       </span>
                       <span className="text-xs font-semibold text-[var(--app-text-secondary)] tabular-nums">
-                        • Biaya buka: {formatTrainingCurrency(level.unlockCost, currency)}
+                        •{' '}
+                        {t('trainingCenter.level.unlockCost', {
+                          amount: formatTrainingCurrency(level.unlockCost, currency),
+                        })}
                       </span>
                       {level.recurringCost !== null &&
                         level.recurringCost !== undefined && (
                           <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
-                            • Berkala:{' '}
-                            {formatTrainingCurrency(level.recurringCost, currency)} /{' '}
-                            {level.recurringPeriod === 'YEARLY' ? 'tahun' : 'bulan'}
+                            •{' '}
+                            {t('trainingCenter.level.recurring', {
+                              amount: formatTrainingCurrency(
+                                level.recurringCost,
+                                currency
+                              ),
+                              period:
+                                level.recurringPeriod === 'YEARLY'
+                                  ? t('trainingCenter.level.periodYear')
+                                  : t('trainingCenter.level.periodMonth'),
+                            })}
                           </span>
                         )}
                     </div>
@@ -2611,7 +2917,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                     {hasCheaperOrEqualPriceWarning && (
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/40 text-amber-800 dark:text-amber-300 text-xs font-semibold">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        <span>Level yang lebih tinggi sebaiknya lebih mahal</span>
+                        <span>{t('trainingCenter.level.priceWarning')}</span>
                       </div>
                     )}
                   </div>
@@ -2623,13 +2929,13 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       onClick={() => handleMoveLevel(lvlIndex, 'UP')}
                       aria-label={
                         canMoveUp
-                          ? 'Geser level ke atas'
-                          : 'Tidak dapat digeser lebih atas'
+                          ? t('trainingCenter.level.moveUp')
+                          : t('trainingCenter.level.cannotMoveUp')
                       }
                       title={
                         canMoveUp
-                          ? 'Geser level ke atas'
-                          : 'Tidak dapat digeser lebih atas'
+                          ? t('trainingCenter.level.moveUp')
+                          : t('trainingCenter.level.cannotMoveUp')
                       }
                       className={`min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl border transition-colors ${
                         canMoveUp
@@ -2645,13 +2951,13 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       onClick={() => handleMoveLevel(lvlIndex, 'DOWN')}
                       aria-label={
                         canMoveDown
-                          ? 'Geser level ke bawah'
-                          : 'Tidak dapat digeser lebih bawah'
+                          ? t('trainingCenter.level.moveDown')
+                          : t('trainingCenter.level.cannotMoveDown')
                       }
                       title={
                         canMoveDown
-                          ? 'Geser level ke bawah'
-                          : 'Tidak dapat digeser lebih bawah'
+                          ? t('trainingCenter.level.moveDown')
+                          : t('trainingCenter.level.cannotMoveDown')
                       }
                       className={`min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl border transition-colors ${
                         canMoveDown
@@ -2664,8 +2970,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                     <button
                       type="button"
                       onClick={() => openEditLevelModal(level)}
-                      aria-label="Edit level"
-                      title="Edit level"
+                      aria-label={t('trainingCenter.level.edit')}
+                      title={t('trainingCenter.level.edit')}
                       className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl bg-[var(--app-surface-2)] hover:bg-[var(--app-surface-hover)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] border border-[var(--app-border)] transition-colors cursor-pointer"
                     >
                       <Edit2 className="w-4 h-4" />
@@ -2674,8 +2980,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       <button
                         type="button"
                         onClick={() => requestDeleteLevel(level)}
-                        aria-label="Hapus level"
-                        title="Hapus level"
+                        aria-label={t('trainingCenter.level.delete')}
+                        title={t('trainingCenter.level.delete')}
                         className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl bg-[var(--app-surface-2)] hover:bg-rose-500/10 text-[var(--app-text-secondary)] hover:text-rose-600 dark:hover:text-rose-400 border border-[var(--app-border)] hover:border-rose-500/40 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -2699,12 +3005,16 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                         {isSequentialEligible ? (
                           <>
                             <Unlock className="w-3.5 h-3.5" />
-                            <span>Buka Level</span>
+                            <span>{t('trainingCenter.level.unlock')}</span>
                           </>
                         ) : (
                           <>
                             <Lock className="w-3.5 h-3.5" />
-                            <span>Buka {prevLevel?.name} dulu</span>
+                            <span>
+                              {t('trainingCenter.level.unlockFirst', {
+                                name: prevLevel?.name ?? '',
+                              })}
+                            </span>
                           </>
                         )}
                       </AppButton>
@@ -2717,8 +3027,9 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                   <div className="pt-4 text-xs text-[var(--app-text-muted)] flex items-center gap-2">
                     <Lock className="w-3.5 h-3.5 shrink-0" />
                     <span>
-                      {level.slotCount} slot latihan terkunci. Buka level ini untuk mulai
-                      memasang pemain.
+                      {t('trainingCenter.level.lockedSlotsNote', {
+                        slots: level.slotCount,
+                      })}
                     </span>
                   </div>
                 ) : (
@@ -2737,10 +3048,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                           >
                             <div>
                               <div className="text-xs font-bold text-[var(--app-text)]">
-                                Slot #{slotIndex}
+                                {t('trainingCenter.slot.label', {
+                                  slot: slotIndex,
+                                })}
                               </div>
                               <div className="text-xs text-[var(--app-text-muted)] mt-0.5">
-                                Kosong — siap dipasang pemain
+                                {t('trainingCenter.slot.emptyReady')}
                               </div>
                             </div>
                             <button
@@ -2749,7 +3062,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                               className={`${meta.emptySlotBtnCls} min-h-[44px] sm:min-h-[38px] text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer shrink-0`}
                             >
                               <UserPlus className="w-3.5 h-3.5" />
-                              <span>Pasang Pemain</span>
+                              <span>{t('trainingCenter.slot.assignPlayer')}</span>
                             </button>
                           </div>
                         );
@@ -2760,7 +3073,10 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                         data.settings.currentGameDate,
                         data.settings.attributeCap
                       );
-                      const typeLabel = getTrainingTypeLabel(progress.trainingType);
+                      const typeLabel = getTrainingTypeLabel(
+                        t,
+                        progress.trainingType
+                      );
                       const pct =
                         progress.trainingType !== 'ATTRIBUTE' &&
                         progress.targetDurationMonths > 0
@@ -2793,7 +3109,9 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                   {meta.shortLabel}
                                 </span>
                                 <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--app-surface)] text-[var(--app-text-secondary)] border border-[var(--app-border)] tabular-nums">
-                                  Slot #{slotIndex}
+                                  {t('trainingCenter.slot.label', {
+                                    slot: slotIndex,
+                                  })}
                                 </span>
                                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">
                                   {assignment.playerPosition}
@@ -2812,7 +3130,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                 {progress.trainingType === 'ATTRIBUTE' &&
                                   progress.reachedCap && (
                                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
-                                      Mencapai batas
+                                      {t('trainingCenter.slot.reachedCap')}
                                     </span>
                                   )}
                               </div>
@@ -2828,27 +3146,36 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                 >
                                   {assignment.attributeName}{' '}
                                   <span className="text-[var(--app-text-muted)] font-normal">
-                                    (+1 / {assignment.monthsPerPoint} bulan)
+                                    {t('trainingCenter.slot.attributeRate', {
+                                      months: assignment.monthsPerPoint,
+                                    })}
                                   </span>
                                 </div>
                               ) : progress.trainingType === 'POSITION' ? (
                                 <div className="text-xs text-indigo-700 dark:text-indigo-300 font-semibold mt-0.5 tabular-nums">
-                                  Posisi {assignment.attributeName}{' '}
+                                  {t('trainingCenter.slot.positionPrefix')}{' '}
+                                  {assignment.attributeName}{' '}
                                   <span className="text-[var(--app-text-muted)] font-normal">
-                                    (Target {progress.targetDurationMonths} bulan)
+                                    {t('trainingCenter.slot.targetMonths', {
+                                      months: progress.targetDurationMonths,
+                                    })}
                                   </span>
                                 </div>
                               ) : (
                                 <div className="text-xs text-purple-700 dark:text-purple-300 font-semibold mt-0.5 tabular-nums">
                                   {assignment.attributeName}{' '}
                                   <span className="text-[var(--app-text-muted)] font-normal">
-                                    (Target {progress.targetDurationMonths} bulan)
+                                    {t('trainingCenter.slot.targetMonths', {
+                                      months: progress.targetDurationMonths,
+                                    })}
                                   </span>
                                 </div>
                               )}
                               {progress.trainingType === 'OTHER' && assignment.notes && (
                                 <div className="text-xs text-[var(--app-text-muted)] mt-1 italic break-words">
-                                  Catatan: {assignment.notes}
+                                  {t('trainingCenter.slot.notes', {
+                                    notes: assignment.notes,
+                                  })}
                                 </div>
                               )}
                             </div>
@@ -2857,8 +3184,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => openEditSlotModal(level, assignment)}
-                                aria-label="Edit latihan di slot ini"
-                                title="Edit latihan di slot ini"
+                                aria-label={t('trainingCenter.slot.editTraining')}
+                                title={t('trainingCenter.slot.editTraining')}
                                 className="min-w-[40px] min-h-[40px] sm:min-w-[34px] sm:min-h-[34px] flex items-center justify-center rounded-lg bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)] transition-colors cursor-pointer"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -2869,8 +3196,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                 className="min-h-[40px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[var(--app-surface)] hover:bg-rose-500/10 border border-[var(--app-border)] hover:border-rose-500/40 text-xs font-semibold text-[var(--app-text-secondary)] hover:text-rose-600 dark:hover:text-rose-400 flex items-center gap-1 transition-colors cursor-pointer"
                               >
                                 <UserMinus className="w-3.5 h-3.5" />
-                                <span className="hidden sm:inline">Cabut Pemain</span>
-                                <span className="sm:hidden">Cabut</span>
+                                <span className="hidden sm:inline">
+                                  {t('trainingCenter.slot.removePlayer')}
+                                </span>
+                                <span className="sm:hidden">
+                                  {t('trainingCenter.slot.removeShort')}
+                                </span>
                               </button>
                             </div>
                           </div>
@@ -2881,19 +3212,25 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                               <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                               <span>
                                 {progress.trainingType === 'ATTRIBUTE'
-                                  ? `Perkiraan baru (+${progress.effectiveTotalDue}) lebih kecil dari yang sudah ditandai diterapkan (+${assignment.appliedPoints}). Poin diterapkan tidak dikurangi otomatis.`
-                                  : `Latihan ini sudah ditandai diterapkan di game, tetapi progres terbaru (${progress.monthsElapsed} / ${progress.targetDurationMonths} bulan) belum mencapai selesai.`}
+                                  ? t('trainingCenter.slot.mismatchAttribute', {
+                                      due: progress.effectiveTotalDue,
+                                      applied: assignment.appliedPoints,
+                                    })
+                                  : t('trainingCenter.slot.mismatchCompletion', {
+                                      elapsed: progress.monthsElapsed,
+                                      target: progress.targetDurationMonths,
+                                    })}
                               </span>
                             </div>
                           )}
 
-                          {/* Konten khusus tipe latihan */}
+                          {/* Training type specific content */}
                           {progress.trainingType === 'ATTRIBUTE' ? (
                             <>
                               <div className="grid grid-cols-3 gap-2 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg p-2.5 text-center tabular-nums">
                                 <div>
                                   <div className="text-[11px] text-[var(--app-text-muted)]">
-                                    Nilai Awal
+                                    {t('trainingCenter.slot.initialValue')}
                                   </div>
                                   <div className="text-xs font-bold text-[var(--app-text-secondary)] mt-0.5">
                                     {assignment.initialValue}
@@ -2901,15 +3238,17 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                 </div>
                                 <div>
                                   <div className="text-[11px] text-[var(--app-text-muted)]">
-                                    Bulan Berjalan
+                                    {t('trainingCenter.slot.monthsElapsed')}
                                   </div>
                                   <div className="text-xs font-bold text-[var(--app-text)] mt-0.5">
-                                    {progress.monthsElapsed} bln
+                                    {t('trainingCenter.slot.monthsShort', {
+                                      months: progress.monthsElapsed,
+                                    })}
                                   </div>
                                 </div>
                                 <div>
                                   <div className="text-[11px] text-[var(--app-text-muted)]">
-                                    Perkiraan Kini
+                                    {t('trainingCenter.slot.estimatedCurrent')}
                                   </div>
                                   <div
                                     className={`text-xs font-bold ${meta.accentTextCls} mt-0.5`}
@@ -2925,17 +3264,25 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                               </div>
 
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--app-text-muted)] tabular-nums">
-                                <span>Mulai: {assignment.startDate}</span>
                                 <span>
-                                  Sudah diterapkan: +{assignment.appliedPoints}
+                                  {t('trainingCenter.slot.startDate', {
+                                    date: assignment.startDate,
+                                  })}
+                                </span>
+                                <span>
+                                  {t('trainingCenter.slot.alreadyApplied', {
+                                    points: assignment.appliedPoints,
+                                  })}
                                 </span>
                               </div>
 
                               {progress.pendingToApply > 0 ? (
                                 <div className="bg-amber-500/10 border border-amber-500/35 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                   <span className="text-xs font-bold text-amber-800 dark:text-amber-300 tabular-nums">
-                                    Perlu diterapkan: +{progress.pendingToApply} pada{' '}
-                                    {assignment.attributeName}
+                                    {t('trainingCenter.slot.needsApplying', {
+                                      pending: progress.pendingToApply,
+                                      attribute: assignment.attributeName,
+                                    })}
                                   </span>
                                   <button
                                     type="button"
@@ -2949,7 +3296,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                     className={`${meta.primaryBtnCls} min-h-[40px] sm:min-h-[34px] text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1 shrink-0`}
                                   >
                                     <Check className="w-3.5 h-3.5" />
-                                    <span>Tandai sudah diterapkan</span>
+                                    <span>{t('trainingCenter.slot.markApplied')}</span>
                                   </button>
                                 </div>
                               ) : (
@@ -2959,8 +3306,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                   />
                                   <span>
                                     {progress.effectiveTotalDue > 0
-                                      ? 'Semua kenaikan yang jatuh tempo sudah diterapkan.'
-                                      : 'Belum ada kenaikan yang jatuh tempo.'}
+                                      ? t('trainingCenter.slot.allDueApplied')
+                                      : t('trainingCenter.slot.noDueIncrease')}
                                   </span>
                                 </div>
                               )}
@@ -2972,20 +3319,31 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                   value={progress.monthsElapsed}
                                   max={Math.max(1, progress.targetDurationMonths)}
                                   tone={progress.isCompleted ? (activeBranch === 'GYM' ? 'teal' : 'success') : 'info'}
-                                  label="Progres Latihan"
-                                  rightLabel={`${progress.monthsElapsed} / ${progress.targetDurationMonths} bulan (${pct}%)`}
+                                  label={t('trainingCenter.slot.trainingProgress')}
+                                  rightLabel={t(
+                                    'trainingCenter.slot.progressRightLabel',
+                                    {
+                                      elapsed: progress.monthsElapsed,
+                                      target: progress.targetDurationMonths,
+                                      pct,
+                                    }
+                                  )}
                                 />
                               </div>
 
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--app-text-muted)] tabular-nums">
-                                <span>Mulai: {assignment.startDate}</span>
                                 <span>
-                                  Status:{' '}
+                                  {t('trainingCenter.slot.startDate', {
+                                    date: assignment.startDate,
+                                  })}
+                                </span>
+                                <span>
+                                  {t('trainingCenter.slot.statusLabel')}{' '}
                                   {progress.isCompleted
                                     ? assignment.isApplied
-                                      ? 'Selesai & sudah diterapkan'
-                                      : 'Selesai — perlu diterapkan'
-                                    : 'Sedang berjalan'}
+                                      ? t('trainingCenter.slot.statusDoneApplied')
+                                      : t('trainingCenter.slot.statusDoneNeedsApply')
+                                    : t('trainingCenter.slot.statusInProgress')}
                                 </span>
                               </div>
 
@@ -3005,8 +3363,14 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                     }`}
                                   >
                                     {progress.trainingType === 'POSITION'
-                                      ? `Selesai: ${assignment.playerName} bisa bermain sebagai ${assignment.attributeName}`
-                                      : `Selesai: ${assignment.playerName} — ${assignment.attributeName}`}
+                                      ? t('trainingCenter.slot.completedPosition', {
+                                          player: assignment.playerName,
+                                          attribute: assignment.attributeName,
+                                        })
+                                      : t('trainingCenter.slot.completedOther', {
+                                          player: assignment.playerName,
+                                          attribute: assignment.attributeName,
+                                        })}
                                   </span>
                                   <label className="flex items-center gap-2 text-xs font-semibold text-[var(--app-text)] cursor-pointer shrink-0 select-none min-h-[36px]">
                                     <input
@@ -3021,19 +3385,19 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                       }
                                       className="w-4 h-4 rounded border-[var(--app-border-strong)] accent-[var(--club-primary)]"
                                     />
-                                    <span>Sudah diterapkan di game</span>
+                                    <span>{t('trainingCenter.slot.appliedInGame')}</span>
                                   </label>
                                 </div>
                               ) : (
                                 <div className="text-xs text-[var(--app-text-muted)] flex items-center justify-between gap-2 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2.5 py-2 tabular-nums">
                                   <span>
-                                    Sisa{' '}
-                                    {Math.max(
-                                      0,
-                                      progress.targetDurationMonths -
-                                        progress.monthsElapsed
-                                    )}{' '}
-                                    bulan lagi hingga selesai.
+                                    {t('trainingCenter.slot.remainingMonths', {
+                                      months: Math.max(
+                                        0,
+                                        progress.targetDurationMonths -
+                                          progress.monthsElapsed
+                                      ),
+                                    })}
                                   </span>
                                   {assignment.isApplied && (
                                     <button
@@ -3047,7 +3411,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                       }
                                       className="text-xs text-amber-700 dark:text-amber-300 hover:underline cursor-pointer shrink-0"
                                     >
-                                      Reset status diterapkan
+                                      {t('trainingCenter.slot.resetAppliedStatus')}
                                     </button>
                                   )}
                                 </div>
@@ -3071,14 +3435,16 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           <div className="flex items-center gap-2">
             <History className={`w-4 h-4 ${meta.accentIconCls}`} />
             <h2 className="text-sm font-bold text-[var(--app-text)]">
-              Riwayat Pembukaan Level ({meta.label})
+              {t('trainingCenter.history.levelTitle', {
+                branch: meta.label,
+              })}
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <TableDensityControl density={tcDensity} onChange={setTcDensity} />
             <ColumnVisibilityControl
-              columns={LEVEL_HISTORY_COLUMNS}
+              columns={levelHistoryColumns}
               isVisible={levelCols.isVisible}
               onToggle={levelCols.toggleColumn}
               onReset={levelCols.resetColumns}
@@ -3093,8 +3459,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 onClick={requestCancelLastUnlock}
                 title={
                   canCancelLastUnlock
-                    ? 'Batalkan pembukaan level terakhir'
-                    : 'Kosongkan semua slot di level terakhir untuk membatalkan'
+                    ? t('trainingCenter.history.cancelLastEnabledTitle')
+                    : t('trainingCenter.history.cancelLastDisabledTitle')
                 }
                 className={
                   canCancelLastUnlock
@@ -3104,7 +3470,9 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>
-                  Batalkan ({lastUnlockedRecord.levelName})
+                  {t('trainingCenter.history.cancelLastButton', {
+                    name: lastUnlockedRecord.levelName,
+                  })}
                 </span>
               </AppButton>
             )}
@@ -3113,14 +3481,15 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
 
         {lastUnlockedRecord && !canCancelLastUnlock && (
           <p className="text-xs text-[var(--app-text-muted)]">
-            Pembukaan {lastUnlockedRecord.levelName} tidak bisa dibatalkan selama masih ada
-            pemain terpasang di salah satu slotnya.
+            {t('trainingCenter.history.cancelLastBlockedNote', {
+              name: lastUnlockedRecord.levelName,
+            })}
           </p>
         )}
 
         {facility.levelUnlockHistory.length === 0 ? (
           <p className="text-xs text-[var(--app-text-muted)]">
-            Belum ada level {meta.label} yang dibuka.
+            {t('trainingCenter.history.levelEmpty', { branch: meta.label })}
           </p>
         ) : (
           <>
@@ -3153,9 +3522,13 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       </span>
                     </div>
                     <div className="text-xs text-[var(--app-text-secondary)] tabular-nums">
-                      Jumlah slot:{' '}
+                      {t('trainingCenter.history.slotCountLabel')}{' '}
                       <strong>
-                        {resolvedSlotCount !== null ? `${resolvedSlotCount} slot` : '-'}
+                        {resolvedSlotCount !== null
+                          ? t('trainingCenter.history.slotCountValue', {
+                              count: resolvedSlotCount,
+                            })
+                          : '-'}
                       </strong>
                     </div>
                   </StaggerItem>
@@ -3169,19 +3542,29 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 <thead className="text-[11px] uppercase text-[var(--app-text-muted)] border-b border-[var(--app-border)]">
                   <tr>
                     {levelCols.isVisible('level') && (
-                      <th className="py-2.5 pr-3">Level</th>
+                      <th className="py-2.5 pr-3">
+                        {t('trainingCenter.columns.level')}
+                      </th>
                     )}
                     {levelCols.isVisible('slots') && (
-                      <th className="py-2.5 px-3">Jumlah Slot</th>
+                      <th className="py-2.5 px-3">
+                        {t('trainingCenter.columns.slotCount')}
+                      </th>
                     )}
                     {levelCols.isVisible('cost') && (
-                      <th className="py-2.5 px-3">Biaya Dibayar</th>
+                      <th className="py-2.5 px-3">
+                        {t('trainingCenter.columns.costPaid')}
+                      </th>
                     )}
                     {levelCols.isVisible('date') && (
-                      <th className="py-2.5 px-3">Tanggal Game</th>
+                      <th className="py-2.5 px-3">
+                        {t('trainingCenter.columns.gameDate')}
+                      </th>
                     )}
                     {levelCols.isVisible('season') && (
-                      <th className="py-2.5 pl-3">Musim</th>
+                      <th className="py-2.5 pl-3">
+                        {t('trainingCenter.columns.season')}
+                      </th>
                     )}
                   </tr>
                 </thead>
@@ -3205,7 +3588,11 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                         )}
                         {levelCols.isVisible('slots') && (
                           <td className={`${cellPad} px-3 tabular-nums`}>
-                            {resolvedSlotCount !== null ? `${resolvedSlotCount} slot` : '-'}
+                            {resolvedSlotCount !== null
+                              ? t('trainingCenter.history.slotCountValue', {
+                                  count: resolvedSlotCount,
+                                })
+                              : '-'}
                           </td>
                         )}
                         {levelCols.isVisible('cost') && (
@@ -3243,14 +3630,14 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           <div className="flex items-center gap-2">
             <ListChecks className="w-4 h-4 text-sky-500" />
             <h2 className="text-sm font-bold text-[var(--app-text)]">
-              Riwayat Latihan Per Slot ({meta.label})
+              {t('trainingCenter.history.slotTitle', { branch: meta.label })}
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <TableDensityControl density={tcDensity} onChange={setTcDensity} />
             <ColumnVisibilityControl
-              columns={SLOT_HISTORY_COLUMNS}
+              columns={slotHistoryColumns}
               isVisible={slotCols.isVisible}
               onToggle={slotCols.toggleColumn}
               onReset={slotCols.resetColumns}
@@ -3260,10 +3647,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               <select
                 value={historyLevelFilter}
                 onChange={(e) => setHistoryLevelFilter(e.target.value)}
-                aria-label="Filter riwayat berdasarkan level"
+                aria-label={t('trainingCenter.history.filterAria')}
                 className={APP_SELECT_CLS}
               >
-                <option value="ALL">Semua Level</option>
+                <option value="ALL">
+                  {t('trainingCenter.history.filterAllLevels')}
+                </option>
                 {facility.levels.map((lvl) => (
                   <option key={lvl.id} value={lvl.id}>
                     {lvl.name}
@@ -3276,7 +3665,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
 
         {filteredSlotHistory.length === 0 ? (
           <p className="text-xs text-[var(--app-text-muted)]">
-            Belum ada riwayat pemain yang dicabut dari slot {meta.label}.
+            {t('trainingCenter.history.slotEmpty', { branch: meta.label })}
           </p>
         ) : (
           <>
@@ -3290,10 +3679,14 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                     : 'ATTRIBUTE';
                 const speedOrDur =
                   hType === 'ATTRIBUTE'
-                    ? `+1/${h.monthsPerPoint} bln (${h.monthsElapsed} bln)`
-                    : `${h.monthsElapsed} / ${
-                        h.durationMonths || h.monthsElapsed || 6
-                      } bln`;
+                    ? t('trainingCenter.history.speedAttribute', {
+                        months: h.monthsPerPoint,
+                        elapsed: h.monthsElapsed,
+                      })
+                    : t('trainingCenter.history.speedDuration', {
+                        elapsed: h.monthsElapsed,
+                        duration: h.durationMonths || h.monthsElapsed || 6,
+                      });
                 const resultDisplay =
                   h.resultLabel && h.resultLabel.trim() !== ''
                     ? h.resultLabel
@@ -3302,10 +3695,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                     : '-';
                 const appliedBadge =
                   hType === 'ATTRIBUTE'
-                    ? `+${h.appliedPoints} diterapkan`
+                    ? t('trainingCenter.history.appliedPointsBadge', {
+                        points: h.appliedPoints,
+                      })
                     : h.isApplied
-                    ? 'Sudah diterapkan'
-                    : 'Belum diterapkan';
+                    ? t('trainingCenter.history.appliedYes')
+                    : t('trainingCenter.history.appliedNo');
 
                 return (
                   <StaggerItem
@@ -3340,14 +3735,14 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                         }
                         className="shrink-0"
                       >
-                        {getTrainingTypeLabel(hType)}
+                        {getTrainingTypeLabel(t, hType)}
                       </StatusBadge>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-[var(--app-border)] tabular-nums">
                       <div>
                         <span className="text-[11px] text-[var(--app-text-muted)] block">
-                          Latihan
+                          {t('trainingCenter.columns.training')}
                         </span>
                         <span className="font-semibold text-[var(--app-text)]">
                           {h.attributeName}
@@ -3355,7 +3750,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       </div>
                       <div>
                         <span className="text-[11px] text-[var(--app-text-muted)] block">
-                          Lama / Kecepatan
+                          {t('trainingCenter.columns.durationSpeedMobile')}
                         </span>
                         <span className="text-[var(--app-text-secondary)]">
                           {speedOrDur}
@@ -3363,7 +3758,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       </div>
                       <div>
                         <span className="text-[11px] text-[var(--app-text-muted)] block">
-                          Hasil
+                          {t('trainingCenter.columns.result')}
                         </span>
                         <span className={`font-semibold ${meta.accentTextCls}`}>
                           {resultDisplay}
@@ -3371,7 +3766,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       </div>
                       <div>
                         <span className="text-[11px] text-[var(--app-text-muted)] block">
-                          Status
+                          {t('trainingCenter.columns.status')}
                         </span>
                         <span className="text-[var(--app-text-secondary)]">
                           {appliedBadge}
@@ -3388,25 +3783,45 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               <table className="w-full text-left text-xs">
                 <thead className="text-[11px] uppercase text-[var(--app-text-muted)] border-b border-[var(--app-border)]">
                   <tr>
-                    {slotCols.isVisible('slot') && <th className="py-2.5 pr-3">Slot</th>}
-                    {slotCols.isVisible('player') && (
-                      <th className="py-2.5 px-3">Pemain</th>
+                    {slotCols.isVisible('slot') && (
+                      <th className="py-2.5 pr-3">
+                        {t('trainingCenter.columns.slot')}
+                      </th>
                     )}
-                    {slotCols.isVisible('type') && <th className="py-2.5 px-3">Jenis</th>}
+                    {slotCols.isVisible('player') && (
+                      <th className="py-2.5 px-3">
+                        {t('trainingCenter.columns.player')}
+                      </th>
+                    )}
+                    {slotCols.isVisible('type') && (
+                      <th className="py-2.5 px-3">
+                        {t('trainingCenter.columns.type')}
+                      </th>
+                    )}
                     {slotCols.isVisible('training') && (
-                      <th className="py-2.5 px-3">Latihan</th>
+                      <th className="py-2.5 px-3">
+                        {t('trainingCenter.columns.training')}
+                      </th>
                     )}
                     {slotCols.isVisible('speed') && (
-                      <th className="py-2.5 px-3">Kecepatan / Lama</th>
+                      <th className="py-2.5 px-3">
+                        {t('trainingCenter.columns.speedOrDuration')}
+                      </th>
                     )}
                     {slotCols.isVisible('period') && (
-                      <th className="py-2.5 px-3">Periode</th>
+                      <th className="py-2.5 px-3">
+                        {t('trainingCenter.columns.period')}
+                      </th>
                     )}
                     {slotCols.isVisible('result') && (
-                      <th className="py-2.5 px-3">Hasil</th>
+                      <th className="py-2.5 px-3">
+                        {t('trainingCenter.columns.result')}
+                      </th>
                     )}
                     {slotCols.isVisible('applied') && (
-                      <th className="py-2.5 pl-3">Diterapkan</th>
+                      <th className="py-2.5 pl-3">
+                        {t('trainingCenter.columns.applied')}
+                      </th>
                     )}
                   </tr>
                 </thead>
@@ -3419,10 +3834,14 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                         : 'ATTRIBUTE';
                     const speedOrDur =
                       hType === 'ATTRIBUTE'
-                        ? `+1/${h.monthsPerPoint} bln (${h.monthsElapsed} bln)`
-                        : `${h.monthsElapsed} / ${
-                            h.durationMonths || h.monthsElapsed || 6
-                          } bln`;
+                        ? t('trainingCenter.history.speedAttribute', {
+                            months: h.monthsPerPoint,
+                            elapsed: h.monthsElapsed,
+                          })
+                        : t('trainingCenter.history.speedDuration', {
+                            elapsed: h.monthsElapsed,
+                            duration: h.durationMonths || h.monthsElapsed || 6,
+                          });
                     const resultDisplay =
                       h.resultLabel && h.resultLabel.trim() !== ''
                         ? h.resultLabel
@@ -3469,7 +3888,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                                   : meta.badgeCls
                               }`}
                             >
-                              {getTrainingTypeLabel(hType)}
+                              {getTrainingTypeLabel(t, hType)}
                             </span>
                           </td>
                         )}
@@ -3525,10 +3944,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                               `+${h.appliedPoints}`
                             ) : h.isApplied ? (
                               <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                                Sudah
+                                {t('trainingCenter.history.appliedShortYes')}
                               </span>
                             ) : (
-                              <span className="text-[var(--app-text-muted)]">Belum</span>
+                              <span className="text-[var(--app-text-muted)]">
+                                {t('trainingCenter.history.appliedShortNo')}
+                              </span>
                             )}
                           </td>
                         )}
@@ -3543,14 +3964,17 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
       </section>
       </div>
 
-      {/* Modal Tambah / Edit Level */}
+      {/* Add / Edit Level Modal */}
       <ResponsiveModal
         isOpen={isLevelModalOpen}
         onClose={() => setIsLevelModalOpen(false)}
         title={
           editingLevel
-            ? `Edit ${editingLevel.name} (${meta.shortLabel})`
-            : `Tambah Level ${meta.label}`
+            ? t('trainingCenter.modal.levelEditTitle', {
+                name: editingLevel.name,
+                branch: meta.shortLabel,
+              })
+            : t('trainingCenter.modal.levelAddTitle', { branch: meta.label })
         }
         maxWidthClass="md:max-w-md"
         footer={
@@ -3560,7 +3984,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               variant="outline"
               onClick={() => setIsLevelModalOpen(false)}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -3568,7 +3992,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               onClick={handleSaveLevel}
             >
               <Save className="w-4 h-4" />
-              <span>Simpan Level</span>
+              <span>{t('trainingCenter.modal.saveLevel')}</span>
             </AppButton>
           </div>
         }
@@ -3582,13 +4006,13 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         <div className="space-y-3.5">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-              Nama Level
+              {t('trainingCenter.modal.levelNameLabel')}
             </label>
             <input
               type="text"
               value={levelNameInput}
               onChange={(e) => setLevelNameInput(e.target.value)}
-              placeholder="Contoh: Level 1"
+              placeholder={t('trainingCenter.modal.levelNamePlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>
@@ -3596,7 +4020,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Jumlah Slot
+                {t('trainingCenter.modal.slotCountLabel')}
               </label>
               <input
                 type="number"
@@ -3608,7 +4032,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Biaya Buka ({currency})
+                {t('trainingCenter.modal.unlockCostLabel', { currency })}
               </label>
               <input
                 type="number"
@@ -3622,27 +4046,27 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
 
           {levelModalPriceWarning && (
             <AppAlert tone="warning" icon={<AlertTriangle className="w-4 h-4 text-amber-500" />}>
-              Level yang lebih tinggi sebaiknya lebih mahal
+              {t('trainingCenter.level.priceWarning')}
             </AppAlert>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Biaya Berkala (opsional)
+                {t('trainingCenter.modal.recurringCostLabel')}
               </label>
               <input
                 type="number"
                 min={0}
                 value={levelRecurringCostInput}
                 onChange={(e) => setLevelRecurringCostInput(e.target.value)}
-                placeholder="Kosong = tidak ada"
+                placeholder={t('trainingCenter.modal.recurringCostPlaceholder')}
                 className={APP_INPUT_CLS}
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Periode Berkala
+                {t('trainingCenter.modal.recurringPeriodLabel')}
               </label>
               <select
                 value={levelRecurringPeriodInput}
@@ -3653,8 +4077,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 }
                 className={`w-full ${APP_SELECT_CLS}`}
               >
-                <option value="MONTHLY">Bulanan</option>
-                <option value="YEARLY">Tahunan</option>
+                <option value="MONTHLY">
+                  {t('trainingCenter.modal.monthly')}
+                </option>
+                <option value="YEARLY">
+                  {t('trainingCenter.modal.yearly')}
+                </option>
               </select>
             </div>
           </div>
@@ -3667,7 +4095,9 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         onClose={() => setIsCatalogModalOpen(false)}
         title={
           <span className="flex flex-wrap items-center gap-2">
-            <span>Katalog Atribut {meta.label}</span>
+            <span>
+              {t('trainingCenter.modal.catalogTitle', { branch: meta.label })}
+            </span>
             <span
               className={`text-[10px] font-bold px-2 py-0.5 rounded border ${meta.badgeCls}`}
             >
@@ -3675,7 +4105,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
             </span>
           </span>
         }
-        subtitle="Atur kecepatan peningkatan +1 setiap N bulan (N bilangan bulat minimal 1)."
+        subtitle={t('trainingCenter.modal.catalogSubtitle')}
         maxWidthClass="md:max-w-2xl"
         footer={
           <div className="flex justify-end">
@@ -3684,17 +4114,21 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               variant="outline"
               onClick={() => setIsCatalogModalOpen(false)}
             >
-              Tutup
+              {t('common.close')}
             </AppButton>
           </div>
         }
       >
-        {/* Form Tambah / Edit Atribut */}
+        {/* Add / Edit Attribute Form */}
         <div className="bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-3.5 space-y-3">
           <div className="text-xs font-bold text-[var(--app-text)]">
             {editingAttr
-              ? `Ubah Atribut: ${editingAttr.name}`
-              : `Tambah Atribut (${meta.catalogCategoryLabel})`}
+              ? t('trainingCenter.modal.editAttributeTitle', {
+                  name: editingAttr.name,
+                })
+              : t('trainingCenter.modal.addAttributeTitle', {
+                  category: meta.catalogCategoryLabel,
+                })}
           </div>
 
           {attrFormError && (
@@ -3706,19 +4140,23 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
             <div className={meta.allowGoalkeeperToggle ? 'sm:col-span-5' : 'sm:col-span-7'}>
               <label className="block text-xs text-[var(--app-text-muted)] mb-1">
-                Nama Atribut
+                {t('trainingCenter.modal.attributeNameLabel')}
               </label>
               <input
                 type="text"
                 value={attrNameInput}
                 onChange={(e) => setAttrNameInput(e.target.value)}
-                placeholder={activeBranch === 'GYM' ? 'Contoh: Stamina' : 'Contoh: Finishing'}
+                placeholder={
+                  activeBranch === 'GYM'
+                    ? t('trainingCenter.modal.attributeNamePlaceholderGym')
+                    : t('trainingCenter.modal.attributeNamePlaceholderCamp')
+                }
                 className={APP_INPUT_CLS}
               />
             </div>
             <div className="sm:col-span-3">
               <label className="block text-xs text-[var(--app-text-muted)] mb-1">
-                +1 setiap N bulan
+                {t('trainingCenter.modal.monthsPerPointLabel')}
               </label>
               <input
                 type="number"
@@ -3738,7 +4176,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                     onChange={(e) => setAttrIsGkInput(e.target.checked)}
                     className="w-4 h-4 rounded border-[var(--app-border-strong)] accent-[var(--club-primary)]"
                   />
-                  <span>Kiper</span>
+                  <span>{t('trainingCenter.modal.goalkeeper')}</span>
                 </label>
               </div>
             )}
@@ -3750,18 +4188,18 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 onClick={handleSaveCatalogAttribute}
                 className="flex-1"
               >
-                {editingAttr ? 'Ubah' : 'Tambah'}
+                {editingAttr ? t('common.edit') : t('common.add')}
               </AppButton>
               {editingAttr && (
                 <AppButton type="button" variant="outline" size="sm" onClick={resetAttrForm}>
-                  Batal
+                  {t('common.cancel')}
                 </AppButton>
               )}
             </div>
           </div>
         </div>
 
-        {/* Cari & Reset */}
+        {/* Search & Reset */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-[var(--app-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -3769,7 +4207,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               type="text"
               value={catalogSearch}
               onChange={(e) => setCatalogSearch(e.target.value)}
-              placeholder="Cari atribut di katalog..."
+              placeholder={t('trainingCenter.modal.searchCatalogPlaceholder')}
               className={`${APP_INPUT_CLS} pl-9`}
             />
           </div>
@@ -3781,15 +4219,22 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               setConfirmState({
                 isOpen: true,
                 type: 'RESET_CATALOG',
-                title: `Kembalikan Katalog Bawaan ${meta.label}`,
-                message: `Kembalikan daftar atribut ${meta.label} ke ${meta.defaultAttributes.length} atribut bawaan? Perubahan kustom di katalog ini akan tergantikan.`,
-                confirmLabel: 'Kembalikan Bawaan',
+                title: t('trainingCenter.confirm.resetCatalogTitle', {
+                  branch: meta.label,
+                }),
+                message: t('trainingCenter.confirm.resetCatalogMessage', {
+                  branch: meta.label,
+                  count: meta.defaultAttributes.length,
+                }),
+                confirmLabel: t(
+                  'trainingCenter.confirm.resetCatalogConfirm'
+                ),
                 isDestructive: true,
               });
             }}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset ke Bawaan</span>
+            <span>{t('trainingCenter.modal.resetCatalogButton')}</span>
           </AppButton>
         </div>
 
@@ -3797,7 +4242,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         <div className="divide-y divide-[var(--app-border)] border border-[var(--app-border)] rounded-xl overflow-hidden">
           {filteredCatalog.length === 0 ? (
             <div className="p-4 text-center text-xs text-[var(--app-text-muted)]">
-              Tidak ada atribut yang cocok.
+              {t('trainingCenter.modal.noMatchingAttributes')}
             </div>
           ) : (
             filteredCatalog.map((attr) => (
@@ -3816,7 +4261,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                   </span>
                   {attr.isGoalkeeper && meta.allowGoalkeeperToggle && (
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 shrink-0">
-                      Kiper
+                      {t('trainingCenter.modal.goalkeeper')}
                     </span>
                   )}
                 </div>
@@ -3824,23 +4269,29 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                   <span
                     className={`text-xs ${meta.accentTextCls} font-semibold mr-1 tabular-nums`}
                   >
-                    +1 / {attr.monthsPerPoint} bln
+                    {t('trainingCenter.modal.rateShort', {
+                      months: attr.monthsPerPoint,
+                    })}
                   </span>
                   <button
                     type="button"
                     onClick={() => startEditAttr(attr)}
-                    aria-label={`Ubah ${attr.name}`}
+                    aria-label={t('trainingCenter.modal.editAttributeAria', {
+                      name: attr.name,
+                    })}
                     className="min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center rounded-lg bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-[var(--app-text-secondary)] cursor-pointer"
-                    title="Ubah"
+                    title={t('common.edit')}
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeleteCatalogAttribute(attr.id)}
-                    aria-label={`Hapus ${attr.name}`}
+                    aria-label={t('trainingCenter.modal.deleteAttributeAria', {
+                      name: attr.name,
+                    })}
                     className="min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center rounded-lg bg-[var(--app-surface)] hover:bg-rose-500/10 border border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
-                    title="Hapus"
+                    title={t('common.delete')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -3851,7 +4302,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         </div>
       </ResponsiveModal>
 
-      {/* Modal Pasang / Edit Pemain di Slot */}
+      {/* Assign / Edit Player in Slot Modal */}
       <ResponsiveModal
         isOpen={Boolean(assignTarget)}
         onClose={() => {
@@ -3861,14 +4312,22 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
         title={
           assignTarget
             ? editingAssignment
-              ? `Edit Slot — ${assignTarget.level.name} Slot #${assignTarget.slotIndex}`
-              : `Pasang Pemain — ${assignTarget.level.name} Slot #${assignTarget.slotIndex}`
+              ? t('trainingCenter.modal.editSlotTitle', {
+                  level: assignTarget.level.name,
+                  slot: assignTarget.slotIndex,
+                })
+              : t('trainingCenter.modal.assignSlotTitle', {
+                  level: assignTarget.level.name,
+                  slot: assignTarget.slotIndex,
+                })
             : ''
         }
         subtitle={
           editingAssignment
-            ? 'Ubah target latihan, kecepatan/durasi, atau tanggal mulai tanpa mencabut pemain.'
-            : `${meta.label} • Pilih dari seluruh pemain di skuad (tanpa batas usia).`
+            ? t('trainingCenter.modal.editSlotSubtitle')
+            : t('trainingCenter.modal.assignSlotSubtitle', {
+                branch: meta.label,
+              })
         }
         maxWidthClass="md:max-w-lg"
         footer={
@@ -3881,7 +4340,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 setEditingAssignment(null);
               }}
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -3897,12 +4356,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               {editingAssignment ? (
                 <>
                   <Save className="w-4 h-4" />
-                  <span>Simpan Perubahan</span>
+                  <span>{t('trainingCenter.modal.saveChanges')}</span>
                 </>
               ) : (
                 <>
                   <UserPlus className="w-4 h-4" />
-                  <span>Pasang ke Slot</span>
+                  <span>{t('trainingCenter.modal.assignToSlot')}</span>
                 </>
               )}
             </AppButton>
@@ -3920,12 +4379,12 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               </AppAlert>
             )}
 
-            {/* Pemain */}
+            {/* Player */}
             {editingAssignment ? (
               <div className="bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-[var(--app-text-muted)]">
-                    Pemain di Slot
+                    {t('trainingCenter.modal.playerInSlot')}
                   </div>
                   <div className="text-sm font-bold text-[var(--app-text)] mt-0.5">
                     {editingAssignment.playerName}
@@ -3938,7 +4397,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
             ) : (
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)]">
-                  Pilih Pemain
+                  {t('trainingCenter.modal.selectPlayer')}
                 </label>
                 <div className="relative">
                   <Search className="w-4 h-4 text-[var(--app-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -3946,7 +4405,9 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                     type="text"
                     value={playerSearch}
                     onChange={(e) => setPlayerSearch(e.target.value)}
-                    placeholder="Cari nama, posisi, atau kategori pemain..."
+                    placeholder={t(
+                      'trainingCenter.modal.searchPlayerPlaceholder'
+                    )}
                     className={`${APP_INPUT_CLS} pl-9`}
                   />
                 </div>
@@ -3954,7 +4415,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 <div className="max-h-44 overflow-y-auto border border-[var(--app-border)] rounded-xl divide-y divide-[var(--app-border)] bg-[var(--app-surface-2)]">
                   {filteredPlayersForAssign.length === 0 ? (
                     <div className="p-3 text-center text-xs text-[var(--app-text-muted)]">
-                      Tidak ada pemain yang sesuai.
+                      {t('trainingCenter.modal.noMatchingPlayers')}
                     </div>
                   ) : (
                     filteredPlayersForAssign.map((p) => {
@@ -3983,11 +4444,13 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                           <div className="flex items-center gap-1.5 shrink-0">
                             {loc && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
-                                Di {loc.shortBranchLabel}
+                                {t('trainingCenter.modal.playerAtBranch', {
+                                  branch: loc.shortBranchLabel,
+                                })}
                               </span>
                             )}
                             <span className="text-[11px] text-[var(--app-text-muted)]">
-                              {getCategoryLabel(p.category)}
+                              {getCategoryLabel(t, p.category)}
                             </span>
                           </div>
                         </button>
@@ -4003,14 +4466,15 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                   >
                     <div className="space-y-2">
                       <div>
-                        Pemain sudah ada di{' '}
+                        {t('trainingCenter.modal.playerConflictPrefix')}{' '}
                         <strong>
-                          {activePlayerConflict.branchLabel},{' '}
-                          {activePlayerConflict.levelName}, Slot{' '}
-                          {activePlayerConflict.assignment.slotIndex}
+                          {t('trainingCenter.modal.playerConflictLocation', {
+                            branch: activePlayerConflict.branchLabel,
+                            level: activePlayerConflict.levelName,
+                            slot: activePlayerConflict.assignment.slotIndex,
+                          })}
                         </strong>
-                        . Aturan &quot;Satu pemain hanya boleh di satu slot&quot; sedang
-                        aktif.
+                        {t('trainingCenter.modal.playerConflictSuffix')}
                       </div>
                       <AppButton
                         type="button"
@@ -4020,7 +4484,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                         className="w-full"
                       >
                         <ArrowRightLeft className="w-3.5 h-3.5" />
-                        <span>Pindahkan ke sini</span>
+                        <span>{t('trainingCenter.confirm.moveConfirm')}</span>
                       </AppButton>
                     </div>
                   </AppAlert>
@@ -4028,11 +4492,11 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               </div>
             )}
 
-            {/* Jenis Latihan */}
+            {/* Training Type */}
             {meta.allowPositionAndOther ? (
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)]">
-                  Jenis Latihan
+                  {t('trainingCenter.modal.trainingTypeLabel')}
                 </label>
                 <div className="grid grid-cols-3 gap-1.5 bg-[var(--app-surface-2)] p-1 rounded-xl border border-[var(--app-border)]">
                   {(['ATTRIBUTE', 'POSITION', 'OTHER'] as TrainingCampTrainingType[]).map(
@@ -4050,7 +4514,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                             : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                         }`}
                       >
-                        {getTrainingTypeLabel(typeKey)}
+                        {getTrainingTypeLabel(t, typeKey)}
                       </button>
                     )
                   )}
@@ -4058,19 +4522,25 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               </div>
             ) : (
               <div className="flex items-center justify-between text-xs bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl px-3.5 py-2.5">
-                <span className="text-[var(--app-text-muted)]">Jenis Latihan Gym</span>
+                <span className="text-[var(--app-text-muted)]">
+                  {t('trainingCenter.modal.gymTrainingTypeLabel')}
+                </span>
                 <span className={`font-bold ${meta.accentTextCls}`}>
-                  Atribut ({meta.catalogCategoryLabel})
+                  {t('trainingCenter.modal.attributeWithCategory', {
+                    category: meta.catalogCategoryLabel,
+                  })}
                 </span>
               </div>
             )}
 
-            {/* Detail per Jenis Latihan */}
+            {/* Details per Training Type */}
             {(!meta.allowPositionAndOther || slotTrainingType === 'ATTRIBUTE') && (
               <div className="space-y-3 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-semibold text-[var(--app-text-secondary)]">
-                    Pilih Atribut ({meta.catalogCategoryLabel})
+                    {t('trainingCenter.modal.selectAttributeWithCategory', {
+                      category: meta.catalogCategoryLabel,
+                    })}
                   </label>
                   <div className="flex items-center gap-1 bg-[var(--app-surface)] p-0.5 rounded-lg border border-[var(--app-border)]">
                     <button
@@ -4082,7 +4552,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                           : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
                       }`}
                     >
-                      Dari Katalog
+                      {t('trainingCenter.modal.fromCatalog')}
                     </button>
                     <button
                       type="button"
@@ -4093,7 +4563,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                           : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
                       }`}
                     >
-                      Ketik sendiri
+                      {t('trainingCenter.modal.customInput')}
                     </button>
                   </div>
                 </div>
@@ -4106,7 +4576,10 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                         type="text"
                         value={slotAttrSearch}
                         onChange={(e) => setSlotAttrSearch(e.target.value)}
-                        placeholder={`Cari atribut ${meta.shortLabel}...`}
+                        placeholder={t(
+                          'trainingCenter.modal.searchAttributePlaceholder',
+                          { branch: meta.shortLabel }
+                        )}
                         className={`${APP_INPUT_CLS} pl-9`}
                       />
                     </div>
@@ -4115,8 +4588,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       {filteredSlotCatalog.length === 0 ? (
                         <div className="p-3 text-center text-xs text-[var(--app-text-muted)]">
                           {facility.attributeCatalog.length === 0
-                            ? 'Katalog kosong — pilih "Ketik sendiri".'
-                            : 'Tidak ada atribut yang cocok.'}
+                            ? t('trainingCenter.modal.emptyCatalog')
+                            : t('trainingCenter.modal.noMatchingAttributes')}
                         </div>
                       ) : (
                         filteredSlotCatalog.map((attr) => {
@@ -4139,11 +4612,13 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                               <span className="truncate">
                                 {attr.name}
                                 {attr.isGoalkeeper && meta.allowGoalkeeperToggle
-                                  ? ' (Kiper)'
+                                  ? t('trainingCenter.modal.goalkeeperInline')
                                   : ''}
                               </span>
                               <span className="text-xs text-[var(--app-text-muted)] shrink-0 tabular-nums">
-                                +1 / {attr.monthsPerPoint} bln
+                                {t('trainingCenter.modal.rateShort', {
+                                  months: attr.monthsPerPoint,
+                                })}
                               </span>
                             </button>
                           );
@@ -4159,8 +4634,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       onChange={(e) => setCustomAttrName(e.target.value)}
                       placeholder={
                         activeBranch === 'GYM'
-                          ? 'Ketik nama atribut fisik...'
-                          : 'Ketik nama atribut...'
+                          ? t('trainingCenter.modal.customAttributePlaceholderGym')
+                          : t('trainingCenter.modal.customAttributePlaceholderCamp')
                       }
                       className={APP_INPUT_CLS}
                     />
@@ -4168,10 +4643,11 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                       <div className="bg-sky-500/10 border border-sky-500/35 text-sky-900 dark:text-sky-200 px-3 py-2 rounded-lg text-xs flex items-start gap-2">
                         <Info className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
                         <span>
-                          Petunjuk: Atribut &quot;{otherBranchCatalogMatch.name}&quot;
-                          tersedia di katalog {meta.otherBranchLabel} (
-                          {meta.otherCatalogCategoryLabel}). Anda tetap bisa menggunakannya
-                          di sini.
+                          {t('trainingCenter.modal.otherBranchHint', {
+                            name: otherBranchCatalogMatch.name,
+                            branch: meta.otherBranchLabel,
+                            category: meta.otherCatalogCategoryLabel,
+                          })}
                         </span>
                       </div>
                     )}
@@ -4182,7 +4658,11 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                         onChange={(e) => setSaveCustomAttrToCatalog(e.target.checked)}
                         className="w-4 h-4 rounded border-[var(--app-border-strong)] accent-[var(--club-primary)]"
                       />
-                      <span>Simpan ke katalog {meta.shortLabel}</span>
+                      <span>
+                        {t('trainingCenter.modal.saveToCatalog', {
+                          branch: meta.shortLabel,
+                        })}
+                      </span>
                     </label>
                   </div>
                 )}
@@ -4190,7 +4670,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                      +1 setiap N bulan (khusus slot ini)
+                      {t('trainingCenter.modal.slotMonthsPerPointLabel')}
                     </label>
                     <input
                       type="number"
@@ -4203,7 +4683,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                      Nilai atribut sekarang
+                      {t('trainingCenter.modal.initialValueLabel')}
                     </label>
                     <input
                       type="number"
@@ -4222,7 +4702,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
               <div className="space-y-3 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                    Daftar Cepat Posisi
+                    {t('trainingCenter.modal.quickPositionsLabel')}
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {QUICK_POSITIONS.map((pos) => {
@@ -4248,19 +4728,21 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                      Posisi target
+                      {t('trainingCenter.modal.targetPositionLabel')}
                     </label>
                     <input
                       type="text"
                       value={positionInput}
                       onChange={(e) => setPositionInput(e.target.value)}
-                      placeholder="Contoh: CAM atau ketik sendiri"
+                      placeholder={t(
+                        'trainingCenter.modal.targetPositionPlaceholder'
+                      )}
                       className={APP_INPUT_CLS}
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                      Lama latihan (bulan)
+                      {t('trainingCenter.modal.durationMonthsLabel')}
                     </label>
                     <input
                       type="number"
@@ -4280,19 +4762,21 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                      Nama latihan
+                      {t('trainingCenter.modal.trainingNameLabel')}
                     </label>
                     <input
                       type="text"
                       value={otherTrainingNameInput}
                       onChange={(e) => setOtherTrainingNameInput(e.target.value)}
-                      placeholder="Contoh: Weak Foot / Skill Moves / PlayStyle"
+                      placeholder={t(
+                        'trainingCenter.modal.trainingNamePlaceholder'
+                      )}
                       className={APP_INPUT_CLS}
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                      Lama (bulan)
+                      {t('trainingCenter.modal.durationLabel')}
                     </label>
                     <input
                       type="number"
@@ -4307,23 +4791,23 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Catatan (opsional)
+                    {t('trainingCenter.modal.notesLabel')}
                   </label>
                   <textarea
                     rows={2}
                     value={otherNotesInput}
                     onChange={(e) => setOtherNotesInput(e.target.value)}
-                    placeholder="Catatan tambahan untuk latihan ini..."
+                    placeholder={t('trainingCenter.modal.notesPlaceholder')}
                     className={`${APP_TEXTAREA_CLS} resize-none`}
                   />
                 </div>
               </div>
             )}
 
-            {/* Tanggal Mulai */}
+            {/* Start Date */}
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1.5">
-                Tanggal mulai
+                {t('trainingCenter.modal.startDateLabel')}
               </label>
               <DatePicker
                 value={startDateInput}
@@ -4331,8 +4815,8 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 clearable={false}
                 accent={activeBranch === 'GYM' ? 'cyan' : 'emerald'}
                 size="sm"
-                label="Tanggal mulai latihan"
-                ariaLabel="Tanggal mulai"
+                label={t('trainingCenter.modal.startDatePickerLabel')}
+                ariaLabel={t('trainingCenter.modal.startDateAria')}
               />
             </div>
 
@@ -4343,8 +4827,14 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
                 icon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
               >
                 {editPreviewProgress.trainingType === 'ATTRIBUTE'
-                  ? `Perhatian: Dengan pengaturan ini perkiraan hasil (+${editPreviewProgress.effectiveTotalDue}) lebih kecil dari poin yang sudah diterapkan di game (+${editingAssignment.appliedPoints}). Nilai yang sudah diterapkan tidak akan dikurangi otomatis.`
-                  : `Perhatian: Slot ini sudah ditandai diterapkan di game, namun dengan pengaturan ini progres (${editPreviewProgress.monthsElapsed}/${editPreviewProgress.targetDurationMonths} bulan) belum selesai. Status diterapkan tidak akan dihapus otomatis.`}
+                  ? t('trainingCenter.modal.editMismatchAttribute', {
+                      due: editPreviewProgress.effectiveTotalDue,
+                      applied: editingAssignment.appliedPoints,
+                    })
+                  : t('trainingCenter.modal.editMismatchCompletion', {
+                      elapsed: editPreviewProgress.monthsElapsed,
+                      target: editPreviewProgress.targetDurationMonths,
+                    })}
               </AppAlert>
             )}
           </>
