@@ -70,21 +70,32 @@ export function convertDurationToDays(
   return clean;
 }
 
-export function formatDurationUnitLabel(unit: MedicalDurationUnit): string {
-  if (unit === 'WEEKS') return 'minggu';
-  if (unit === 'MONTHS') return 'bulan';
-  return 'hari';
+export function formatDurationUnitLabel(
+  unit: MedicalDurationUnit,
+  t?: (key: string, params?: Record<string, string | number>) => string
+): string {
+  if (unit === 'WEEKS') {
+    return t ? t('medicalCenter.units.weeks') : 'minggu';
+  }
+  if (unit === 'MONTHS') {
+    return t ? t('medicalCenter.units.months') : 'bulan';
+  }
+  return t ? t('medicalCenter.units.days') : 'hari';
 }
 
 export function formatOriginalDurationDisplay(
   value: number,
   unit: MedicalDurationUnit,
-  days: number
+  days: number,
+  t?: (key: string, params?: Record<string, string | number>) => string
 ): string {
+  const daysLabel = t
+    ? t('medicalCenter.daysCount', { days })
+    : `${days} hari`;
   if (unit === 'DAYS') {
-    return `${days} hari`;
+    return daysLabel;
   }
-  return `${value} ${formatDurationUnitLabel(unit)} (${days} hari)`;
+  return `${value} ${formatDurationUnitLabel(unit, t)} (${daysLabel})`;
 }
 
 export function addDaysToIsoDate(isoDate: string, daysToAdd: number): string {

@@ -35,6 +35,7 @@
 - [x] `src/components/NutritionistView.tsx`
 - [x] `src/components/TrainingCenterView.tsx`
 - [x] `src/components/MedicalCenterView.tsx`
+- [x] `src/utils/medicalCenter.ts`
 - [x] `src/components/WorldTourView.tsx`
 - [x] `src/components/OwnerObjectivesView.tsx`
 - [x] `src/components/AssistantObjectivesView.tsx`

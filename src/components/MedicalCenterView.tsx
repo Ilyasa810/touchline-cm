@@ -18,7 +18,6 @@ import {
   UnexpectedEventsData,
   DEFAULT_MEDICAL_LEVELS,
   DEFAULT_MEDICAL_SETTINGS,
-  DEFAULT_MEDICAL_ADAPTATION_NOTE,
 } from '../types';
 import {
   getMedicalCenter,
@@ -28,6 +27,7 @@ import {
   syncUnexpectedTaskAppliedFromMedicalRecord,
 } from '../services/db';
 import { formatFirestoreError } from '../lib/firebase';
+import { useT } from '../context/LanguageContext';
 import { getEffectiveAgeReferenceDate, isValidIsoDate } from '../utils/age';
 import {
   formatMedicalEuro,
@@ -106,31 +106,92 @@ interface MedicalCenterViewProps {
   onUnexpectedEventsSynced?: (data: UnexpectedEventsData) => void;
 }
 
+type Translator = (key: string, params?: Record<string, string | number>) => string;
+
+const HISTORY_CATEGORY_SUFFIX = ' (riwayat)';
+const NO_LEVEL_SENTINEL = 'Belum ada level';
+
+const REWARD_SOURCE_TYPES: MedicalRewardSourceType[] = [
+  'WORLD_TOUR_TOKEN',
+  'OWNER_OBJECTIVE',
+  'OTHER',
+];
+
+// Nilai label bawaan yang disimpan di riwayat pembukaan level (dipertahankan untuk kompatibilitas data).
 const REWARD_SOURCE_LABELS: Record<MedicalRewardSourceType, string> = {
   WORLD_TOUR_TOKEN: 'Token World Tour',
   OWNER_OBJECTIVE: 'Objektif Owner',
   OTHER: 'Lainnya',
 };
 
-const MED_RECORD_COLUMNS: ColumnDef[] = [
-  { id: 'applied', label: 'Diterapkan', locked: true },
-  { id: 'player', label: 'Pemain', locked: true },
-  { id: 'injury', label: 'Cedera & Golongan' },
-  { id: 'date', label: 'Tanggal' },
-  { id: 'origDuration', label: 'Durasi Asli' },
-  { id: 'newDuration', label: 'Durasi Baru' },
-  { id: 'saved', label: 'Dihemat' },
-  { id: 'returnDate', label: 'Tanggal Kembali' },
-  { id: 'actions', label: 'Aksi', locked: true },
-];
+function getRewardSourceLabel(
+  type: MedicalRewardSourceType | null | undefined,
+  storedLabel: string | undefined,
+  t: Translator
+): string {
+  if (type === 'WORLD_TOUR_TOKEN') {
+    return t('medicalCenter.rewardSource.worldTourToken');
+  }
+  if (type === 'OWNER_OBJECTIVE') {
+    return t('medicalCenter.rewardSource.ownerObjective');
+  }
+  if (type === 'OTHER') {
+    const customLabel = (storedLabel || '').trim();
+    return customLabel || t('medicalCenter.rewardSource.other');
+  }
+  const fallbackLabel = (storedLabel || '').trim();
+  return fallbackLabel || t('medicalCenter.rewardSource.other');
+}
 
-const MED_UNLOCK_COLUMNS: ColumnDef[] = [
-  { id: 'level', label: 'Level', locked: true },
-  { id: 'method', label: 'Cara / Sumber' },
-  { id: 'cost', label: 'Biaya' },
-  { id: 'season', label: 'Musim' },
-  { id: 'gameDate', label: 'Tanggal Game' },
-];
+function getLevelDisplayName(name: string, t: Translator): string {
+  return name === NO_LEVEL_SENTINEL ? t('medicalCenter.levels.noLevel') : name;
+}
+
+function getCategoryBaseName(name: string): string {
+  return name.endsWith(HISTORY_CATEGORY_SUFFIX)
+    ? name.slice(0, -HISTORY_CATEGORY_SUFFIX.length)
+    : name;
+}
+
+function formatCategoryOptionLabel(
+  t: Translator,
+  type: MedicalInjuryTypeConfig
+): string {
+  if (type.name.endsWith(HISTORY_CATEGORY_SUFFIX)) {
+    return t('medicalCenter.modal.categoryOptionHistory', {
+      name: getCategoryBaseName(type.name),
+      percent: type.effectivenessPercent,
+    });
+  }
+  return t('medicalCenter.modal.categoryOption', {
+    name: type.name,
+    percent: type.effectivenessPercent,
+  });
+}
+
+function getMedRecordColumns(t: Translator): ColumnDef[] {
+  return [
+    { id: 'applied', label: t('medicalCenter.columns.applied'), locked: true },
+    { id: 'player', label: t('medicalCenter.columns.player'), locked: true },
+    { id: 'injury', label: t('medicalCenter.columns.injuryAndType') },
+    { id: 'date', label: t('medicalCenter.columns.date') },
+    { id: 'origDuration', label: t('medicalCenter.columns.originalDuration') },
+    { id: 'newDuration', label: t('medicalCenter.columns.newDuration') },
+    { id: 'saved', label: t('medicalCenter.columns.saved') },
+    { id: 'returnDate', label: t('medicalCenter.columns.returnDate') },
+    { id: 'actions', label: t('medicalCenter.columns.actions'), locked: true },
+  ];
+}
+
+function getMedUnlockColumns(t: Translator): ColumnDef[] {
+  return [
+    { id: 'level', label: t('medicalCenter.columns.level'), locked: true },
+    { id: 'method', label: t('medicalCenter.columns.methodSource') },
+    { id: 'cost', label: t('medicalCenter.columns.cost') },
+    { id: 'season', label: t('medicalCenter.columns.season') },
+    { id: 'gameDate', label: t('medicalCenter.columns.gameDate') },
+  ];
+}
 
 export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
   currentSave,
@@ -140,6 +201,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
   dateSyncVersion,
   onUnexpectedEventsSynced,
 }) => {
+  const t = useT();
   const fallbackGameDate = useMemo(
     () => getEffectiveAgeReferenceDate(currentSeason),
     [currentSeason]
@@ -163,19 +225,22 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
   const [visibleRecordsCount, setVisibleRecordsCount] = useState(20);
   const [visibleUnlockCount, setVisibleUnlockCount] = useState(20);
 
+  const medRecordColumns = useMemo(() => getMedRecordColumns(t), [t]);
+  const medUnlockColumns = useMemo(() => getMedUnlockColumns(t), [t]);
+
   const {
     isVisible: isMedColVisible,
     toggleColumn: toggleMedCol,
     resetColumns: resetMedCols,
     hiddenCount: hiddenMedCols,
-  } = useColumnVisibility('med_records_cols', MED_RECORD_COLUMNS);
+  } = useColumnVisibility('med_records_cols', medRecordColumns);
 
   const {
     isVisible: isUnlockColVisible,
     toggleColumn: toggleUnlockCol,
     resetColumns: resetUnlockCols,
     hiddenCount: hiddenUnlockCols,
-  } = useColumnVisibility('med_unlock_cols', MED_UNLOCK_COLUMNS);
+  } = useColumnVisibility('med_unlock_cols', medUnlockColumns);
 
   const {
     density: medDensity,
@@ -274,7 +339,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     type: 'CANCEL_LAST_UNLOCK',
     title: '',
     message: '',
-    confirmLabel: 'Konfirmasi',
+    confirmLabel: t('common.confirm'),
   });
 
   const syncSettingsDrafts = (s: MedicalCenterSettings) => {
@@ -530,12 +595,12 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     if (!data || !editingLevel) return;
     const cost = Number(levelCostInput);
     if (isNaN(cost) || cost < 0) {
-      setLevelModalError('Biaya bangun harus berupa angka minimal 0.');
+      setLevelModalError(t('medicalCenter.validation.buildCost'));
       return;
     }
     const pct = Number(levelPercentInput);
     if (isNaN(pct) || pct < 0 || pct > 100) {
-      setLevelModalError('Persen pengurangan harus antara 0 hingga 100.');
+      setLevelModalError(t('medicalCenter.validation.reductionPercent'));
       return;
     }
 
@@ -543,7 +608,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     if (levelMaintInput.trim() !== '') {
       const m = Number(levelMaintInput.trim());
       if (isNaN(m) || m < 0) {
-        setLevelModalError('Biaya perawatan tahunan harus berupa angka minimal 0 atau dikosongkan.');
+        setLevelModalError(t('medicalCenter.validation.annualMaintenance'));
         return;
       }
       maintCost = m;
@@ -562,7 +627,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
     const saved = await persistData(
       { ...data, levels: nextLevels },
-      `Level ${editingLevel.name} diperbarui.`
+      t('medicalCenter.toast.levelUpdated', { name: editingLevel.name })
     );
     if (saved) setEditingLevel(null);
   };
@@ -580,11 +645,13 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     const { level, mode } = unlockModalState;
 
     if (unlockedLevelIds.has(level.id)) {
-      setUnlockModalError(`Level ${level.name} sudah dibuka.`);
+      setUnlockModalError(
+        t('medicalCenter.validation.levelAlreadyUnlocked', { level: level.name })
+      );
       return;
     }
     if (nextUnlockableLevelId !== level.id) {
-      setUnlockModalError('Level harus dibuka secara berurutan.');
+      setUnlockModalError(t('medicalCenter.validation.unlockSequential'));
       return;
     }
 
@@ -594,7 +661,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
       sourceType = rewardSourceType;
       if (rewardSourceType === 'OTHER') {
         if (!rewardCustomLabel.trim()) {
-          setUnlockModalError('Masukkan nama sumber hadiah lainnya.');
+          setUnlockModalError(t('medicalCenter.validation.rewardOtherRequired'));
           return;
         }
         sourceLabel = rewardCustomLabel.trim();
@@ -624,8 +691,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
         unlockHistory: [...data.unlockHistory, record],
       },
       mode === 'BUILD'
-        ? `Medical Center ${level.name} berhasil dibangun.`
-        : `Medical Center ${level.name} dibuka lewat hadiah (${sourceLabel}).`
+        ? t('medicalCenter.toast.levelBuilt', { level: level.name })
+        : t('medicalCenter.toast.levelUnlockedReward', {
+            level: level.name,
+            source: getRewardSourceLabel(sourceType, sourceLabel, t),
+          })
     );
     if (saved) setUnlockModalState(null);
   };
@@ -636,7 +706,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     const nextHistory = data.unlockHistory.slice(0, -1);
     await persistData(
       { ...data, unlockHistory: nextHistory },
-      `Pembukaan level ${removed.levelName} dibatalkan.`
+      t('medicalCenter.toast.unlockCancelled', { level: removed.levelName })
     );
   };
 
@@ -644,19 +714,21 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
   const handleAddInjuryType = () => {
     const cleanName = newInjuryTypeName.trim();
     if (!cleanName) {
-      setSettingsError('Nama jenis cedera tidak boleh kosong.');
+      setSettingsError(t('medicalCenter.validation.injuryTypeNameRequired'));
       return;
     }
     const eff = Number(newInjuryTypeEff);
     if (isNaN(eff) || eff < 0 || eff > 200) {
-      setSettingsError('Efektivitas harus antara 0% hingga 200%.');
+      setSettingsError(t('medicalCenter.validation.effectivenessRange'));
       return;
     }
     const duplicate = settingsDraft.injuryTypes.some(
       (t) => t.name.toLowerCase() === cleanName.toLowerCase()
     );
     if (duplicate) {
-      setSettingsError(`Jenis cedera "${cleanName}" sudah ada.`);
+      setSettingsError(
+        t('medicalCenter.validation.injuryTypeDuplicate', { name: cleanName })
+      );
       return;
     }
 
@@ -698,21 +770,23 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
   const handleAddKeywordEntry = () => {
     const cleanKw = newKeywordText.trim();
     if (!cleanKw) {
-      setSettingsError('Kata kunci tidak boleh kosong.');
+      setSettingsError(t('medicalCenter.validation.keywordRequired'));
       return;
     }
     const targetCatId =
       settingsDraft.injuryTypes.find((t) => t.id === newKeywordCategoryId)?.id ||
       settingsDraft.injuryTypes[0]?.id;
     if (!targetCatId) {
-      setSettingsError('Pilih golongan untuk kata kunci.');
+      setSettingsError(t('medicalCenter.validation.keywordCategoryRequired'));
       return;
     }
     const duplicate = settingsDraft.keywordDictionary.some(
       (k) => k.keyword.trim().toLowerCase() === cleanKw.toLowerCase()
     );
     if (duplicate) {
-      setSettingsError(`Kata kunci "${cleanKw}" sudah ada di kamus.`);
+      setSettingsError(
+        t('medicalCenter.validation.keywordDuplicate', { keyword: cleanKw })
+      );
       return;
     }
     const nextEntry: MedicalKeywordEntry = {
@@ -760,7 +834,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
       .filter((t) => t.name !== '');
 
     if (cleanedTypes.length === 0) {
-      setSettingsError('Minimal harus ada 1 jenis cedera.');
+      setSettingsError(t('medicalCenter.validation.minInjuryTypes'));
       return;
     }
 
@@ -775,7 +849,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
       if (!cleanKw) continue;
       const lowerKw = cleanKw.toLowerCase();
       if (seenKeywords.has(lowerKw)) {
-        setSettingsError(`Terdapat kata kunci duplikat di kamus: "${cleanKw}".`);
+        setSettingsError(
+          t('medicalCenter.validation.keywordDuplicateInDictionary', {
+            keyword: cleanKw,
+          })
+        );
         return;
       }
       seenKeywords.add(lowerKw);
@@ -788,7 +866,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
     const minDur = Number(minDurationInput);
     if (!Number.isInteger(minDur) || minDur < 1) {
-      setSettingsError('Ambang minimal durasi harus bilangan bulat minimal 1 hari.');
+      setSettingsError(t('medicalCenter.validation.minDuration'));
       return;
     }
 
@@ -796,7 +874,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     if (maxSavedInput.trim() !== '') {
       const parsedMax = Number(maxSavedInput.trim());
       if (!Number.isInteger(parsedMax) || parsedMax < 0) {
-        setSettingsError('Batas hari yang dihemat harus bilangan bulat minimal 0 atau dikosongkan.');
+        setSettingsError(t('medicalCenter.validation.maxSaved'));
         return;
       }
       maxSaved = parsedMax;
@@ -804,7 +882,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
     const adaptMin = Number(adaptMinInput);
     if (!Number.isInteger(adaptMin) || adaptMin < 1) {
-      setSettingsError('Ambang durasi masa adaptasi harus bilangan bulat minimal 1 hari.');
+      setSettingsError(t('medicalCenter.validation.adaptationMin'));
       return;
     }
 
@@ -820,7 +898,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     setSettingsError(null);
     const saved = await persistData(
       { ...data, settings: nextSettings },
-      'Pengaturan aturan realisme dan kamus disimpan.'
+      t('medicalCenter.toast.settingsSaved')
     );
     if (saved) {
       syncSettingsDrafts(saved.settings);
@@ -834,7 +912,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     );
     const saved = await persistData(
       { ...data, settings: defSettings },
-      'Pengaturan dan kamus kata kunci dikembalikan ke nilai awal.'
+      t('medicalCenter.toast.settingsReset')
     );
     if (saved) {
       syncSettingsDrafts(saved.settings);
@@ -1034,7 +1112,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     if (!data) return;
     const cleanName = injuryNameInput.trim();
     if (!cleanName) {
-      setInjuryModalError('Masukkan nama cedera sebelum meminta penggolongan AI.');
+      setInjuryModalError(t('medicalCenter.validation.aiInjuryNameRequired'));
       return;
     }
 
@@ -1045,7 +1123,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     setAiClassifying(true);
     setAiError(null);
     setAiSuggestion(null);
-    setAiAttemptStatus('Menggolongkan cedera dengan AI...');
+    setAiAttemptStatus(t('medicalCenter.ai.classifying'));
 
     const retryDelaysMs = [2000, 5000, 10000];
     const maxAttempts = retryDelaysMs.length + 1;
@@ -1073,7 +1151,10 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
         if (attempt > 0) {
           setAiAttemptStatus(
-            `Mengulang panggilan AI (percobaan ${attempt + 1}/${maxAttempts})...`
+            t('medicalCenter.ai.retrying', {
+              attempt: attempt + 1,
+              total: maxAttempts,
+            })
           );
         }
 
@@ -1113,20 +1194,23 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             aiAbortRef.current = null;
             return;
           }
-          throw new Error('Respons AI tidak lengkap.');
+          throw new Error(t('medicalCenter.ai.incompleteResponse'));
         }
 
         const isRetryable = res.status === 503 || res.status === 429;
         if (isRetryable && attempt < retryDelaysMs.length) {
           const delayMs = retryDelaysMs[attempt];
           setAiAttemptStatus(
-            `Layanan AI sibuk (${res.status}), mencoba ulang dalam ${delayMs / 1000} detik...`
+            t('medicalCenter.ai.busyRetry', {
+              status: res.status,
+              seconds: delayMs / 1000,
+            })
           );
           await sleepWithAbort(delayMs, controller.signal);
           continue;
         }
 
-        throw new Error('Layanan AI sedang sibuk, pilih golongan manual');
+        throw new Error(t('medicalCenter.ai.busy'));
       }
     } catch (err: any) {
       if (err?.name === 'AbortError' || controller.signal.aborted) {
@@ -1136,7 +1220,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
         aiAbortRef.current = null;
         return;
       }
-      setAiError('Layanan AI sedang sibuk, pilih golongan manual');
+      setAiError(t('medicalCenter.ai.busy'));
     } finally {
       if (aiAbortRef.current === controller) {
         aiAbortRef.current = null;
@@ -1216,7 +1300,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     ) {
       list.push({
         id: editingRecord.injuryTypeId,
-        name: `${editingRecord.injuryTypeName} (riwayat)`,
+        name: `${editingRecord.injuryTypeName}${HISTORY_CATEGORY_SUFFIX}`,
         effectivenessPercent: editingRecord.effectivenessPercentSnapshot,
       });
     }
@@ -1239,7 +1323,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     }
     return {
       levelId: activeLevel?.id || null,
-      levelName: activeLevel ? activeLevel.name : 'Belum ada level',
+      levelName: activeLevel ? activeLevel.name : NO_LEVEL_SENTINEL,
       levelPercent: activeLevelPercent,
     };
   }, [editingRecord, activeLevel, activeLevelPercent]);
@@ -1294,22 +1378,22 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     } = {};
 
     if (!selectedPlayerObj) {
-      nextErrors.player = 'Pilih pemain terlebih dahulu.';
+      nextErrors.player = t('medicalCenter.validation.playerRequired');
     }
     const cleanInjuryName = injuryNameInput.trim();
     if (!cleanInjuryName) {
-      nextErrors.injuryName = 'Nama cedera wajib diisi.';
+      nextErrors.injuryName = t('medicalCenter.validation.injuryNameRequired');
     }
     if (!activeModalInjuryType) {
-      nextErrors.category = 'Pilih golongan cedera terlebih dahulu.';
+      nextErrors.category = t('medicalCenter.validation.categoryRequired');
     }
     if (!isValidIsoDate(injuryDateInput)) {
-      nextErrors.injuryDate = 'Tanggal cedera wajib diisi dengan format yang valid.';
+      nextErrors.injuryDate = t('medicalCenter.validation.injuryDateRequired');
     }
     const trimmedDuration = durationValueInput.trim();
     const durVal = Number(trimmedDuration);
     if (!trimmedDuration || !Number.isInteger(durVal) || durVal < 1) {
-      nextErrors.duration = 'Durasi asli wajib diisi (bilangan bulat minimal 1).';
+      nextErrors.duration = t('medicalCenter.validation.durationRequired');
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -1354,7 +1438,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
       });
 
       const now = new Date().toISOString();
-      const cleanTypeName = activeModalInjuryType.name.replace(/\s+\(riwayat\)$/, '');
+      const cleanTypeName = getCategoryBaseName(activeModalInjuryType.name);
       const resolvedSource: MedicalInjuryCategorySource =
         categorySource || (currentKeywordMatch ? 'DICTIONARY' : 'MANUAL');
       const resolvedMatchedKeyword =
@@ -1492,7 +1576,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             onUnexpectedEventsSynced?.(learnRes.unexpectedData);
           }
           if (learnRes.status === 'LEARNED' && learnRes.learnedName) {
-            learnedText = `Cedera baru dipelajari: ${learnRes.learnedName}`;
+            learnedText = t('medicalCenter.toast.learnedInjury', {
+              name: learnRes.learnedName,
+            });
             setLearnedInjuryNotice(learnedText);
             window.setTimeout(() => {
               setLearnedInjuryNotice((prev) => (prev === learnedText ? null : prev));
@@ -1507,15 +1593,17 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
       setHiddenByFilterNotice(!isVisibleWithFilters);
 
       const toastText = editingRecord
-        ? 'Catatan cedera diperbarui.'
-        : 'Cedera dicatat';
+        ? t('medicalCenter.toast.recordUpdated')
+        : t('medicalCenter.toast.recordAdded');
       showTempSuccess(toastText);
 
       if (keepOpenAfterSave && !editingRecord) {
         resetAddInjuryForm(
           learnedText
-            ? `Cedera dicatat. ${learnedText}. Silakan isi data cedera berikutnya.`
-            : 'Cedera dicatat. Silakan isi data cedera berikutnya.'
+            ? t('medicalCenter.toast.recordAddedNextWithLearned', {
+                learned: learnedText,
+              })
+            : t('medicalCenter.toast.recordAddedNext')
         );
         window.setTimeout(() => {
           modalScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1576,14 +1664,17 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
     );
     await persistData(
       { ...data, injuryRecords: nextRecords },
-      'Catatan cedera dihapus.'
+      t('medicalCenter.toast.recordDeleted')
     );
   };
 
   const handleCopyUnappliedList = async () => {
-    const lines = unappliedFilteredRecords.map(
-      (r) =>
-        `${r.playerName}: ubah durasi cedera menjadi ${r.newDurationDays} hari (dari ${r.originalDurationDays} hari)`
+    const lines = unappliedFilteredRecords.map((r) =>
+      t('medicalCenter.copy.line', {
+        player: r.playerName,
+        newDays: r.newDurationDays,
+        originalDays: r.originalDurationDays,
+      })
     );
     if (lines.length === 0) return;
 
@@ -1592,45 +1683,66 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
       setCopiedList(true);
       setTimeout(() => setCopiedList(false), 2500);
     } catch {
-      setError('Gagal menyalin daftar ke clipboard browser.');
+      setError(t('medicalCenter.copy.failed'));
     }
   };
 
   if (loading) {
-    return <WorkspaceSkeleton label="Memuat data Medical Center..." />;
+    return <WorkspaceSkeleton label={t('medicalCenter.loading')} />;
   }
 
   const medCell = isMedCompact ? 'py-2 px-3' : 'py-3 px-3.5';
+  const activeMaintenanceLabel =
+    activeLevel?.annualMaintenanceCost !== null &&
+    activeLevel?.annualMaintenanceCost !== undefined
+      ? t('medicalCenter.perYear', {
+          amount: formatMedicalEuro(activeLevel.annualMaintenanceCost),
+        })
+      : t('medicalCenter.hero.none');
 
   return (
     <div className="space-y-6">
       <PageHeroBand
         moduleGroup="facilities"
-        eyebrow={`Data Save · Musim aktif ${currentSeason.seasonYear}`}
-        title="Medical Center"
-        subtitle="Kelola fasilitas medis, aturan realisme pemulihan, dan kalkulator pengurangan durasi cedera pemain."
+        eyebrow={t('medicalCenter.hero.eyebrow', {
+          season: currentSeason.seasonYear,
+        })}
+        title={t('medicalCenter.title')}
+        subtitle={t('medicalCenter.hero.subtitle')}
         icon={<Stethoscope className="w-5 h-5" />}
         stats={[
           {
-            label: 'Level Medis Aktif',
-            value: activeLevel ? activeLevel.name : 'Belum Dibuka',
-            hint: `Pengurangan -${activeLevelPercent}% · Menggantikan level sebelumnya`,
+            label: t('medicalCenter.hero.activeLevelLabel'),
+            value: activeLevel ? activeLevel.name : t('medicalCenter.hero.notUnlocked'),
+            hint: t('medicalCenter.hero.activeLevelHint', {
+              percent: activeLevelPercent,
+            }),
             tone: 'accent',
           },
           {
-            label: `Dihemat Musim ${currentSeason.seasonYear}`,
-            value: `${totalDaysSavedStats.seasonTotal} hari`,
+            label: t('medicalCenter.hero.savedSeasonLabel', {
+              season: currentSeason.seasonYear,
+            }),
+            value: t('medicalCenter.daysCount', {
+              days: totalDaysSavedStats.seasonTotal,
+            }),
             numericValue: totalDaysSavedStats.seasonTotal,
-            formatValue: (n) => `${Math.round(n)} hari`,
-            hint: 'Total pengurangan durasi cedera musim ini',
+            formatValue: (n) =>
+              t('medicalCenter.daysCount', { days: Math.round(n) }),
+            hint: t('medicalCenter.hero.seasonSavedHint'),
             tone: 'success',
           },
           {
-            label: 'Dihemat Keseluruhan',
-            value: `${totalDaysSavedStats.overallTotal} hari`,
+            label: t('medicalCenter.hero.overallSavedLabel'),
+            value: t('medicalCenter.daysCount', {
+              days: totalDaysSavedStats.overallTotal,
+            }),
             numericValue: totalDaysSavedStats.overallTotal,
-            formatValue: (n) => `${Math.round(n)} hari`,
-            hint: `${totalDaysSavedStats.unappliedCount} catatan belum diterapkan di game`,
+            formatValue: (n) =>
+              t('medicalCenter.daysCount', { days: Math.round(n) }),
+            hint: t('medicalCenter.hero.unappliedRecordsHint', {
+              count: totalDaysSavedStats.unappliedCount,
+            }),
           },
         ]}
         actions={
@@ -1641,7 +1753,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             className="shrink-0 w-full sm:w-auto"
           >
             <Plus className="w-4 h-4" />
-            <span>Catat Cedera</span>
+            <span>{t('medicalCenter.hero.addInjury')}</span>
           </AppButton>
         }
         belowStats={
@@ -1649,29 +1761,26 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="inline-flex items-center gap-1.5 tabular-nums">
                 <Coins className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span>Total pengeluaran:</span>
+                <span>{t('medicalCenter.hero.totalSpent')}</span>
                 <strong className="font-mono text-amber-700 dark:text-amber-300">
                   {formatMedicalEuro(totalBuildSpent)}
                 </strong>
                 <span className="text-[var(--app-text-muted)]">
-                  (Perawatan:{' '}
-                  {activeLevel?.annualMaintenanceCost !== null &&
-                  activeLevel?.annualMaintenanceCost !== undefined
-                    ? `${formatMedicalEuro(activeLevel.annualMaintenanceCost)}/thn`
-                    : 'Tidak ada'}
-                  )
+                  {t('medicalCenter.hero.maintenanceInfo', {
+                    value: activeMaintenanceLabel,
+                  })}
                 </span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Info className="w-3.5 h-3.5 text-teal-500 shrink-0" />
                 <span className="break-words">
-                  Durasi cedera di game tidak berubah otomatis.
+                  {t('medicalCenter.hero.noAutoChangeInfo')}
                 </span>
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
               <Calendar className="w-3.5 h-3.5 text-teal-500" />
-              <span>Tanggal game:</span>
+              <span>{t('medicalCenter.hero.gameDateLabel')}</span>
               <strong className="text-[var(--app-text)]">{formatShortIdDate(currentGameDate)}</strong>
             </div>
           </div>
@@ -1683,7 +1792,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
         <AppAlert
           tone="danger"
           icon={<AlertCircle className="w-4 h-4 text-rose-500" />}
-          title="Gagal Menyimpan / Memuat Data Medical Center"
+          title={t('medicalCenter.alerts.loadSaveErrorTitle')}
         >
           <span className="font-mono text-[11px] break-words block">{error}</span>
         </AppAlert>
@@ -1709,7 +1818,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               <button
                 type="button"
                 onClick={() => setLearnedInjuryNotice(null)}
-                aria-label="Tutup pemberitahuan"
+                aria-label={t('medicalCenter.alerts.closeNotification')}
                 className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -1737,11 +1846,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 setHiddenByFilterNotice(false);
               }}
             >
-              Tampilkan
+              {t('medicalCenter.alerts.show')}
             </AppButton>
           }
         >
-          Catatan baru tersembunyi oleh filter
+          {t('medicalCenter.alerts.hiddenByFilter')}
         </AppAlert>
       )}
 
@@ -1752,7 +1861,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider flex items-center gap-2">
             <Stethoscope className="w-4 h-4 text-[var(--club-accent-text)]" />
-            <span>Level Fasilitas Medical Center (4 Level Tetap)</span>
+            <span>{t('medicalCenter.levels.sectionTitle')}</span>
           </h2>
           {lastUnlockRecord && (
             <AppButton
@@ -1764,16 +1873,22 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 setConfirmState({
                   isOpen: true,
                   type: 'CANCEL_LAST_UNLOCK',
-                  title: 'Batalkan Pembukaan Level Terakhir',
-                  message: `Batalkan pembukaan level ${lastUnlockRecord.levelName}? Catatan cedera yang sudah tersimpan tetap mempertahankan level yang tercatat sebelumnya.`,
-                  confirmLabel: 'Batalkan Pembukaan',
+                  title: t('medicalCenter.levels.cancelLastTitle'),
+                  message: t('medicalCenter.levels.cancelLastMessage', {
+                    level: lastUnlockRecord.levelName,
+                  }),
+                  confirmLabel: t('medicalCenter.levels.cancelLastConfirm'),
                   isDestructive: true,
                 })
               }
               className="text-rose-600 dark:text-rose-300 self-start sm:self-auto"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Batalkan Level Terakhir ({lastUnlockRecord.levelName})</span>
+              <span>
+                {t('medicalCenter.levels.cancelLastButton', {
+                  level: lastUnlockRecord.levelName,
+                })}
+              </span>
             </AppButton>
           )}
         </div>
@@ -1810,7 +1925,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                             {lvl.name}
                           </h3>
                           <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
-                            Pengurangan -{lvl.reductionPercent}%
+                            {t('medicalCenter.levels.reduction', {
+                              percent: lvl.reductionPercent,
+                            })}
                           </span>
                         </div>
                       </div>
@@ -1818,8 +1935,8 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openEditLevelModal(lvl)}
-                        title={`Edit ${lvl.name}`}
-                        aria-label={`Edit ${lvl.name}`}
+                        title={t('medicalCenter.levels.editAria', { level: lvl.name })}
+                        aria-label={t('medicalCenter.levels.editAria', { level: lvl.name })}
                         className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[var(--app-surface-2)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer shrink-0"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
@@ -1835,19 +1952,25 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
                     {/* Status */}
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-[var(--app-text-muted)]">Status:</span>
+                      <span className="text-[var(--app-text-muted)]">
+                        {t('medicalCenter.levels.statusLabel')}
+                      </span>
                       {isUnlocked ? (
                         <StatusBadge
                           tone={isActiveHighest ? 'teal' : 'success'}
                           icon={<Unlock className="w-3 h-3" />}
                         >
-                          {isActiveHighest ? 'Aktif' : 'Sudah dibuka'}
+                          {isActiveHighest
+                            ? t('common.active')
+                            : t('medicalCenter.levels.unlocked')}
                         </StatusBadge>
                       ) : isNext ? (
-                        <StatusBadge tone="warning">Bisa dibuka</StatusBadge>
+                        <StatusBadge tone="warning">
+                          {t('medicalCenter.levels.canUnlock')}
+                        </StatusBadge>
                       ) : (
                         <StatusBadge tone="neutral" icon={<Lock className="w-3 h-3" />}>
-                          Terkunci
+                          {t('medicalCenter.levels.locked')}
                         </StatusBadge>
                       )}
                     </div>
@@ -1855,18 +1978,24 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                     {/* Costs */}
                     <div className="p-2.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-1.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[var(--app-text-muted)]">Biaya bangun:</span>
+                        <span className="text-[var(--app-text-muted)]">
+                          {t('medicalCenter.levels.buildCostLabel')}
+                        </span>
                         <span className="font-mono font-bold text-amber-700 dark:text-amber-300 tabular-nums">
                           {formatMedicalEuro(lvl.buildCost)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="text-[var(--app-text-muted)]">Perawatan tahunan:</span>
+                        <span className="text-[var(--app-text-muted)]">
+                          {t('medicalCenter.levels.annualMaintenanceLabel')}
+                        </span>
                         <span className="font-mono text-[var(--app-text-secondary)] tabular-nums">
                           {lvl.annualMaintenanceCost !== null &&
                           lvl.annualMaintenanceCost !== undefined
-                            ? `${formatMedicalEuro(lvl.annualMaintenanceCost)}/thn`
-                            : 'Opsional (kosong)'}
+                            ? t('medicalCenter.perYear', {
+                                amount: formatMedicalEuro(lvl.annualMaintenanceCost),
+                              })
+                            : t('medicalCenter.levels.optionalEmpty')}
                         </span>
                       </div>
                     </div>
@@ -1875,12 +2004,23 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                     {isUnlocked && unlockRec && (
                       <div className="text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-2.5 py-1.5 space-y-0.5 tabular-nums">
                         <div>
-                          Musim {unlockRec.seasonYear || '-'} · {formatShortIdDate(unlockRec.gameDate)}
+                          {t('medicalCenter.levels.seasonDate', {
+                            season: unlockRec.seasonYear || '-',
+                            date: formatShortIdDate(unlockRec.gameDate),
+                          })}
                         </div>
                         <div className="text-[var(--app-text-secondary)] break-words">
                           {unlockRec.method === 'BUILD'
-                            ? `Dibangun (${formatMedicalEuro(unlockRec.costPaid)})`
-                            : `Hadiah gratis: ${unlockRec.rewardSourceLabel}`}
+                            ? t('medicalCenter.levels.builtWithCost', {
+                                cost: formatMedicalEuro(unlockRec.costPaid),
+                              })
+                            : t('medicalCenter.levels.freeReward', {
+                                source: getRewardSourceLabel(
+                                  unlockRec.rewardSourceType,
+                                  unlockRec.rewardSourceLabel,
+                                  t
+                                ),
+                              })}
                         </div>
                       </div>
                     )}
@@ -1898,7 +2038,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                         className="w-full"
                       >
                         <Hammer className="w-3.5 h-3.5" />
-                        <span>Bangun Level ({formatMedicalEuro(lvl.buildCost)})</span>
+                        <span>
+                          {t('medicalCenter.levels.buildButton', {
+                            cost: formatMedicalEuro(lvl.buildCost),
+                          })}
+                        </span>
                       </AppButton>
                       <AppButton
                         type="button"
@@ -1909,14 +2053,14 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                         className="w-full"
                       >
                         <Gift className="w-3.5 h-3.5 text-amber-500" />
-                        <span>Buka lewat hadiah (Gratis)</span>
+                        <span>{t('medicalCenter.levels.rewardButton')}</span>
                       </AppButton>
                     </div>
                   )}
 
                   {!isUnlocked && !isNext && (
                     <div className="pt-2 border-t border-[var(--app-border)] text-[11px] text-[var(--app-text-muted)] text-center">
-                      Buka level sebelumnya terlebih dahulu
+                      {t('medicalCenter.levels.unlockPreviousFirst')}
                     </div>
                   )}
                 </div>
@@ -1935,16 +2079,22 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             <div>
               <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider flex items-center gap-2">
                 <Calculator className="w-4 h-4 text-[var(--club-accent-text)]" />
-                <span>Daftar Catatan Cedera</span>
+                <span>{t('medicalCenter.records.title')}</span>
               </h2>
               <p className="text-xs text-[var(--app-text-muted)] mt-0.5 tabular-nums">
-                Total hari dihemat — Musim {currentSeason.seasonYear}:{' '}
+                {t('medicalCenter.records.summaryPrefix', {
+                  season: currentSeason.seasonYear,
+                })}{' '}
                 <strong className="text-emerald-600 dark:text-emerald-400">
-                  {totalDaysSavedStats.seasonTotal} hari
+                  {t('medicalCenter.daysCount', {
+                    days: totalDaysSavedStats.seasonTotal,
+                  })}
                 </strong>{' '}
-                · Keseluruhan:{' '}
+                {t('medicalCenter.records.summaryOverallLabel')}{' '}
                 <strong className="text-[var(--app-text)]">
-                  {totalDaysSavedStats.overallTotal} hari
+                  {t('medicalCenter.daysCount', {
+                    days: totalDaysSavedStats.overallTotal,
+                  })}
                 </strong>
               </p>
             </div>
@@ -1960,12 +2110,18 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 {copiedList ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="text-emerald-600 dark:text-emerald-300">Tersalin!</span>
+                    <span className="text-emerald-600 dark:text-emerald-300">
+                      {t('medicalCenter.records.copied')}
+                    </span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                    <span>Salin daftar ({unappliedFilteredRecords.length})</span>
+                    <span>
+                      {t('medicalCenter.records.copyList', {
+                        count: unappliedFilteredRecords.length,
+                      })}
+                    </span>
                   </>
                 )}
               </AppButton>
@@ -1975,7 +2131,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               </div>
 
               <ColumnVisibilityControl
-                columns={MED_RECORD_COLUMNS}
+                columns={medRecordColumns}
                 isVisible={isMedColVisible}
                 onToggle={toggleMedCol}
                 onReset={resetMedCols}
@@ -1992,14 +2148,14 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 type="text"
                 value={recordSearch}
                 onChange={(e) => setRecordSearch(e.target.value)}
-                placeholder="Cari pemain, nama cedera, atau golongan..."
+                placeholder={t('medicalCenter.records.searchPlaceholder')}
                 className={`${APP_INPUT_CLS} pl-9 pr-8`}
               />
               {recordSearch && (
                 <button
                   type="button"
                   onClick={() => setRecordSearch('')}
-                  aria-label="Hapus pencarian"
+                  aria-label={t('medicalCenter.records.clearSearch')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer p-1"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -2029,7 +2185,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                   }`}
                 >
-                  Semua Musim
+                  {t('medicalCenter.filters.allSeasons')}
                 </button>
                 <button
                   type="button"
@@ -2040,7 +2196,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                   }`}
                 >
-                  Musim {currentSeason.seasonYear}
+                  {t('medicalCenter.filters.currentSeason', {
+                    season: currentSeason.seasonYear,
+                  })}
                 </button>
               </div>
 
@@ -2048,9 +2206,15 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl">
                 {(
                   [
-                    { id: 'ALL', label: 'Semua' },
-                    { id: 'UNAPPLIED', label: 'Belum diterapkan' },
-                    { id: 'APPLIED', label: 'Sudah diterapkan' },
+                    { id: 'ALL', label: t('common.all') },
+                    {
+                      id: 'UNAPPLIED',
+                      label: t('medicalCenter.records.statusUnapplied'),
+                    },
+                    {
+                      id: 'APPLIED',
+                      label: t('medicalCenter.records.statusApplied'),
+                    },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -2083,8 +2247,8 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
           <div className="p-4 sm:p-5">
             <AppEmptyState
               icon={<Stethoscope className="w-6 h-6" />}
-              title="Belum ada catatan cedera"
-              description="Belum ada catatan cedera yang cocok dengan filter saat ini."
+              title={t('medicalCenter.records.emptyTitle')}
+              description={t('medicalCenter.records.emptyDescription')}
               action={
                 <AppButton
                   type="button"
@@ -2093,7 +2257,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   onClick={openAddInjuryModal}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Catat Cedera Pertama</span>
+                  <span>{t('medicalCenter.records.addFirst')}</span>
                 </AppButton>
               }
             />
@@ -2133,7 +2297,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                               {rec.playerPosition}
                             </span>
                             <StatusBadge tone={rec.isAppliedInGame ? 'success' : 'warning'}>
-                              {rec.isAppliedInGame ? 'Sudah diterapkan' : 'Belum diterapkan'}
+                              {rec.isAppliedInGame
+                                ? t('medicalCenter.records.statusApplied')
+                                : t('medicalCenter.records.statusUnapplied')}
                             </StatusBadge>
                           </div>
                           <p className="text-xs font-semibold text-[var(--club-accent-text)] mt-1 break-words">
@@ -2143,32 +2309,34 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                           </p>
                           {rec.source === 'UNEXPECTED_EVENT' && (
                             <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
-                              Kejadian Tak Terduga
+                              {t('eventTypeShort.unexpectedEvent')}
                             </span>
                           )}
                         </div>
 
                       <ResponsiveActionMenu
-                        ariaLabel={`Aksi catatan ${rec.playerName}`}
+                        ariaLabel={t('medicalCenter.records.actionsAria', {
+                          player: rec.playerName,
+                        })}
                         items={[
                           {
                             id: 'toggle',
                             label: rec.isAppliedInGame
-                              ? 'Tandai Belum Diterapkan'
-                              : 'Tandai Sudah Diterapkan',
+                              ? t('medicalCenter.records.markUnapplied')
+                              : t('medicalCenter.records.markApplied'),
                             icon: <Check className="w-3.5 h-3.5" />,
                             tone: 'accent',
                             onClick: () => handleToggleRecordApplied(rec.id),
                           },
                           {
                             id: 'edit',
-                            label: 'Edit Catatan',
+                            label: t('medicalCenter.records.editAction'),
                             icon: <Edit2 className="w-3.5 h-3.5" />,
                             onClick: () => openEditInjuryModal(rec),
                           },
                           {
                             id: 'delete',
-                            label: 'Hapus Catatan',
+                            label: t('medicalCenter.records.deleteAction'),
                             icon: <Trash2 className="w-3.5 h-3.5" />,
                             tone: 'danger',
                             onClick: () =>
@@ -2176,9 +2344,12 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                                 isOpen: true,
                                 type: 'DELETE_RECORD',
                                 targetRecordId: rec.id,
-                                title: 'Hapus Catatan Cedera',
-                                message: `Hapus catatan cedera "${rec.playerName}" (${displayInjuryName})?`,
-                                confirmLabel: 'Hapus',
+                                title: t('medicalCenter.records.deleteTitle'),
+                                message: t('medicalCenter.records.deleteMessage', {
+                                  player: rec.playerName,
+                                  injury: displayInjuryName,
+                                }),
+                                confirmLabel: t('common.delete'),
                                 isDestructive: true,
                               }),
                           },
@@ -2189,27 +2360,34 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                     <div className="grid grid-cols-2 gap-2 text-xs bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-2.5 tabular-nums">
                       <div>
                         <span className="text-[10px] text-[var(--app-text-muted)] block">
-                          Durasi Baru (Asli)
+                          {t('medicalCenter.records.newOriginalLabel')}
                         </span>
                         <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                          {rec.newDurationDays} hari
+                          {t('medicalCenter.daysCount', {
+                            days: rec.newDurationDays,
+                          })}
                         </span>{' '}
                         <span className="text-[11px] text-[var(--app-text-muted)]">
                           (
                           {formatOriginalDurationDisplay(
                             rec.originalDurationValue,
                             rec.originalDurationUnit,
-                            rec.originalDurationDays
+                            rec.originalDurationDays,
+                            t
                           )}
                           )
                         </span>
                       </div>
                       <div>
                         <span className="text-[10px] text-[var(--app-text-muted)] block">
-                          Dihemat / Kembali
+                          {t('medicalCenter.records.savedReturnLabel')}
                         </span>
                         <span className="font-bold text-[var(--app-text)]">
-                          {rec.daysSaved > 0 ? `-${rec.daysSaved} hari` : '0 hari'}
+                          {rec.daysSaved > 0
+                            ? t('medicalCenter.negativeDays', {
+                                days: rec.daysSaved,
+                              })
+                            : t('medicalCenter.daysCount', { days: 0 })}
                         </span>{' '}
                         <span className="text-[11px] text-[var(--app-text-muted)]">
                           · {formatShortIdDate(rec.newReturnDate)}
@@ -2217,7 +2395,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       </div>
                       <div>
                         <span className="text-[10px] text-[var(--app-text-muted)] block">
-                          Golongan ({rec.effectivePercent}%)
+                          {t('medicalCenter.records.categoryPercent', {
+                            percent: rec.effectivePercent,
+                          })}
                         </span>
                         <span className="text-[var(--app-text-secondary)] truncate block">
                           {rec.injuryTypeName}
@@ -2225,7 +2405,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       </div>
                       <div>
                         <span className="text-[10px] text-[var(--app-text-muted)] block">
-                          Tanggal Cedera
+                          {t('medicalCenter.records.injuryDateLabel')}
                         </span>
                         <span className="text-[var(--app-text-secondary)]">
                           {formatShortIdDate(rec.injuryDate)} · {rec.seasonYear || '-'}
@@ -2241,7 +2421,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                           onChange={() => handleToggleRecordApplied(rec.id)}
                           className="w-4 h-4 rounded accent-[var(--club-primary)] cursor-pointer"
                         />
-                        <span>Sudah diterapkan di game</span>
+                        <span>{t('medicalCenter.records.appliedInGame')}</span>
                       </label>
                     </div>
 
@@ -2249,7 +2429,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-1.5">
                         <ShieldAlert className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
                         <span className="break-words">
-                          <strong className="font-bold">Masa adaptasi:</strong>{' '}
+                          <strong className="font-bold">
+                            {t('medicalCenter.records.adaptationPrefix')}
+                          </strong>{' '}
                           {data?.settings.adaptationNote}
                         </span>
                       </div>
@@ -2265,23 +2447,37 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               <table className="w-full text-left border-collapse min-w-[760px]">
                 <thead>
                   <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider">
-                    <th className="py-3 px-3.5">Diterapkan</th>
-                    <th className="py-3 px-3.5">Pemain</th>
+                    <th className="py-3 px-3.5">{t('medicalCenter.columns.applied')}</th>
+                    <th className="py-3 px-3.5">{t('medicalCenter.columns.player')}</th>
                     {isMedColVisible('injury') && (
-                      <th className="py-3 px-3.5">Cedera &amp; Golongan</th>
+                      <th className="py-3 px-3.5">
+                        {t('medicalCenter.columns.injuryAndType')}
+                      </th>
                     )}
-                    {isMedColVisible('date') && <th className="py-3 px-3.5">Tanggal</th>}
+                    {isMedColVisible('date') && (
+                      <th className="py-3 px-3.5">{t('medicalCenter.columns.date')}</th>
+                    )}
                     {isMedColVisible('origDuration') && (
-                      <th className="py-3 px-3.5">Durasi Asli</th>
+                      <th className="py-3 px-3.5">
+                        {t('medicalCenter.columns.originalDuration')}
+                      </th>
                     )}
                     {isMedColVisible('newDuration') && (
-                      <th className="py-3 px-3.5">Durasi Baru</th>
+                      <th className="py-3 px-3.5">
+                        {t('medicalCenter.columns.newDuration')}
+                      </th>
                     )}
-                    {isMedColVisible('saved') && <th className="py-3 px-3.5">Dihemat</th>}
+                    {isMedColVisible('saved') && (
+                      <th className="py-3 px-3.5">{t('medicalCenter.columns.saved')}</th>
+                    )}
                     {isMedColVisible('returnDate') && (
-                      <th className="py-3 px-3.5">Tanggal Kembali</th>
+                      <th className="py-3 px-3.5">
+                        {t('medicalCenter.columns.returnDate')}
+                      </th>
                     )}
-                    <th className="py-3 px-3.5 text-right">Aksi</th>
+                    <th className="py-3 px-3.5 text-right">
+                      {t('medicalCenter.columns.actions')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--app-border)] text-xs">
@@ -2313,7 +2509,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                               className="w-4 h-4 rounded accent-[var(--club-primary)] cursor-pointer"
                             />
                             <span className="text-[11px] whitespace-nowrap">
-                              {rec.isAppliedInGame ? 'Sudah' : 'Belum'}
+                              {rec.isAppliedInGame
+                                ? t('medicalCenter.records.appliedShort')
+                                : t('medicalCenter.records.notAppliedShort')}
                             </span>
                           </label>
                         </td>
@@ -2324,7 +2522,10 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                             <div>
                               <div className="font-bold text-[var(--app-text)]">{rec.playerName}</div>
                               <div className="text-[11px] text-[var(--app-text-muted)]">
-                                {rec.playerPosition} · Musim {rec.seasonYear || '-'}
+                                {t('medicalCenter.playerSeasonLine', {
+                                  position: rec.playerPosition,
+                                  season: rec.seasonYear || '-',
+                                })}
                               </div>
                             </div>
                           </div>
@@ -2332,7 +2533,8 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                             <div className="mt-1.5 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-1.5 max-w-xs">
                               <ShieldAlert className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
                               <span className="break-words">
-                                <strong>Masa adaptasi:</strong> {data?.settings.adaptationNote}
+                                <strong>{t('medicalCenter.records.adaptationPrefix')}</strong>{' '}
+                                {data?.settings.adaptationNote}
                               </span>
                             </div>
                           )}
@@ -2348,15 +2550,18 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                               </span>
                               {rec.source === 'UNEXPECTED_EVENT' && (
                                 <span className="px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
-                                  Kejadian Tak Terduga
+                                  {t('eventTypeShort.unexpectedEvent')}
                                 </span>
                               )}
                             </div>
                             <div className="text-[11px] text-[var(--app-text-secondary)] mt-0.5">
-                              Golongan: <span>{rec.injuryTypeName}</span>
+                              {t('medicalCenter.records.categoryLine', {
+                                name: rec.injuryTypeName,
+                              })}
                             </div>
                             <div className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                              {rec.appliedLevelName} ({rec.appliedLevelPercent}%) ×{' '}
+                              {getLevelDisplayName(rec.appliedLevelName, t)} (
+                              {rec.appliedLevelPercent}%) ×{' '}
                               {rec.effectivenessPercentSnapshot}% ={' '}
                               <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                                 {rec.effectivePercent}%
@@ -2383,7 +2588,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
                         {isMedColVisible('newDuration') && (
                           <td className={`${medCell} align-top tabular-nums font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap`}>
-                            {rec.newDurationDays} hari
+                            {t('medicalCenter.daysCount', {
+                              days: rec.newDurationDays,
+                            })}
                           </td>
                         )}
 
@@ -2396,7 +2603,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                                   : 'text-[var(--app-text-muted)]'
                               }`}
                             >
-                              {rec.daysSaved > 0 ? `-${rec.daysSaved} hari` : '0 hari'}
+                              {rec.daysSaved > 0
+                                ? t('medicalCenter.negativeDays', {
+                                    days: rec.daysSaved,
+                                  })
+                                : t('medicalCenter.daysCount', { days: 0 })}
                             </span>
                           </td>
                         )}
@@ -2419,8 +2630,10 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditInjuryModal(rec)}
-                              title="Edit catatan cedera"
-                              aria-label={`Edit catatan ${rec.playerName}`}
+                              title={t('medicalCenter.records.editTooltip')}
+                              aria-label={t('medicalCenter.records.editAria', {
+                                player: rec.playerName,
+                              })}
                               className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
@@ -2432,14 +2645,19 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                                   isOpen: true,
                                   type: 'DELETE_RECORD',
                                   targetRecordId: rec.id,
-                                  title: 'Hapus Catatan Cedera',
-                                  message: `Hapus catatan cedera "${rec.playerName}" (${displayInjuryName})?`,
-                                  confirmLabel: 'Hapus',
+                                  title: t('medicalCenter.records.deleteTitle'),
+                                  message: t('medicalCenter.records.deleteMessage', {
+                                    player: rec.playerName,
+                                    injury: displayInjuryName,
+                                  }),
+                                  confirmLabel: t('common.delete'),
                                   isDestructive: true,
                                 })
                               }
-                              title="Hapus catatan cedera"
-                              aria-label={`Hapus catatan ${rec.playerName}`}
+                              title={t('medicalCenter.records.deleteTooltip')}
+                              aria-label={t('medicalCenter.records.deleteAria', {
+                                player: rec.playerName,
+                              })}
                               className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2458,7 +2676,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               visibleCount={visibleRecordsCount}
               step={20}
               onLoadMore={setVisibleRecordsCount}
-              itemLabel="catatan cedera"
+              itemLabel={t('medicalCenter.loadMoreRecords')}
             />
           </>
         )}
@@ -2472,10 +2690,10 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
           <div>
             <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider flex items-center gap-2">
               <Settings className="w-4 h-4 text-[var(--club-accent-text)]" />
-              <span>Pengaturan Aturan Realisme (Per Save)</span>
+              <span>{t('medicalCenter.settings.title')}</span>
             </h2>
             <p className="text-xs text-[var(--app-text-muted)] mt-0.5 break-words">
-              Mengatur efektivitas jenis cedera, ambang minimal, batas hari dihemat, dan saran masa adaptasi.
+              {t('medicalCenter.settings.subtitle')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -2488,16 +2706,15 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 setConfirmState({
                   isOpen: true,
                   type: 'RESET_SETTINGS',
-                  title: 'Reset Pengaturan Realisme',
-                  message:
-                    'Kembalikan semua aturan realisme Medical Center ke nilai awal bawaan?',
-                  confirmLabel: 'Reset Pengaturan',
+                  title: t('medicalCenter.settings.resetTitle'),
+                  message: t('medicalCenter.settings.resetMessage'),
+                  confirmLabel: t('medicalCenter.settings.resetConfirm'),
                   isDestructive: false,
                 })
               }
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Awal</span>
+              <span>{t('medicalCenter.settings.resetButton')}</span>
             </AppButton>
             <AppButton
               type="button"
@@ -2507,7 +2724,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               onClick={handleSaveSettings}
             >
               <Save className="w-3.5 h-3.5" />
-              <span>Simpan Pengaturan</span>
+              <span>{t('medicalCenter.settings.saveButton')}</span>
             </AppButton>
           </div>
         </div>
@@ -2526,10 +2743,10 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
           <div className="space-y-3">
             <div>
               <h3 className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider">
-                a. Efektivitas Menurut Jenis Cedera
+                {t('medicalCenter.settings.sectionA')}
               </h3>
               <p className="text-[11px] text-[var(--app-text-muted)] mt-0.5">
-                Persen efektif = Persen level aktif × Efektivitas jenis cedera.
+                {t('medicalCenter.settings.formulaNote')}
               </p>
             </div>
 
@@ -2545,7 +2762,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                     onChange={(e) =>
                       handleUpdateInjuryTypeField(item.id, 'name', e.target.value)
                     }
-                    placeholder="Nama jenis cedera"
+                    placeholder={t('medicalCenter.settings.injuryTypeNamePlaceholder')}
                     className={`${APP_INPUT_CLS} flex-1 min-w-0`}
                   />
                   <div className="flex items-center gap-1 shrink-0">
@@ -2577,7 +2794,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 type="text"
                 value={newInjuryTypeName}
                 onChange={(e) => setNewInjuryTypeName(e.target.value)}
-                placeholder="Tambah jenis cedera baru..."
+                placeholder={t('medicalCenter.settings.newInjuryTypePlaceholder')}
                 className={`${APP_INPUT_CLS} flex-1 min-w-[160px]`}
               />
               <div className="flex items-center gap-1">
@@ -2600,7 +2817,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 className="shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                <span>Tambah</span>
+                <span>{t('common.add')}</span>
               </AppButton>
             </div>
           </div>
@@ -2610,7 +2827,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  b. Ambang Minimal Durasi Asli (hari)
+                  {t('medicalCenter.settings.minDurationLabel')}
                 </label>
                 <input
                   type="number"
@@ -2622,13 +2839,13 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   className={`${APP_INPUT_CLS} tabular-nums`}
                 />
                 <p className="text-[11px] text-[var(--app-text-muted)] mt-1">
-                  Pengurangan hanya berlaku jika durasi asli ≥ nilai ini.
+                  {t('medicalCenter.settings.minDurationHint')}
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  d. Batas Hari Dihemat per Cedera (opsional)
+                  {t('medicalCenter.settings.maxSavedLabel')}
                 </label>
                 <input
                   type="number"
@@ -2637,23 +2854,26 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   step={1}
                   value={maxSavedInput}
                   onChange={(e) => setMaxSavedInput(e.target.value)}
-                  placeholder="contoh: 28"
+                  placeholder={t('medicalCenter.settings.maxSavedPlaceholder')}
                   className={`${APP_INPUT_CLS} tabular-nums`}
                 />
                 <p className="text-[11px] text-[var(--app-text-muted)] mt-1">
-                  Kosong = tanpa batas maksimum.
+                  {t('medicalCenter.settings.maxSavedHint')}
                 </p>
               </div>
             </div>
 
             <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text-secondary)] break-words">
-              <strong className="text-[var(--app-text)]">c. Pembulatan:</strong> Hari yang dihemat selalu dibulatkan ke bawah menjadi hari bulat (misal 3,8 hari → 3 hari).
+              <strong className="text-[var(--app-text)]">
+                {t('medicalCenter.settings.roundingLabel')}
+              </strong>{' '}
+              {t('medicalCenter.settings.roundingDescription')}
             </div>
 
             <div className="space-y-2.5 p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-[var(--app-text)]">
-                  e. Masa Adaptasi (jika durasi baru minimal):
+                  {t('medicalCenter.settings.adaptationLabel')}
                 </label>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <input
@@ -2665,12 +2885,14 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                     onChange={(e) => setAdaptMinInput(e.target.value)}
                     className={`${APP_INPUT_CLS} w-20 text-right tabular-nums`}
                   />
-                  <span className="text-xs text-[var(--app-text-muted)]">hari</span>
+                  <span className="text-xs text-[var(--app-text-muted)]">
+                    {t('medicalCenter.units.days')}
+                  </span>
                 </div>
               </div>
               <div>
                 <label className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                  Catatan saran masa adaptasi (hanya catatan pengingat):
+                  {t('medicalCenter.settings.adaptationNoteLabel')}
                 </label>
                 <input
                   type="text"
@@ -2681,7 +2903,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       adaptationNote: e.target.value,
                     }))
                   }
-                  placeholder={DEFAULT_MEDICAL_ADAPTATION_NOTE}
+                  placeholder={t('medicalCenter.settings.adaptationNotePlaceholder')}
                   className={APP_INPUT_CLS}
                 />
               </div>
@@ -2695,10 +2917,14 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             <div>
               <h3 className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider flex items-center gap-1.5">
                 <BookOpen className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                <span>f. Kamus Kata Kunci Golongan Cedera ({settingsDraft.keywordDictionary.length})</span>
+                <span>
+                  {t('medicalCenter.keyword.title', {
+                    count: settingsDraft.keywordDictionary.length,
+                  })}
+                </span>
               </h3>
               <p className="text-[11px] text-[var(--app-text-muted)] mt-0.5 break-words">
-                Dipakai untuk mengisi Golongan otomatis saat mengetik nama cedera (tidak membedakan huruf besar/kecil). Jika beberapa kata kunci cocok dengan golongan berbeda, golongan dengan efektivitas terendah yang dipilih.
+                {t('medicalCenter.keyword.description')}
               </p>
             </div>
             <div className="relative w-full sm:w-64">
@@ -2707,7 +2933,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 type="text"
                 value={keywordFilterText}
                 onChange={(e) => setKeywordFilterText(e.target.value)}
-                placeholder="Cari kata kunci atau golongan..."
+                placeholder={t('medicalCenter.keyword.searchPlaceholder')}
                 className={`${APP_INPUT_CLS} pl-8`}
               />
             </div>
@@ -2719,7 +2945,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               type="text"
               value={newKeywordText}
               onChange={(e) => setNewKeywordText(e.target.value)}
-              placeholder="Kata kunci baru (misal: calf strain, memar)..."
+              placeholder={t('medicalCenter.keyword.newPlaceholder')}
               className={`${APP_INPUT_CLS} flex-1`}
             />
             <select
@@ -2741,7 +2967,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               className="shrink-0"
             >
               <Plus className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-              <span>Tambah Kata Kunci</span>
+              <span>{t('medicalCenter.keyword.addButton')}</span>
             </AppButton>
           </div>
 
@@ -2764,8 +2990,8 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 return (
                   <div className="p-4 text-center text-xs text-[var(--app-text-muted)]">
                     {settingsDraft.keywordDictionary.length === 0
-                      ? 'Kamus kata kunci kosong.'
-                      : 'Tidak ada kata kunci yang cocok dengan pencarian.'}
+                      ? t('medicalCenter.keyword.empty')
+                      : t('medicalCenter.keyword.noMatch')}
                   </div>
                 );
               }
@@ -2781,7 +3007,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                     onChange={(e) =>
                       handleUpdateKeywordEntry(entry.id, 'keyword', e.target.value)
                     }
-                    placeholder="Kata kunci"
+                    placeholder={t('medicalCenter.keyword.keywordPlaceholder')}
                     className={`${APP_INPUT_CLS} flex-1`}
                   />
                   <div className="flex items-center gap-2">
@@ -2801,8 +3027,10 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeleteKeywordEntry(entry.id)}
-                      title="Hapus kata kunci"
-                      aria-label={`Hapus kata kunci ${entry.keyword}`}
+                      title={t('medicalCenter.keyword.deleteTooltip')}
+                      aria-label={t('medicalCenter.keyword.deleteAria', {
+                        keyword: entry.keyword,
+                      })}
                       className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -2813,7 +3041,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             })()}
           </div>
           <p className="text-[11px] text-[var(--app-text-muted)]">
-            Klik <strong className="text-[var(--app-text)]">Simpan Pengaturan</strong> di atas setelah menambah, mengubah, atau menghapus kata kunci agar tersimpan ke save.
+            {t('medicalCenter.keyword.saveNotePrefix')}{' '}
+            <strong className="text-[var(--app-text)]">
+              {t('medicalCenter.settings.saveButton')}
+            </strong>{' '}
+            {t('medicalCenter.keyword.saveNoteSuffix')}
           </p>
         </div>
       </section>
@@ -2825,11 +3057,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
         <div className="p-4 sm:p-5 border-b border-[var(--app-border)] flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider flex items-center gap-2">
             <History className="w-4 h-4 text-[var(--club-accent-text)]" />
-            <span>Riwayat Pembukaan Level</span>
+            <span>{t('medicalCenter.history.title')}</span>
           </h2>
           {reversedUnlockHistory.length > 0 && (
             <ColumnVisibilityControl
-              columns={MED_UNLOCK_COLUMNS}
+              columns={medUnlockColumns}
               isVisible={isUnlockColVisible}
               onToggle={toggleUnlockCol}
               onReset={resetUnlockCols}
@@ -2840,7 +3072,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
         {reversedUnlockHistory.length === 0 ? (
           <div className="p-6 text-center text-xs text-[var(--app-text-muted)]">
-            Belum ada level Medical Center yang dibuka.
+            {t('medicalCenter.history.empty')}
           </div>
         ) : (
           <>
@@ -2856,16 +3088,25 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300 tabular-nums">
                         {rec.method === 'BUILD'
                           ? formatMedicalEuro(rec.costPaid)
-                          : 'Gratis (€0)'}
+                          : t('medicalCenter.freeZero')}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--app-text-secondary)]">
                       {rec.method === 'BUILD'
-                        ? 'Bangun Level (Budget Transfer)'
-                        : `Hadiah: ${rec.rewardSourceLabel}`}
+                        ? t('medicalCenter.history.buildMethod')
+                        : t('medicalCenter.history.rewardMethod', {
+                            source: getRewardSourceLabel(
+                              rec.rewardSourceType,
+                              rec.rewardSourceLabel,
+                              t
+                            ),
+                          })}
                     </p>
                     <p className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                      Musim {rec.seasonYear || '-'} · {formatShortIdDate(rec.gameDate)}
+                      {t('medicalCenter.history.seasonDate', {
+                        season: rec.seasonYear || '-',
+                        date: formatShortIdDate(rec.gameDate),
+                      })}
                     </p>
                   </div>
                 </StaggerItem>
@@ -2877,14 +3118,22 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               <table className="w-full text-left border-collapse min-w-[560px]">
                 <thead>
                   <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider">
-                    <th className="py-2.5 px-3.5">Level</th>
+                    <th className="py-2.5 px-3.5">{t('medicalCenter.columns.level')}</th>
                     {isUnlockColVisible('method') && (
-                      <th className="py-2.5 px-3.5">Cara / Sumber</th>
+                      <th className="py-2.5 px-3.5">
+                        {t('medicalCenter.columns.methodSource')}
+                      </th>
                     )}
-                    {isUnlockColVisible('cost') && <th className="py-2.5 px-3.5">Biaya</th>}
-                    {isUnlockColVisible('season') && <th className="py-2.5 px-3.5">Musim</th>}
+                    {isUnlockColVisible('cost') && (
+                      <th className="py-2.5 px-3.5">{t('medicalCenter.columns.cost')}</th>
+                    )}
+                    {isUnlockColVisible('season') && (
+                      <th className="py-2.5 px-3.5">{t('medicalCenter.columns.season')}</th>
+                    )}
                     {isUnlockColVisible('gameDate') && (
-                      <th className="py-2.5 px-3.5">Tanggal Game</th>
+                      <th className="py-2.5 px-3.5">
+                        {t('medicalCenter.columns.gameDate')}
+                      </th>
                     )}
                   </tr>
                 </thead>
@@ -2897,15 +3146,21 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       {isUnlockColVisible('method') && (
                         <td className={medCell}>
                           {rec.method === 'BUILD'
-                            ? 'Bangun Level (Budget Transfer)'
-                            : `Hadiah: ${rec.rewardSourceLabel}`}
+                            ? t('medicalCenter.history.buildMethod')
+                            : t('medicalCenter.history.rewardMethod', {
+                                source: getRewardSourceLabel(
+                                  rec.rewardSourceType,
+                                  rec.rewardSourceLabel,
+                                  t
+                                ),
+                              })}
                         </td>
                       )}
                       {isUnlockColVisible('cost') && (
                         <td className={`${medCell} font-mono tabular-nums text-amber-700 dark:text-amber-300`}>
                           {rec.method === 'BUILD'
                             ? formatMedicalEuro(rec.costPaid)
-                            : 'Gratis (€0)'}
+                            : t('medicalCenter.freeZero')}
                         </td>
                       )}
                       {isUnlockColVisible('season') && (
@@ -2927,7 +3182,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               visibleCount={visibleUnlockCount}
               step={20}
               onLoadMore={setVisibleUnlockCount}
-              itemLabel="riwayat pembukaan"
+              itemLabel={t('medicalCenter.loadMoreHistory')}
             />
           </>
         )}
@@ -2941,8 +3196,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
         onClose={() => setEditingLevel(null)}
         title={
           editingLevel
-            ? `Edit Level ${editingLevel.levelNumber}: ${editingLevel.name}`
-            : 'Edit Level'
+            ? t('medicalCenter.modal.editLevelTitle', {
+                number: editingLevel.levelNumber,
+                name: editingLevel.name,
+              })
+            : t('medicalCenter.modal.editLevelFallbackTitle')
         }
         mobileVariant="bottom-sheet"
         maxWidthClass="md:max-w-md"
@@ -2954,7 +3212,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               onClick={() => setEditingLevel(null)}
               className="w-full sm:w-auto"
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -2963,7 +3221,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               onClick={handleSaveLevel}
               className="w-full sm:w-auto"
             >
-              Simpan Level
+              {t('medicalCenter.modal.saveLevel')}
             </AppButton>
           </div>
         }
@@ -2977,7 +3235,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
         <div className="space-y-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Biaya Bangun (€)
+              {t('medicalCenter.modal.buildCostLabel')}
             </label>
             <input
               type="number"
@@ -2991,7 +3249,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Persen Pengurangan Durasi Cedera (%)
+              {t('medicalCenter.modal.reductionLabel')}
             </label>
             <input
               type="number"
@@ -3007,7 +3265,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Biaya Perawatan Tahunan Opsional (€)
+              {t('medicalCenter.modal.maintenanceLabel')}
             </label>
             <input
               type="number"
@@ -3015,7 +3273,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               min={0}
               value={levelMaintInput}
               onChange={(e) => setLevelMaintInput(e.target.value)}
-              placeholder="Kosongkan jika tidak ada"
+              placeholder={t('medicalCenter.modal.maintenancePlaceholder')}
               className={`${APP_INPUT_CLS} tabular-nums`}
             />
           </div>
@@ -3038,9 +3296,13 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
         title={
           unlockModalState
             ? unlockModalState.mode === 'BUILD'
-              ? `Bangun Level ${unlockModalState.level.name}`
-              : `Buka Level ${unlockModalState.level.name} lewat Hadiah`
-            : 'Buka Level'
+              ? t('medicalCenter.modal.unlockBuildTitle', {
+                  level: unlockModalState.level.name,
+                })
+              : t('medicalCenter.modal.unlockRewardTitle', {
+                  level: unlockModalState.level.name,
+                })
+            : t('medicalCenter.modal.unlockTitle')
         }
         mobileVariant="bottom-sheet"
         maxWidthClass="md:max-w-md"
@@ -3052,7 +3314,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               onClick={() => setUnlockModalState(null)}
               className="w-full sm:w-auto"
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             <AppButton
               type="button"
@@ -3061,7 +3323,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               onClick={handleConfirmUnlock}
               className="w-full sm:w-auto"
             >
-              {unlockModalState?.mode === 'BUILD' ? 'Konfirmasi Bangun' : 'Konfirmasi Buka'}
+              {unlockModalState?.mode === 'BUILD'
+                ? t('medicalCenter.modal.confirmBuild')
+                : t('medicalCenter.modal.confirmUnlockReward')}
             </AppButton>
           </div>
         }
@@ -3076,21 +3340,27 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
             <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-1.5 text-xs">
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--app-text-muted)]">Level:</span>
+                <span className="text-[var(--app-text-muted)]">
+                  {t('medicalCenter.modal.levelLabel')}
+                </span>
                 <strong className="text-[var(--app-text)] tabular-nums">
                   {unlockModalState.level.name} (-{unlockModalState.level.reductionPercent}%)
                 </strong>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--app-text-muted)]">Biaya (Budget Transfer):</span>
+                <span className="text-[var(--app-text-muted)]">
+                  {t('medicalCenter.modal.costLabel')}
+                </span>
                 <strong className="font-mono text-amber-700 dark:text-amber-300 tabular-nums">
                   {unlockModalState.mode === 'BUILD'
                     ? formatMedicalEuro(unlockModalState.level.buildCost)
-                    : 'Gratis (€0)'}
+                    : t('medicalCenter.freeZero')}
                 </strong>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--app-text-muted)]">Musim &amp; Tanggal Game:</span>
+                <span className="text-[var(--app-text-muted)]">
+                  {t('medicalCenter.modal.seasonDateLabel')}
+                </span>
                 <span className="text-[var(--app-text-secondary)] tabular-nums">
                   {currentSeason.seasonYear} · {formatShortIdDate(currentGameDate)}
                 </span>
@@ -3100,16 +3370,10 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             {unlockModalState.mode === 'REWARD' && (
               <div className="space-y-2.5">
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)]">
-                  Sumber Hadiah:
+                  {t('medicalCenter.modal.rewardSourceLabel')}
                 </label>
                 <div className="space-y-2">
-                  {(
-                    [
-                      'WORLD_TOUR_TOKEN',
-                      'OWNER_OBJECTIVE',
-                      'OTHER',
-                    ] as MedicalRewardSourceType[]
-                  ).map((src) => (
+                  {REWARD_SOURCE_TYPES.map((src) => (
                     <label
                       key={src}
                       className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition-colors min-h-[44px] ${
@@ -3128,7 +3392,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                         }}
                         className="accent-[var(--club-primary)]"
                       />
-                      <span>{REWARD_SOURCE_LABELS[src]}</span>
+                      <span>{getRewardSourceLabel(src, undefined, t)}</span>
                     </label>
                   ))}
                 </div>
@@ -3138,7 +3402,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                     type="text"
                     value={rewardCustomLabel}
                     onChange={(e) => setRewardCustomLabel(e.target.value)}
-                    placeholder="Ketik sumber hadiah lainnya..."
+                    placeholder={t('medicalCenter.modal.rewardOtherPlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                 )}
@@ -3155,7 +3419,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
         isOpen={Boolean(isInjuryModalOpen && data)}
         onClose={handleCloseInjuryModal}
         icon={<Stethoscope className="w-4 h-4 text-[var(--club-accent-text)]" />}
-        title={editingRecord ? 'Edit Catatan Cedera' : 'Catat Cedera & Kalkulator'}
+        title={
+          editingRecord
+            ? t('medicalCenter.modal.editInjuryTitle')
+            : t('medicalCenter.modal.addInjuryTitle')
+        }
         mobileVariant="fullscreen"
         maxWidthClass="md:max-w-xl"
         footer={
@@ -3166,7 +3434,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               onClick={handleCloseInjuryModal}
               className="w-full sm:w-auto"
             >
-              Batal
+              {t('common.cancel')}
             </AppButton>
             {!editingRecord && (
               <AppButton
@@ -3176,7 +3444,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 onClick={() => handleSaveInjuryRecord(true)}
                 className="w-full sm:w-auto"
               >
-                {injurySaving ? 'Menyimpan...' : 'Simpan dan catat lagi'}
+                {injurySaving
+                  ? t('common.saving')
+                  : t('medicalCenter.modal.saveAndAddAnother')}
               </AppButton>
             )}
             <AppButton
@@ -3187,10 +3457,10 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               className="w-full sm:w-auto"
             >
               {injurySaving
-                ? 'Menyimpan...'
+                ? t('common.saving')
                 : editingRecord
-                ? 'Simpan Perubahan'
-                : 'Simpan Catatan'}
+                ? t('medicalCenter.modal.saveChanges')
+                : t('medicalCenter.modal.saveRecord')}
             </AppButton>
           </div>
         }
@@ -3211,7 +3481,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 <AppAlert
                   tone="danger"
                   icon={<AlertCircle className="w-4 h-4 text-rose-500" />}
-                  title="Gagal menyimpan ke Firestore"
+                  title={t('medicalCenter.modal.saveFirestoreErrorTitle')}
                 >
                   <span className="font-mono text-[11px] break-words block">
                     {injuryModalError}
@@ -3223,7 +3493,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             {/* Pilih Pemain dengan Pencarian */}
             <div ref={playerFieldRef} className="space-y-2">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)]">
-                Pemain *
+                {t('medicalCenter.modal.playerLabel')}
               </label>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-[var(--app-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -3231,7 +3501,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   type="text"
                   value={playerSearch}
                   onChange={(e) => setPlayerSearch(e.target.value)}
-                  placeholder="Cari nama atau posisi pemain (Skuad Utama & U21)..."
+                  placeholder={t('medicalCenter.modal.playerSearchPlaceholder')}
                   className={`${APP_INPUT_CLS} pl-8`}
                 />
               </div>
@@ -3239,14 +3509,15 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               {selectedPlayerObj && (
                 <div className="px-3 py-2 rounded-xl bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-xs flex items-center justify-between gap-2">
                   <span className="text-[var(--app-text)] truncate">
-                    Terpilih: <strong>{selectedPlayerObj.name}</strong> ({selectedPlayerObj.position})
+                    {t('medicalCenter.modal.selectedPrefix')}{' '}
+                    <strong>{selectedPlayerObj.name}</strong> ({selectedPlayerObj.position})
                   </span>
                   <button
                     type="button"
                     onClick={() => setSelectedPlayerId('')}
                     className="text-[11px] text-[var(--club-accent-text)] font-semibold hover:underline cursor-pointer shrink-0"
                   >
-                    Ganti
+                    {t('medicalCenter.modal.changePlayer')}
                   </button>
                 </div>
               )}
@@ -3256,7 +3527,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   tone="warning"
                   icon={<AlertTriangle className="w-4 h-4 text-amber-500" />}
                 >
-                  Pemain ini masih cedera sampai{' '}
+                  {t('medicalCenter.modal.overlappingUntil')}{' '}
                   <strong className="tabular-nums">
                     {formatShortIdDate(overlappingInjuryUntilDate)}
                   </strong>
@@ -3270,12 +3541,15 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
               >
                 {filteredPlayersForModal.length === 0 ? (
                   <div className="p-3 text-center text-xs text-[var(--app-text-muted)]">
-                    Tidak ada pemain ditemukan.
+                    {t('medicalCenter.modal.noPlayersFound')}
                   </div>
                 ) : (
                   filteredPlayersForModal.map((p) => {
                     const active = selectedPlayerId === p.id;
-                    const catLabel = p.category === 'U21' ? 'U21' : 'Skuad Utama';
+                    const catLabel =
+                      p.category === 'U21'
+                        ? t('squad.categoryU21')
+                        : t('squad.categoryFirstTeam');
                     return (
                       <button
                         key={p.id}
@@ -3314,7 +3588,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div ref={injuryNameFieldRef} className="relative">
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Nama cedera *
+                  {t('medicalCenter.modal.injuryNameLabel')}
                 </label>
                 <input
                   type="text"
@@ -3327,7 +3601,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   onBlur={() => {
                     window.setTimeout(() => setShowInjurySuggestions(false), 150);
                   }}
-                  placeholder="Contoh: Hamstring Strain, Cedera Lutut..."
+                  placeholder={t('medicalCenter.modal.injuryNamePlaceholder')}
                   className={`${APP_INPUT_CLS} ${
                     fieldErrors.injuryName ? 'border-rose-500' : ''
                   }`}
@@ -3350,7 +3624,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                           {sug.label}
                         </span>
                         <span className="text-[10px] text-[var(--app-text-muted)] shrink-0">
-                          {sug.source === 'HISTORY' ? 'Pernah dicatat' : 'Kamus'}
+                          {sug.source === 'HISTORY'
+                            ? t('medicalCenter.modal.suggestionHistory')
+                            : t('medicalCenter.modal.suggestionDictionary')}
                           {sug.categoryName ? ` · ${sug.categoryName}` : ''}
                         </span>
                       </button>
@@ -3368,7 +3644,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
               <div ref={injuryDateFieldRef}>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Tanggal Cedera *
+                  {t('medicalCenter.modal.injuryDateLabel')}
                 </label>
                 <DatePicker
                   value={injuryDateInput}
@@ -3378,8 +3654,8 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   }}
                   clearable={false}
                   size="sm"
-                  label="Tanggal Cedera"
-                  ariaLabel="Tanggal Cedera"
+                  label={t('medicalCenter.modal.injuryDatePickerLabel')}
+                  ariaLabel={t('medicalCenter.modal.injuryDatePickerLabel')}
                 />
                 {fieldErrors.injuryDate && (
                   <p className="mt-1 text-[11px] text-rose-500 flex items-center gap-1">
@@ -3394,7 +3670,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             <div ref={categoryFieldRef} className="space-y-2">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Golongan *
+                  {t('medicalCenter.modal.categoryLabel')}
                 </label>
                 <select
                   value={selectedInjuryTypeId}
@@ -3411,10 +3687,12 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                     fieldErrors.category ? 'border-rose-500' : ''
                   }`}
                 >
-                  <option value="">-- Otomatis (ketik nama cedera atau pilih manual) --</option>
-                  {modalInjuryTypeOptions.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.effectivenessPercent}%)
+                  <option value="">
+                    {t('medicalCenter.modal.categoryAutoOption')}
+                  </option>
+                  {modalInjuryTypeOptions.map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {formatCategoryOptionLabel(t, type)}
                     </option>
                   ))}
                 </select>
@@ -3429,21 +3707,27 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 {/* Label sumber di bawah kolom Golongan */}
                 <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
                   <span className="text-[var(--app-text-muted)]">
-                    Sumber:{' '}
+                    {t('medicalCenter.modal.sourcePrefix')}{' '}
                     {categorySource === 'DICTIONARY' && matchedKeywordText ? (
                       <strong className="text-emerald-600 dark:text-emerald-400">
-                        dari kamus (kata kunci: {matchedKeywordText})
+                        {t('medicalCenter.modal.sourceDictionaryKeyword', {
+                          keyword: matchedKeywordText,
+                        })}
                       </strong>
                     ) : categorySource === 'AI' ? (
-                      <strong className="text-[var(--club-secondary-text)]">dari AI</strong>
+                      <strong className="text-[var(--club-secondary-text)]">
+                        {t('medicalCenter.modal.sourceAi')}
+                      </strong>
                     ) : categorySource === 'MANUAL' ? (
-                      <strong className="text-amber-700 dark:text-amber-300">manual</strong>
+                      <strong className="text-amber-700 dark:text-amber-300">
+                        {t('medicalCenter.modal.sourceManual')}
+                      </strong>
                     ) : injuryNameInput.trim() ? (
                       <span className="text-[var(--app-text-secondary)]">
-                        belum cocok di kamus
+                        {t('medicalCenter.modal.sourceNotFound')}
                       </span>
                     ) : (
-                      <span>otomatis (ketik nama cedera)</span>
+                      <span>{t('medicalCenter.modal.sourceAuto')}</span>
                     )}
                   </span>
                 </div>
@@ -3455,7 +3739,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-start sm:items-center gap-1.5 text-[11px] text-amber-900 dark:text-amber-200">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5 sm:mt-0" />
-                      <span>Tidak ada kata kunci yang cocok di kamus.</span>
+                      <span>{t('medicalCenter.ai.noKeywordMatch')}</span>
                     </div>
 
                     {!aiClassifying ? (
@@ -3467,7 +3751,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                         className="shrink-0"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>Golongkan dengan AI</span>
+                        <span>{t('medicalCenter.ai.classifyButton')}</span>
                       </AppButton>
                     ) : (
                       <AppButton
@@ -3478,7 +3762,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                         className="shrink-0"
                       >
                         <X className="w-3.5 h-3.5" />
-                        <span>Batalkan</span>
+                        <span>{t('medicalCenter.ai.cancelButton')}</span>
                       </AppButton>
                     )}
                   </div>
@@ -3501,7 +3785,11 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       <div className="space-y-0.5">
                         <div className="text-[11px] font-bold text-[var(--club-secondary-text)] flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>Saran AI: {aiSuggestion.categoryName}</span>
+                          <span>
+                            {t('medicalCenter.ai.suggestionLabel', {
+                              category: aiSuggestion.categoryName,
+                            })}
+                          </span>
                         </div>
                         <p className="text-[11px] text-[var(--app-text-secondary)] break-words">
                           {aiSuggestion.reason}
@@ -3515,7 +3803,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                           onClick={handleConfirmAiSuggestion}
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Konfirmasi Pilihan AI</span>
+                          <span>{t('medicalCenter.ai.confirmButton')}</span>
                         </AppButton>
                         <AppButton
                           type="button"
@@ -3523,7 +3811,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                           size="sm"
                           onClick={() => setAiSuggestion(null)}
                         >
-                          Abaikan
+                          {t('medicalCenter.ai.ignoreButton')}
                         </AppButton>
                       </div>
                     </div>
@@ -3543,9 +3831,12 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       className="w-4 h-4 rounded accent-[var(--club-primary)] cursor-pointer shrink-0"
                     />
                     <span className="break-words">
-                      Ingat untuk nama cedera ini{' '}
+                      {t('medicalCenter.modal.rememberPrefix')}{' '}
                       <span className="text-[var(--app-text-muted)]">
-                        (simpan &ldquo;{injuryNameInput.trim()}&rdquo; → {activeModalInjuryType.name} ke kamus)
+                        {t('medicalCenter.modal.rememberDetail', {
+                          injury: injuryNameInput.trim(),
+                          category: getCategoryBaseName(activeModalInjuryType.name),
+                        })}
                       </span>
                     </span>
                   </label>
@@ -3555,7 +3846,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
             {/* Durasi Asli */}
             <div ref={durationFieldRef}>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Durasi Asli *
+                {t('medicalCenter.modal.durationLabel')}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
@@ -3564,7 +3855,7 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   min={1}
                   step={1}
                   value={durationValueInput}
-                  placeholder="Contoh: 14"
+                  placeholder={t('medicalCenter.modal.durationPlaceholder')}
                   onChange={(e) => {
                     setDurationValueInput(e.target.value);
                     setFieldErrors((prev) => ({ ...prev, duration: undefined }));
@@ -3580,9 +3871,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                   }
                   className={`${APP_SELECT_CLS} w-full`}
                 >
-                  <option value="DAYS">Hari</option>
-                  <option value="WEEKS">Minggu (1 minggu = 7 hari)</option>
-                  <option value="MONTHS">Bulan (1 bulan = 30 hari)</option>
+                  <option value="DAYS">{t('medicalCenter.units.dayOption')}</option>
+                  <option value="WEEKS">{t('medicalCenter.units.weekOption')}</option>
+                  <option value="MONTHS">{t('medicalCenter.units.monthOption')}</option>
                 </select>
               </div>
               {fieldErrors.duration && (
@@ -3599,44 +3890,65 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[var(--app-border)] pb-2">
                   <span className="font-bold text-[var(--club-accent-text)] flex items-center gap-1.5">
                     <Calculator className="w-3.5 h-3.5" />
-                    <span>Hasil Perhitungan Otomatis</span>
+                    <span>{t('medicalCenter.calculator.title')}</span>
                   </span>
                   <span className="text-[11px] text-[var(--app-text-muted)]">
-                    {editingRecord ? 'Level tercatat:' : 'Level aktif:'}{' '}
+                    {editingRecord
+                      ? t('medicalCenter.calculator.recordedLevelLabel')
+                      : t('medicalCenter.calculator.activeLevelLabel')}{' '}
                     <strong className="text-[var(--app-text)]">
-                      {calculatorLevelInfo.levelName} ({calculatorLevelInfo.levelPercent}%)
+                      {getLevelDisplayName(calculatorLevelInfo.levelName, t)} (
+                      {calculatorLevelInfo.levelPercent}%)
                     </strong>
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-y-1.5 gap-x-4 tabular-nums">
-                  <div className="text-[var(--app-text-muted)]">Persen efektif:</div>
+                  <div className="text-[var(--app-text-muted)]">
+                    {t('medicalCenter.calculator.effectivePercent')}
+                  </div>
                   <div className="text-right font-semibold text-[var(--app-text)]">
                     {calculatorPreview.effectivePercent}% ({calculatorLevelInfo.levelPercent}% ×{' '}
                     {activeModalInjuryType.effectivenessPercent}%)
                   </div>
 
-                  <div className="text-[var(--app-text-muted)]">Durasi asli:</div>
+                  <div className="text-[var(--app-text-muted)]">
+                    {t('medicalCenter.calculator.originalDuration')}
+                  </div>
                   <div className="text-right text-[var(--app-text-secondary)]">
-                    {calculatorPreview.originalDurationDays} hari
+                    {t('medicalCenter.daysCount', {
+                      days: calculatorPreview.originalDurationDays,
+                    })}
                   </div>
 
-                  <div className="text-[var(--app-text-muted)]">Hari yang dihemat:</div>
+                  <div className="text-[var(--app-text-muted)]">
+                    {t('medicalCenter.calculator.daysSaved')}
+                  </div>
                   <div className="text-right font-bold text-emerald-600 dark:text-emerald-400">
-                    {calculatorPreview.daysSaved} hari
+                    {t('medicalCenter.daysCount', {
+                      days: calculatorPreview.daysSaved,
+                    })}
                   </div>
 
-                  <div className="text-[var(--app-text-muted)]">Durasi baru:</div>
+                  <div className="text-[var(--app-text-muted)]">
+                    {t('medicalCenter.calculator.newDuration')}
+                  </div>
                   <div className="text-right font-extrabold text-[var(--app-text)]">
-                    {calculatorPreview.newDurationDays} hari
+                    {t('medicalCenter.daysCount', {
+                      days: calculatorPreview.newDurationDays,
+                    })}
                   </div>
 
-                  <div className="text-[var(--app-text-muted)]">Tanggal kembali asli:</div>
+                  <div className="text-[var(--app-text-muted)]">
+                    {t('medicalCenter.calculator.originalReturnDate')}
+                  </div>
                   <div className="text-right text-[var(--app-text-muted)]">
                     {formatShortIdDate(calculatorPreview.originalReturnDate)}
                   </div>
 
-                  <div className="text-[var(--app-text-muted)]">Tanggal kembali baru:</div>
+                  <div className="text-[var(--app-text-muted)]">
+                    {t('medicalCenter.calculator.newReturnDate')}
+                  </div>
                   <div className="text-right font-bold text-emerald-600 dark:text-emerald-400">
                     {formatShortIdDate(calculatorPreview.newReturnDate)}
                   </div>
@@ -3644,13 +3956,17 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
 
                 {calculatorPreview.belowMinThreshold && (
                   <div className="text-[11px] text-[var(--app-text-muted)] bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2.5 py-1.5">
-                    Tidak ada pengurangan karena durasi asli di bawah ambang minimal ({data.settings.minDurationDays} hari).
+                    {t('medicalCenter.calculator.belowMinNote', {
+                      days: data.settings.minDurationDays,
+                    })}
                   </div>
                 )}
 
                 {calculatorPreview.cappedByMaxSaved && (
                   <div className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
-                    Hari yang dihemat dibatasi maksimal {data.settings.maxDaysSavedPerInjury} hari sesuai aturan.
+                    {t('medicalCenter.calculator.cappedNote', {
+                      days: data.settings.maxDaysSavedPerInjury ?? 0,
+                    })}
                   </div>
                 )}
 
@@ -3660,7 +3976,9 @@ export const MedicalCenterView: React.FC<MedicalCenterViewProps> = ({
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
                       <span className="break-words">
                         <strong className="font-bold">
-                          Masa Adaptasi (≥ {data.settings.adaptationMinNewDurationDays} hari):
+                          {t('medicalCenter.calculator.adaptationTitle', {
+                            days: data.settings.adaptationMinNewDurationDays,
+                          })}
                         </strong>{' '}
                         {data.settings.adaptationNote}
                       </span>
