@@ -181,17 +181,17 @@ export function formatObjectiveDeadline(
 ): string {
   const tr = t ?? ((k: string) => k);
   if (obj.deadlineType === 'NONE') {
-    return t ? tr('seasonLabel.noLimit') : 'Tanpa batas';
+    return t ? tr('seasonLabel.noLimit') : 'No limit';
   }
   if (obj.deadlineType === 'END_OF_SEASON') {
     const yr = (obj.deadlineSeasonYear || '').trim();
     return yr
       ? t
         ? tr('seasonLabel.endOfSeason', { season: yr })
-        : `Akhir musim ${yr}`
+        : `End of season ${yr}`
       : t
         ? tr('seasonLabel.endOfThisSeason')
-        : 'Akhir musim ini';
+        : 'End of this season';
   }
   if (obj.deadlineType === 'SEASON_RANGE') {
     const start = (obj.deadlineSeasonStart || '').trim();
@@ -199,21 +199,21 @@ export function formatObjectiveDeadline(
     if (start && end) {
       return t
         ? tr('seasonLabel.ownerSeasonRange', { start, end })
-        : `Rentang musim ${start} – ${end}`;
+        : `Season range ${start} – ${end}`;
     }
     if (start) {
-      return t ? tr('seasonLabel.fromSeason', { start }) : `Mulai musim ${start}`;
+      return t ? tr('seasonLabel.fromSeason', { start }) : `From season ${start}`;
     }
     if (end) {
-      return t ? tr('seasonLabel.untilSeason', { end }) : `Sampai musim ${end}`;
+      return t ? tr('seasonLabel.untilSeason', { end }) : `Until season ${end}`;
     }
-    return t ? tr('seasonLabel.seasonRangeDefault') : 'Rentang musim';
+    return t ? tr('seasonLabel.seasonRangeDefault') : 'Season range';
   }
   if (obj.deadlineType === 'SPECIFIC_DATE') {
     const dt = (obj.deadlineDate || '').trim();
-    return dt ? formatShortIdDate(dt) : t ? tr('seasonLabel.specificDate') : 'Tanggal tertentu';
+    return dt ? formatShortIdDate(dt) : t ? tr('seasonLabel.specificDate') : 'Specific date';
   }
-  return t ? tr('seasonLabel.noLimit') : 'Tanpa batas';
+  return t ? tr('seasonLabel.noLimit') : 'No limit';
 }
 
 export function getObjectiveDeadlineSortKey(
@@ -456,6 +456,8 @@ export function inferTierNameFromPoints(
 
 const HALF_POSITIVE_TRIGGERS = ['final', 'lolos', 'qualify', 'reach'];
 
+type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
+
 export function evaluateAchievementTiered(
   achievementName: string,
   settings: Pick<
@@ -464,7 +466,8 @@ export function evaluateAchievementTiered(
     | 'achievementPositiveDirections'
     | 'achievementNegativeDirections'
     | 'achievementScopes'
-  >
+  >,
+  t?: TranslateFn
 ): AchievementTieredEvaluation | null {
   const cleanRaw = (achievementName || '').trim();
   if (!cleanRaw) return null;
@@ -480,8 +483,16 @@ export function evaluateAchievementTiered(
       tierName: catalogMatch.item.tierName,
       confidence: 'HIGH',
       origin: 'CATALOG',
-      originLabel: 'Kamus',
-      breakdown: `Cocok kata kunci kamus "${catalogMatch.matchedVariant}" (${catalogMatch.item.tierName}, ${formatTrustDelta(Math.round(Number(catalogMatch.item.points) || 0))})`,
+      originLabel: t ? t('ownerObjectives.origin.catalog') : 'Dictionary',
+      breakdown: t
+        ? t('ownerObjectives.breakdown.catalogMatch', {
+            variant: catalogMatch.matchedVariant,
+            tier: catalogMatch.item.tierName,
+            points: formatTrustDelta(
+              Math.round(Number(catalogMatch.item.points) || 0)
+            ),
+          })
+        : `Matched dictionary keyword "${catalogMatch.matchedVariant}" (${catalogMatch.item.tierName}, ${formatTrustDelta(Math.round(Number(catalogMatch.item.points) || 0))})`,
       matchedCatalogId: catalogMatch.item.id,
       matchedVariant: catalogMatch.matchedVariant,
       direction:
@@ -624,11 +635,38 @@ export function evaluateAchievementTiered(
     const finalLocalPoints = hasHalfPositiveModifier
       ? Math.round(rawTablePoints * 0.5)
       : rawTablePoints;
-    const dirLabel = direction === 'POSITIVE' ? 'positif' : 'negatif';
+    const dirLabel = t
+      ? t(
+          direction === 'POSITIVE'
+            ? 'ownerObjectives.localEngine.positive'
+            : 'ownerObjectives.localEngine.negative'
+        )
+      : direction === 'POSITIVE'
+      ? 'positive'
+      : 'negative';
     const scopeLabel = matchedScope.name.toLowerCase();
-    const basePart = `Arah: ${dirLabel} (${directionKeyword}), Cakupan: ${scopeLabel} (${matchedScopeKw}), poin dasar ${formatTrustDelta(rawTablePoints)}`;
+    const pointsStr = formatTrustDelta(rawTablePoints);
+    const basePart = t
+      ? t('ownerObjectives.breakdown.base', {
+          direction: dirLabel,
+          keyword: directionKeyword,
+          scope: scopeLabel,
+          scopeKeyword: matchedScopeKw,
+          points: pointsStr,
+        })
+      : `Direction: ${dirLabel} (${directionKeyword}), Scope: ${scopeLabel} (${matchedScopeKw}), base points ${pointsStr}`;
     const breakdown = hasHalfPositiveModifier
-      ? `${basePart} × 50% (kata "${halfPositiveKeyword}") = ${formatTrustDelta(finalLocalPoints)}`
+      ? t
+        ? t('ownerObjectives.breakdown.withHalf', {
+            direction: dirLabel,
+            keyword: directionKeyword,
+            scope: scopeLabel,
+            scopeKeyword: matchedScopeKw,
+            points: pointsStr,
+            halfKeyword: halfPositiveKeyword,
+            final: formatTrustDelta(finalLocalPoints),
+          })
+        : `${basePart} × 50% (word "${halfPositiveKeyword}") = ${formatTrustDelta(finalLocalPoints)}`
       : basePart;
 
     return {
@@ -636,7 +674,7 @@ export function evaluateAchievementTiered(
       tierName: inferTierNameFromPoints(finalLocalPoints, catalog),
       confidence: 'MEDIUM',
       origin: 'LOCAL_ENGINE',
-      originLabel: 'Mesin lokal',
+      originLabel: t ? t('ownerObjectives.origin.localEngine') : 'Local engine',
       breakdown,
       matchedCatalogId: null,
       matchedVariant: '',
@@ -655,16 +693,35 @@ export function evaluateAchievementTiered(
 
   if (direction === 'POSITIVE') {
     fallbackPoints = Math.round(Number(generalScope.positivePoints) || 2);
-    breakdown = `Arah: positif (${directionKeyword}), Cakupan: tidak ditemukan (umum), saran poin ${formatTrustDelta(fallbackPoints)}`;
+    breakdown = t
+      ? t('ownerObjectives.breakdown.directionOnly', {
+          direction: t('ownerObjectives.localEngine.positive'),
+          keyword: directionKeyword,
+          points: formatTrustDelta(fallbackPoints),
+        })
+      : `Direction: positive (${directionKeyword}), Scope: not found (general), suggested points ${formatTrustDelta(fallbackPoints)}`;
   } else if (direction === 'NEGATIVE') {
     fallbackPoints = Math.round(Number(generalScope.negativePoints) || -2);
-    breakdown = `Arah: negatif (${directionKeyword}), Cakupan: tidak ditemukan (umum), saran poin ${formatTrustDelta(fallbackPoints)}`;
+    breakdown = t
+      ? t('ownerObjectives.breakdown.directionOnly', {
+          direction: t('ownerObjectives.localEngine.negative'),
+          keyword: directionKeyword,
+          points: formatTrustDelta(fallbackPoints),
+        })
+      : `Direction: negative (${directionKeyword}), Scope: not found (general), suggested points ${formatTrustDelta(fallbackPoints)}`;
   } else if (matchedScope) {
     fallbackPoints = 0;
-    breakdown = `Arah: tidak ditemukan, Cakupan: ${matchedScope.name.toLowerCase()} (${matchedScopeKw}), saran poin 0`;
+    breakdown = t
+      ? t('ownerObjectives.breakdown.scopeOnly', {
+          scope: matchedScope.name.toLowerCase(),
+          scopeKeyword: matchedScopeKw,
+        })
+      : `Direction: not found, Scope: ${matchedScope.name.toLowerCase()} (${matchedScopeKw}), suggested points 0`;
   } else {
     fallbackPoints = 0;
-    breakdown = 'Arah dan cakupan tidak ditemukan, saran poin 0';
+    breakdown = t
+      ? t('ownerObjectives.breakdown.none')
+      : 'Direction and scope not found, suggested points 0';
   }
 
   return {
@@ -672,7 +729,7 @@ export function evaluateAchievementTiered(
     tierName: inferTierNameFromPoints(fallbackPoints, catalog),
     confidence: 'LOW',
     origin: 'GENERAL_FALLBACK',
-    originLabel: 'Mesin lokal',
+    originLabel: t ? t('ownerObjectives.origin.localEngine') : 'Local engine',
     breakdown,
     matchedCatalogId: null,
     matchedVariant: '',

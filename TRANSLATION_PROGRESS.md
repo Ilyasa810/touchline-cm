@@ -38,6 +38,7 @@
 - [x] `src/utils/medicalCenter.ts`
 - [x] `src/components/WorldTourView.tsx`
 - [x] `src/components/OwnerObjectivesView.tsx`
+- [x] `src/utils/ownerObjectives.ts` (label status, `inferTierNameFromPoints`, dan `explanation` tersimpan belum diterjemahkan)
 - [x] `src/components/AssistantObjectivesView.tsx`
 - [x] `src/components/AssistantObjectiveFormModal.tsx`
 - [x] `src/components/AssistantMatchModal.tsx`

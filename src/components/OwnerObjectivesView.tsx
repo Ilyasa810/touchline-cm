@@ -33,6 +33,7 @@ import {
   autoCloseEligibleOwnerObjectives,
 } from '../utils/eventEngine';
 import { getEffectiveAgeReferenceDate, isValidIsoDate } from '../utils/age';
+import { useT } from '../context/LanguageContext';
 import { formatShortIdDate } from '../utils/medicalCenter';
 import {
   clampTrustValue,
@@ -111,19 +112,23 @@ import {
   Search,
 } from 'lucide-react';
 
-const OWNER_STATUS_HISTORY_COLUMNS: ColumnDef[] = [
-  { id: 'objective', label: 'Objektif', locked: true },
-  { id: 'status', label: 'Status', defaultVisible: true },
-  { id: 'gameDate', label: 'Tanggal Game', defaultVisible: true },
-  { id: 'season', label: 'Musim', defaultVisible: true },
-  { id: 'meter', label: 'Meter', defaultVisible: true },
+const getOwnerStatusHistoryColumns = (
+  t: (key: string, params?: Record<string, string | number>) => string
+): ColumnDef[] => [
+  { id: 'objective', label: t('ownerObjectives.columns.objective'), locked: true },
+  { id: 'status', label: t('ownerObjectives.columns.status'), defaultVisible: true },
+  { id: 'gameDate', label: t('ownerObjectives.columns.gameDate'), defaultVisible: true },
+  { id: 'season', label: t('ownerObjectives.columns.season'), defaultVisible: true },
+  { id: 'meter', label: t('ownerObjectives.columns.meter'), defaultVisible: true },
 ];
 
-const OWNER_TRUST_HISTORY_COLUMNS: ColumnDef[] = [
-  { id: 'gameDate', label: 'Tanggal Game', locked: true },
-  { id: 'reason', label: 'Objektif / Alasan', defaultVisible: true },
-  { id: 'delta', label: 'Perubahan', defaultVisible: true },
-  { id: 'newValue', label: 'Nilai Baru', defaultVisible: true },
+const getOwnerTrustHistoryColumns = (
+  t: (key: string, params?: Record<string, string | number>) => string
+): ColumnDef[] => [
+  { id: 'gameDate', label: t('ownerObjectives.columns.gameDate'), locked: true },
+  { id: 'reason', label: t('ownerObjectives.columns.reason'), defaultVisible: true },
+  { id: 'delta', label: t('ownerObjectives.columns.delta'), defaultVisible: true },
+  { id: 'newValue', label: t('ownerObjectives.columns.newValue'), defaultVisible: true },
 ];
 
 interface OwnerObjectivesViewProps {
@@ -157,6 +162,27 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
   dateSyncVersion,
   onEventInboxUpdated,
 }) => {
+  const t = useT();
+  const ownerStatusHistoryColumns = useMemo(
+    () => getOwnerStatusHistoryColumns(t),
+    [t]
+  );
+  const ownerTrustHistoryColumns = useMemo(
+    () => getOwnerTrustHistoryColumns(t),
+    [t]
+  );
+  const objectiveStatusLabelMap: Record<OwnerObjectiveStatus, string> = useMemo(
+    () => ({
+      ACTIVE: t('ownerObjectives.status.active'),
+      SUCCEEDED: t('ownerObjectives.status.succeeded'),
+      FAILED: t('ownerObjectives.status.failed'),
+      CANCELLED: t('ownerObjectives.status.cancelled'),
+    }),
+    [t]
+  );
+  const objectiveStatusLabel = (status: OwnerObjectiveStatus) =>
+    objectiveStatusLabelMap[status];
+
   const fallbackGameDate = useMemo(
     () => getEffectiveAgeReferenceDate(currentSeason),
     [currentSeason]
@@ -187,14 +213,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     toggleColumn: toggleStatusCol,
     resetColumns: resetStatusCols,
     hiddenCount: hiddenStatusColsCount,
-  } = useColumnVisibility('owner_status_history', OWNER_STATUS_HISTORY_COLUMNS);
+  } = useColumnVisibility('owner_status_history', ownerStatusHistoryColumns);
 
   const {
     isVisible: isTrustColVisible,
     toggleColumn: toggleTrustCol,
     resetColumns: resetTrustCols,
     hiddenCount: hiddenTrustColsCount,
-  } = useColumnVisibility('owner_trust_history', OWNER_TRUST_HISTORY_COLUMNS);
+  } = useColumnVisibility('owner_trust_history', ownerTrustHistoryColumns);
 
   const {
     density: ownerDensity,
@@ -356,7 +382,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     type: 'DELETE_OBJECTIVE',
     title: '',
     message: '',
-    confirmLabel: 'Konfirmasi',
+    confirmLabel: t('common.confirm'),
   });
 
   const syncSettingsDrafts = (s: OwnerObjectivesSettings) => {
@@ -459,7 +485,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             syncSettingsDrafts(savedClosed.settings);
             onEventInboxUpdated?.(inboxRes.unreadCount);
             showTempSuccess(
-              `${autoRes.closedEvents.length} objektif owner terukur ditutup otomatis oleh sistem.`
+              t('ownerObjectives.toast.autoClosedCount', {
+                count: autoRes.closedEvents.length,
+              })
             );
           } else {
             setData(fetchedObj);
@@ -692,7 +720,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     if (!data) return;
     if (activeCount >= maxActiveLimit) {
       setLimitRejectedMsg(
-        `Batas ${maxActiveLimit} objektif aktif tercapai. Selesaikan atau batalkan salah satu dulu`
+        t('ownerObjectives.limitRejected', { max: maxActiveLimit })
       );
       return;
     }
@@ -832,25 +860,25 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
     const cleanTitle = titleInput.trim();
     if (!cleanTitle) {
-      fieldErrs.title = 'Judul objektif wajib diisi.';
+      fieldErrs.title = t('ownerObjectives.validation.titleRequired');
     }
 
     if (!isValidIsoDate(givenDateInput)) {
-      fieldErrs.givenDate = 'Tanggal diberikan tidak valid.';
+      fieldErrs.givenDate = t('ownerObjectives.validation.givenDateInvalid');
     }
 
     if (deadlineTypeInput === 'END_OF_SEASON' && !deadlineSeasonYearInput.trim()) {
-      fieldErrs.deadline = 'Isi musim batas waktu (misal: 26/27).';
+      fieldErrs.deadline = t('ownerObjectives.validation.deadlineSeasonRequired');
     } else if (
       deadlineTypeInput === 'SEASON_RANGE' &&
       (!deadlineSeasonStartInput.trim() || !deadlineSeasonEndInput.trim())
     ) {
-      fieldErrs.deadline = 'Isi musim awal dan musim akhir (misal: 26/27 dan 28/29).';
+      fieldErrs.deadline = t('ownerObjectives.validation.deadlineRangeRequired');
     } else if (
       deadlineTypeInput === 'SPECIFIC_DATE' &&
       !isValidIsoDate(deadlineDateInput)
     ) {
-      fieldErrs.deadline = 'Pilih tanggal batas waktu yang valid.';
+      fieldErrs.deadline = t('ownerObjectives.validation.deadlineDateInvalid');
     }
 
     let parsedTarget: number | null = null;
@@ -864,9 +892,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         !Number.isFinite(tNum) ||
         tNum < 1
       ) {
-        fieldErrs.progress = 'Target progres wajib berupa angka minimal 1.';
+        fieldErrs.progress = t('ownerObjectives.validation.progressTarget');
       } else if (!Number.isFinite(cNum) || cNum < 0) {
-        fieldErrs.progress = 'Nilai progres sekarang harus angka minimal 0.';
+        fieldErrs.progress = t('ownerObjectives.validation.progressCurrent');
       } else {
         parsedTarget = tNum;
         parsedCurrent = cNum;
@@ -877,8 +905,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     if (trustOnSuccessInput.trim() !== '') {
       const sNum = Number(trustOnSuccessInput);
       if (!Number.isFinite(sNum) || sNum < 0) {
-        fieldErrs.trustSuccess =
-          'Efek kepercayaan jika berhasil harus angka 0 atau positif (misal: 10 atau 0).';
+        fieldErrs.trustSuccess = t('ownerObjectives.validation.trustSuccess');
       } else {
         parsedTrustSuccess = Math.round(sNum);
       }
@@ -888,8 +915,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     if (trustOnFailureInput.trim() !== '') {
       const fNum = Number(trustOnFailureInput);
       if (!Number.isFinite(fNum) || fNum > 0) {
-        fieldErrs.trustFailure =
-          'Efek kepercayaan jika gagal harus angka negatif atau 0 (misal: -10 atau 0).';
+        fieldErrs.trustFailure = t('ownerObjectives.validation.trustFailure');
       } else {
         parsedTrustFailure = Math.round(fNum);
       }
@@ -903,7 +929,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
     if (!editingObjective && activeCount >= maxActiveLimit) {
       setObjectiveModalError(
-        `Batas ${maxActiveLimit} objektif aktif tercapai. Selesaikan atau batalkan salah satu dulu`
+        t('ownerObjectives.limitRejected', { max: maxActiveLimit })
       );
       return;
     }
@@ -1062,10 +1088,15 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       handleCloseObjectiveModal();
       showTempSuccess(
         autoRes.changed
-          ? `${editingObjective ? 'Objektif owner diperbarui' : 'Objektif owner ditambahkan'} dan ${autoRes.closedEvents.length} objektif ditutup otomatis oleh sistem.`
+          ? t(
+              editingObjective
+                ? 'ownerObjectives.toast.updatedAndAutoClosed'
+                : 'ownerObjectives.toast.addedAndAutoClosed',
+              { count: autoRes.closedEvents.length }
+            )
           : editingObjective
-          ? 'Objektif owner diperbarui.'
-          : 'Objektif owner ditambahkan.'
+          ? t('ownerObjectives.toast.updated')
+          : t('ownerObjectives.toast.added')
       );
     } catch (err) {
       const firestoreErr = formatFirestoreError(err);
@@ -1119,7 +1150,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
           );
           onEventInboxUpdated?.(inboxRes.unreadCount);
           showTempSuccess(
-            `${autoRes.closedEvents.length} objektif owner ditutup otomatis oleh sistem dan dicatat ke Kotak Masuk.`
+            t('ownerObjectives.toast.autoClosedInbox', {
+              count: autoRes.closedEvents.length,
+            })
           );
         } catch (err) {
           setError(formatFirestoreError(err));
@@ -1164,19 +1197,29 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       const actualDelta = nextTrust - curTrust;
       const trustNote =
         actualDelta !== 0
-          ? ` Meter kepercayaan: ${curTrust} → ${nextTrust} (${formatTrustDelta(actualDelta)}).`
-          : ' Objektif ini tidak mengubah meter.';
+          ? t('ownerObjectives.confirm.trustNote', {
+              current: curTrust,
+              next: nextTrust,
+              delta: formatTrustDelta(actualDelta),
+            })
+          : t('ownerObjectives.confirm.noTrustChange');
       const rewardsNote =
         obj.rewards.length > 0
-          ? ` ${obj.rewards.length} hadiah akan masuk ke daftar "Perlu diklaim".`
+          ? t('ownerObjectives.confirm.rewardsNote', {
+              count: obj.rewards.length,
+            })
           : '';
       setConfirmState({
         isOpen: true,
         type: 'STATUS_SUCCEEDED',
         targetObjectiveId: obj.id,
-        title: 'Tandai Objektif Berhasil',
-        message: `Tandai "${obj.title}" sebagai Berhasil?${trustNote}${rewardsNote}`,
-        confirmLabel: 'Tandai Berhasil',
+        title: t('ownerObjectives.confirm.succeedTitle'),
+        message: t('ownerObjectives.confirm.succeedMessage', {
+          title: obj.title,
+          trustNote,
+          rewardsNote,
+        }),
+        confirmLabel: t('ownerObjectives.confirm.succeedButton'),
         isDestructive: false,
       });
     } else if (targetStatus === 'FAILED') {
@@ -1185,19 +1228,29 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       const actualDelta = nextTrust - curTrust;
       const trustNote =
         actualDelta !== 0
-          ? ` Meter kepercayaan: ${curTrust} → ${nextTrust} (${formatTrustDelta(actualDelta)}).`
-          : ' Objektif ini tidak mengubah meter.';
+          ? t('ownerObjectives.confirm.trustNote', {
+              current: curTrust,
+              next: nextTrust,
+              delta: formatTrustDelta(actualDelta),
+            })
+          : t('ownerObjectives.confirm.noTrustChange');
       const penaltiesNote =
         obj.penalties.length > 0
-          ? ` ${obj.penalties.length} hukuman akan masuk ke daftar "Perlu diterapkan".`
+          ? t('ownerObjectives.confirm.penaltiesNote', {
+              count: obj.penalties.length,
+            })
           : '';
       setConfirmState({
         isOpen: true,
         type: 'STATUS_FAILED',
         targetObjectiveId: obj.id,
-        title: 'Tandai Objektif Gagal',
-        message: `Tandai "${obj.title}" sebagai Gagal?${trustNote}${penaltiesNote}`,
-        confirmLabel: 'Tandai Gagal',
+        title: t('ownerObjectives.confirm.failTitle'),
+        message: t('ownerObjectives.confirm.failMessage', {
+          title: obj.title,
+          trustNote,
+          penaltiesNote,
+        }),
+        confirmLabel: t('ownerObjectives.confirm.failButton'),
         isDestructive: true,
       });
     } else {
@@ -1205,9 +1258,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         isOpen: true,
         type: 'STATUS_CANCELLED',
         targetObjectiveId: obj.id,
-        title: 'Batalkan Objektif',
-        message: `Ubah status "${obj.title}" menjadi Dibatalkan? Pembatalan tidak mengubah meter kepercayaan.`,
-        confirmLabel: 'Batalkan Objektif',
+        title: t('ownerObjectives.confirm.cancelTitle'),
+        message: t('ownerObjectives.confirm.cancelMessage', {
+          title: obj.title,
+        }),
+        confirmLabel: t('ownerObjectives.confirm.cancelButton'),
         isDestructive: true,
       });
     }
@@ -1306,7 +1361,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     });
     if (ok) {
       showTempSuccess(
-        `Objektif "${obj.title}" ditandai ${OBJECTIVE_STATUS_LABELS[nextStatus]}.`
+        t('ownerObjectives.toast.statusMarked', {
+          title: obj.title,
+          status: objectiveStatusLabel(nextStatus),
+        })
       );
     }
   };
@@ -1327,12 +1385,24 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       isOpen: true,
       type: 'APPLY_OBJECTIVE_TRUST',
       targetObjectiveId: obj.id,
-      title: 'Terapkan Efek Kepercayaan',
+      title: t('ownerObjectives.confirm.applyTrustTitle'),
       message:
         actualDelta !== 0
-          ? `Terapkan efek kepercayaan untuk "${obj.title}" (${OBJECTIVE_STATUS_LABELS[obj.status]})? Meter kepercayaan: ${curTrust} → ${nextTrust} (${formatTrustDelta(actualDelta)}).`
-          : `Objektif ini tidak mengubah meter (efek saat ini ${formatTrustDelta(effect)}, nilai meter ${curTrust}). Edit efek objektif atau nilai bawaan di Pengaturan jika ingin memberi efek.`,
-      confirmLabel: actualDelta !== 0 ? 'Terapkan Efek' : 'Tutup',
+          ? t('ownerObjectives.confirm.applyTrustMessage', {
+              title: obj.title,
+              status: objectiveStatusLabel(obj.status),
+              current: curTrust,
+              next: nextTrust,
+              delta: formatTrustDelta(actualDelta),
+            })
+          : t('ownerObjectives.confirm.noEffectMessage', {
+              effect: formatTrustDelta(effect),
+              trust: curTrust,
+            }),
+      confirmLabel:
+        actualDelta !== 0
+          ? t('ownerObjectives.confirm.applyEffectButton')
+          : t('common.close'),
       isDestructive: obj.status === 'FAILED' && actualDelta < 0,
     });
   };
@@ -1353,7 +1423,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     const actualDelta = nextTrust - prevTrust;
 
     if (actualDelta === 0) {
-      showTempSuccess('Objektif ini tidak mengubah meter.');
+      showTempSuccess(t('ownerObjectives.toast.noTrustChange'));
       return;
     }
 
@@ -1380,7 +1450,12 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     });
     if (ok) {
       showTempSuccess(
-        `Efek kepercayaan "${obj.title}" diterapkan: ${prevTrust} → ${nextTrust} (${formatTrustDelta(actualDelta)}).`
+        t('ownerObjectives.toast.trustApplied', {
+          title: obj.title,
+          previous: prevTrust,
+          next: nextTrust,
+          delta: formatTrustDelta(actualDelta),
+        })
       );
     }
   };
@@ -1396,7 +1471,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     const nextObjectives = data.objectives.filter((o) => o.id !== targetId);
     const ok = await persistData({ ...data, objectives: nextObjectives });
     if (ok) {
-      showTempSuccess('Objektif dihapus.');
+      showTempSuccess(t('ownerObjectives.toast.deleted'));
     }
   };
 
@@ -1488,12 +1563,12 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     }
 
     if (unclaimedRewards.length > 0) {
-      lines.push('PERLU DIKLAIM (HADIAH):');
+      lines.push(t('ownerObjectives.clipboard.claimHeader'));
       lines.push(...unclaimedRewards);
     }
     if (unappliedPenalties.length > 0) {
       if (lines.length > 0) lines.push('');
-      lines.push('PERLU DITERAPKAN (HUKUMAN):');
+      lines.push(t('ownerObjectives.clipboard.applyHeader'));
       lines.push(...unappliedPenalties);
     }
 
@@ -1504,7 +1579,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       setCopiedPendingList(true);
       window.setTimeout(() => setCopiedPendingList(false), 2500);
     } catch {
-      setError('Gagal menyalin ke clipboard.');
+      setError(t('ownerObjectives.error.copyFailed'));
     }
   };
 
@@ -1526,12 +1601,12 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     const min = data.settings.trustMin;
     const max = data.settings.trustMax;
     if (!manualTrustInput.trim() || !Number.isFinite(rawNum)) {
-      setManualTrustError('Masukkan nilai angka yang valid.');
+      setManualTrustError(t('ownerObjectives.validation.trustNumber'));
       return;
     }
     const cleanReason = manualTrustReason.trim();
     if (!cleanReason) {
-      setManualTrustError('Catatan alasan perubahan wajib diisi.');
+      setManualTrustError(t('ownerObjectives.validation.trustReasonRequired'));
       return;
     }
 
@@ -1565,7 +1640,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       setData(saved);
       setError(null);
       setIsTrustModalOpen(false);
-      showTempSuccess(`Nilai kepercayaan diperbarui menjadi ${saved.trustValue}.`);
+      showTempSuccess(
+        t('ownerObjectives.toast.trustUpdated', { value: saved.trustValue })
+      );
     } catch (err) {
       const firestoreErr = formatFirestoreError(err);
       setManualTrustError(firestoreErr);
@@ -1621,8 +1698,8 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
   const achTieredLocal = useMemo(() => {
     if (!data) return null;
-    return evaluateAchievementTiered(achNameInput, data.settings);
-  }, [achNameInput, data]);
+    return evaluateAchievementTiered(achNameInput, data.settings, t);
+  }, [achNameInput, data, t]);
 
   const achTierOptions = useMemo(() => {
     if (!data) return [];
@@ -1660,8 +1737,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         basePoints: achOverridePoints,
         matchedCatalogId: achTieredLocal?.matchedCatalogId ?? null,
         confidence: 'HIGH',
-        originLabel: 'Manual',
-        breakdown: `Koreksi poin manual: ${tierName} (${formatTrustDelta(achOverridePoints)} poin)`,
+        originLabel: t('ownerObjectives.origin.manual'),
+        breakdown: t('ownerObjectives.breakdown.manualCorrection', {
+          tier: tierName,
+          points: formatTrustDelta(achOverridePoints),
+        }),
         isEstimate: false,
         source: 'POINT_CORRECTION',
       };
@@ -1683,8 +1763,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         basePoints: achOverridePoints,
         matchedCatalogId: sameTierCatalogId,
         confidence: 'HIGH',
-        originLabel: 'Manual',
-        breakdown: `Dipilih manual: ${achOverrideTierName} (${formatTrustDelta(achOverridePoints)} poin)`,
+        originLabel: t('ownerObjectives.origin.manual'),
+        breakdown: t('ownerObjectives.breakdown.manualTier', {
+          tier: achOverrideTierName,
+          points: formatTrustDelta(achOverridePoints),
+        }),
         isEstimate: false,
         source: 'TIER_MANUAL',
       };
@@ -1701,10 +1784,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         basePoints: achOverridePoints,
         matchedCatalogId: null,
         confidence: 'MEDIUM',
-        originLabel: 'AI',
+        originLabel: t('ownerObjectives.origin.ai'),
         breakdown:
           achAiReasonConfirmed ||
-          `Saran AI dikonfirmasi: ${tierName} (${formatTrustDelta(achOverridePoints)} poin)`,
+          t('ownerObjectives.breakdown.aiConfirmed', {
+            tier: tierName,
+            points: formatTrustDelta(achOverridePoints),
+          }),
         isEstimate: false,
         source: 'AI',
       };
@@ -1859,7 +1945,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     if (!data) return;
     const cleanName = achNameInput.trim();
     if (!cleanName) {
-      setAchModalError('Masukkan nama pencapaian terlebih dahulu.');
+      setAchModalError(t('ownerObjectives.error.achNameFirst'));
       return;
     }
 
@@ -1870,7 +1956,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     setAchAiSuggestion(null);
     setAchAiConfirmed(false);
     setAchModalError(null);
-    setAchAiStatus('Memoles penilaian dengan AI...');
+    setAchAiStatus(t('ownerObjectives.aiStatus.polishing'));
 
     const retryDelaysMs = [2000, 5000, 10000];
     const maxAttempts = retryDelaysMs.length + 1;
@@ -1948,7 +2034,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
         if (attempt > 0) {
           setAchAiStatus(
-            `Mengulang panggilan AI (percobaan ${attempt + 1}/${maxAttempts})...`
+            t('ownerObjectives.aiStatus.retrying', {
+              attempt: attempt + 1,
+              max: maxAttempts,
+            })
           );
         }
 
@@ -1978,7 +2067,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
           const delayMs = retryDelaysMs[attempt];
           const reasonCode = timedOut ? 'timeout' : String(res?.status);
           setAchAiStatus(
-            `Layanan AI sibuk (${reasonCode}), mencoba ulang dalam ${delayMs / 1000} detik...`
+            t('ownerObjectives.aiStatus.busy', {
+              reason: reasonCode,
+              seconds: delayMs / 1000,
+            })
           );
           await sleepWithAbort(delayMs);
           continue;
@@ -1992,9 +2084,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
       // Cadangan satu kali menggunakan model Gemini yang lebih ringan
       if (shouldTryFallbackModel && !achUserCancelledRef.current) {
-        setAchAiStatus(
-          'Mencoba model Gemini lebih ringan sebagai cadangan (1x)...'
-        );
+        setAchAiStatus(t('ownerObjectives.aiStatus.fallback'));
         const fallbackResult = await callAiOnce(true);
         if (fallbackResult.res && fallbackResult.res.ok) {
           const payload = await fallbackResult.res.json();
@@ -2013,9 +2103,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         }
       }
 
-      throw new Error(
-        'AI tidak tersedia saat ini. Anda tetap bisa memakai atau menyesuaikan saran mesin lokal di atas.'
-      );
+      throw new Error(t('ownerObjectives.error.aiUnavailable'));
     } catch (err: any) {
       if (err?.name === 'AbortError' || achUserCancelledRef.current) {
         setAchAiLoading(false);
@@ -2023,9 +2111,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         achAbortRef.current = null;
         return;
       }
-      setAchAiError(
-        'AI belum merespons. Tetap bisa langsung simpan dengan saran mesin lokal atau pilih alternatif cepat di atas.'
-      );
+      setAchAiError(t('ownerObjectives.error.aiNoResponse'));
     } finally {
       achAbortRef.current = null;
       setAchAiLoading(false);
@@ -2087,17 +2173,15 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
     const cleanName = achNameInput.trim();
     if (!cleanName) {
-      setAchModalError('Nama pencapaian wajib diisi.');
+      setAchModalError(t('ownerObjectives.validation.achNameRequired'));
       return;
     }
     if (!isValidIsoDate(achDateInput)) {
-      setAchModalError('Tanggal pencapaian tidak valid.');
+      setAchModalError(t('ownerObjectives.validation.achDateInvalid'));
       return;
     }
     if (!resolvedAchEval || !achCalculation) {
-      setAchModalError(
-        'Belum ada tingkat atau poin yang dipilih. Periksa nama pencapaian atau gunakan "Koreksi poin".'
-      );
+      setAchModalError(t('ownerObjectives.validation.achNoTier'));
       return;
     }
 
@@ -2107,7 +2191,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       const maxPt = data.settings.achievementAiMaxPoints;
       if (!Number.isInteger(parsedCorr) || parsedCorr < minPt || parsedCorr > maxPt) {
         setAchModalError(
-          `Poin koreksi harus bilangan bulat antara ${minPt} sampai ${maxPt}.`
+          t('ownerObjectives.validation.pointCorrectionRange', {
+            min: minPt,
+            max: maxPt,
+          })
         );
         return;
       }
@@ -2195,7 +2282,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       setError(null);
       closeAchievementModal();
       showTempSuccess(
-        `Pencapaian "${cleanName}" dilaporkan (${formatTrustDelta(actualDelta)} → Meter: ${saved.trustValue}).`
+        t('ownerObjectives.toast.achievementReported', {
+          name: cleanName,
+          delta: formatTrustDelta(actualDelta),
+          trust: saved.trustValue,
+        })
       );
     } catch (err) {
       const firestoreErr = formatFirestoreError(err);
@@ -2214,7 +2305,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     const latest = data.statusHistory[0];
     const targetObj = data.objectives.find((o) => o.id === latest.objectiveId);
     if (!targetObj) {
-      setError('Objektif terkait sudah dihapus, tidak dapat membatalkan status.');
+      setError(t('ownerObjectives.error.undoStatusDeleted'));
       return;
     }
 
@@ -2224,7 +2315,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       activeCount >= data.settings.maxActiveObjectives
     ) {
       setError(
-        `Tidak dapat mengembalikan "${targetObj.title}" ke Aktif karena batas ${data.settings.maxActiveObjectives} objektif aktif sudah tercapai.`
+        t('ownerObjectives.error.undoActiveLimit', {
+          title: targetObj.title,
+          status: objectiveStatusLabel('ACTIVE'),
+          max: data.settings.maxActiveObjectives,
+        })
       );
       return;
     }
@@ -2284,7 +2379,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     });
     if (ok) {
       showTempSuccess(
-        `Perubahan status terakhir "${latest.objectiveTitle}" dibatalkan.`
+        t('ownerObjectives.toast.statusUndone', {
+          title: latest.objectiveTitle,
+        })
       );
     }
   };
@@ -2314,7 +2411,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     });
     if (ok) {
       showTempSuccess(
-        `Perubahan meter terakhir dibatalkan (kembali ke ${restoredTrust}).`
+        t('ownerObjectives.toast.trustUndone', { value: restoredTrust })
       );
     }
   };
@@ -2325,7 +2422,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
   const handleAddCatalogItem = () => {
     const clean = newCatalogName.trim();
     if (!clean) {
-      setSettingsError('Isi nama jenis hadiah/hukuman terlebih dahulu.');
+      setSettingsError(t('ownerObjectives.settingsError.catalogNameRequired'));
       return;
     }
     if (
@@ -2333,7 +2430,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         (c) => c.name.toLowerCase() === clean.toLowerCase()
       )
     ) {
-      setSettingsError(`Jenis "${clean}" sudah ada di katalog.`);
+      setSettingsError(
+        t('ownerObjectives.settingsError.catalogDuplicate', { name: clean })
+      );
       return;
     }
     setSettingsCatalogDraft((prev) => [
@@ -2355,7 +2454,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
   const handleDeleteCatalogItem = (id: string) => {
     if (settingsCatalogDraft.length <= 1) {
-      setSettingsError('Minimal harus ada 1 jenis di katalog.');
+      setSettingsError(t('ownerObjectives.settingsError.catalogMinOne'));
       return;
     }
     setSettingsCatalogDraft((prev) => prev.filter((c) => c.id !== id));
@@ -2367,15 +2466,15 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     const cleanTier = newAchTierName.trim();
     const parsedPts = Number(newAchPoints);
     if (!cleanKw) {
-      setSettingsError('Isi kata kunci pencapaian terlebih dahulu.');
+      setSettingsError(t('ownerObjectives.settingsError.achKeywordRequired'));
       return;
     }
     if (!cleanTier) {
-      setSettingsError('Isi nama tingkat pencapaian terlebih dahulu.');
+      setSettingsError(t('ownerObjectives.settingsError.achTierRequired'));
       return;
     }
     if (!Number.isInteger(parsedPts)) {
-      setSettingsError('Poin kamus pencapaian harus bilangan bulat.');
+      setSettingsError(t('ownerObjectives.settingsError.achPointsInteger'));
       return;
     }
     if (
@@ -2383,7 +2482,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         (c) => c.keyword.toLowerCase() === cleanKw.toLowerCase()
       )
     ) {
-      setSettingsError(`Kata kunci "${cleanKw}" sudah ada di kamus pencapaian.`);
+      setSettingsError(
+        t('ownerObjectives.settingsError.achDuplicate', { keyword: cleanKw })
+      );
       return;
     }
 
@@ -2424,12 +2525,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
   const handleAddDirectionKeyword = (kind: 'POS' | 'NEG') => {
     const raw = (kind === 'POS' ? newPosDirInput : newNegDirInput).trim();
     if (!raw) {
-      setSettingsError('Isi kata arah terlebih dahulu.');
+      setSettingsError(t('ownerObjectives.settingsError.directionRequired'));
       return;
     }
     const list = kind === 'POS' ? settingsPosDirsDraft : settingsNegDirsDraft;
     if (list.some((k) => k.toLowerCase() === raw.toLowerCase())) {
-      setSettingsError(`Kata "${raw}" sudah ada di daftar.`);
+      setSettingsError(
+        t('ownerObjectives.settingsError.directionDuplicate', { word: raw })
+      );
       return;
     }
     if (kind === 'POS') {
@@ -2470,11 +2573,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     const posPts = Number(newScopePosPoints);
     const negPts = Number(newScopeNegPoints);
     if (!cleanName) {
-      setSettingsError('Isi nama cakupan terlebih dahulu.');
+      setSettingsError(t('ownerObjectives.settingsError.scopeNameRequired'));
       return;
     }
     if (!Number.isInteger(posPts) || !Number.isInteger(negPts)) {
-      setSettingsError('Poin positif dan negatif cakupan harus bilangan bulat.');
+      setSettingsError(t('ownerObjectives.settingsError.scopePointsInteger'));
       return;
     }
     if (
@@ -2482,7 +2585,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         (s) => s.name.toLowerCase() === cleanName.toLowerCase()
       )
     ) {
-      setSettingsError(`Cakupan "${cleanName}" sudah ada.`);
+      setSettingsError(
+        t('ownerObjectives.settingsError.scopeDuplicate', { name: cleanName })
+      );
       return;
     }
     setSettingsScopesDraft((prev) => [
@@ -2514,7 +2619,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
   const handleDeleteScopeRow = (id: string) => {
     if (settingsScopesDraft.length <= 1) {
-      setSettingsError('Minimal harus ada 1 baris cakupan.');
+      setSettingsError(t('ownerObjectives.settingsError.scopeMinOne'));
       return;
     }
     setSettingsScopesDraft((prev) => prev.filter((row) => row.id !== id));
@@ -2541,20 +2646,23 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     const achRepeatPct = Number(settingsAchRepeatPercentInput);
 
     if (!Number.isInteger(maxAct) || maxAct < 1) {
-      setSettingsError('Batas objektif aktif maksimal harus bilangan bulat minimal 1.');
+      setSettingsError(t('ownerObjectives.settingsError.maxActiveMin'));
       return;
     }
     if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
-      setSettingsError('Skala minimum dan maksimum kepercayaan harus berupa angka.');
+      setSettingsError(t('ownerObjectives.settingsError.trustScaleNumber'));
       return;
     }
     if (maxVal <= minVal) {
-      setSettingsError('Skala maksimum harus lebih besar dari skala minimum.');
+      setSettingsError(t('ownerObjectives.settingsError.trustMaxGreater'));
       return;
     }
     if (!Number.isFinite(defVal) || defVal < minVal || defVal > maxVal) {
       setSettingsError(
-        `Nilai awal kepercayaan harus berada di antara ${minVal} dan ${maxVal}.`
+        t('ownerObjectives.settingsError.initialTrustRange', {
+          min: minVal,
+          max: maxVal,
+        })
       );
       return;
     }
@@ -2563,9 +2671,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       !Number.isInteger(defSuccess) ||
       defSuccess < 0
     ) {
-      setSettingsError(
-        'Efek kepercayaan bawaan jika berhasil harus bilangan bulat 0 atau positif (misal: 5 atau 0).'
-      );
+      setSettingsError(t('ownerObjectives.settingsError.defaultSuccess'));
       return;
     }
     if (
@@ -2573,9 +2679,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       !Number.isInteger(defFailure) ||
       defFailure > 0
     ) {
-      setSettingsError(
-        'Efek kepercayaan bawaan jika gagal harus bilangan bulat 0 atau negatif (misal: -5 atau 0).'
-      );
+      setSettingsError(t('ownerObjectives.settingsError.defaultFailure'));
       return;
     }
     if (
@@ -2584,13 +2688,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       !Number.isInteger(achAiMin) ||
       !Number.isInteger(achAiMax)
     ) {
-      setSettingsError('Batas poin per laporan AI harus bilangan bulat.');
+      setSettingsError(t('ownerObjectives.settingsError.aiBoundsInteger'));
       return;
     }
     if (achAiMax < achAiMin) {
-      setSettingsError(
-        'Batas poin maksimal laporan AI tidak boleh lebih kecil dari batas minimal.'
-      );
+      setSettingsError(t('ownerObjectives.settingsError.aiMaxLessThanMin'));
       return;
     }
     if (
@@ -2599,9 +2701,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       achRepeatPct < 0 ||
       achRepeatPct > 100
     ) {
-      setSettingsError(
-        'Pengali pengulangan di musim yang sama harus bilangan bulat antara 0% sampai 100%.'
-      );
+      setSettingsError(t('ownerObjectives.settingsError.repeatRange'));
       return;
     }
 
@@ -2609,9 +2709,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     if (settingsAchSeasonMaxPosInput.trim() !== '') {
       const n = Number(settingsAchSeasonMaxPosInput);
       if (!Number.isInteger(n) || n < 0) {
-        setSettingsError(
-          'Batas poin positif per musim harus bilangan bulat 0 atau lebih (atau kosongkan).'
-        );
+        setSettingsError(t('ownerObjectives.settingsError.seasonMaxPos'));
         return;
       }
       parsedSeasonMaxPos = n;
@@ -2621,9 +2719,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     if (settingsAchSeasonMaxNegInput.trim() !== '') {
       const n = Number(settingsAchSeasonMaxNegInput);
       if (!Number.isInteger(n) || n > 0) {
-        setSettingsError(
-          'Batas poin negatif per musim harus bilangan bulat 0 atau negatif, misal -30 (atau kosongkan).'
-        );
+        setSettingsError(t('ownerObjectives.settingsError.seasonMaxNeg'));
         return;
       }
       parsedSeasonMaxNeg = n;
@@ -2633,7 +2729,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       .map((c) => ({ ...c, name: c.name.trim() }))
       .filter((c) => c.name !== '');
     if (cleanedCatalog.length === 0) {
-      setSettingsError('Katalog jenis hadiah & hukuman tidak boleh kosong.');
+      setSettingsError(t('ownerObjectives.settingsError.catalogEmpty'));
       return;
     }
 
@@ -2643,9 +2739,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       const tier = row.tierName.trim();
       const pts = Number(row.points);
       if (!kw || !tier || !Number.isFinite(pts)) {
-        setSettingsError(
-          'Setiap baris kamus pencapaian harus memiliki kata kunci, nama tingkat, dan angka poin yang valid.'
-        );
+        setSettingsError(t('ownerObjectives.settingsError.achRowInvalid'));
         return;
       }
       cleanedAchCatalog.push({
@@ -2669,9 +2763,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       const pos = Number(sc.positivePoints);
       const neg = Number(sc.negativePoints);
       if (!name || !Number.isFinite(pos) || !Number.isFinite(neg)) {
-        setSettingsError(
-          'Setiap baris cakupan harus memiliki nama dan angka poin positif/negatif yang valid.'
-        );
+        setSettingsError(t('ownerObjectives.settingsError.scopeRowInvalid'));
         return;
       }
       cleanedScopes.push({
@@ -2684,7 +2776,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
       });
     }
     if (cleanedScopes.length === 0) {
-      setSettingsError('Daftar cakupan pencapaian tidak boleh kosong.');
+      setSettingsError(t('ownerObjectives.settingsError.scopeEmpty'));
       return;
     }
 
@@ -2721,12 +2813,12 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     });
     if (ok) {
       syncSettingsDrafts(nextSettings);
-      showTempSuccess('Pengaturan Objektif Owner disimpan.');
+      showTempSuccess(t('ownerObjectives.toast.settingsSaved'));
     }
   };
 
   if (loading) {
-    return <WorkspaceSkeleton label="Memuat data Objektif Owner" />;
+    return <WorkspaceSkeleton label={t('ownerObjectives.loading')} />;
   }
 
   const ownerCell = isOwnerCompact ? 'py-2 px-3' : 'py-2.5 px-3.5';
@@ -2735,35 +2827,44 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
     <div className="space-y-6">
       <PageHeroBand
         moduleGroup="objectives"
-        eyebrow={`Data Save · Musim aktif ${currentSeason.seasonYear}`}
-        title="Objektif Owner"
-        subtitle="Catat target dari pemilik klub lintas musim, pantau kepercayaan owner, serta kelola hadiah dan hukuman secara manual."
+        eyebrow={t('ownerObjectives.eyebrow', {
+          season: currentSeason.seasonYear,
+        })}
+        title={t('ownerObjectives.title')}
+        subtitle={t('ownerObjectives.subtitle')}
         icon={<Target className="w-5 h-5" />}
         stats={[
           {
-            label: 'Objektif Aktif',
+            label: t('ownerObjectives.stats.activeLabel'),
             value: `${activeCount} / ${maxActiveLimit}`,
             numericValue: activeCount,
             formatValue: (n) => `${Math.round(n)} / ${maxActiveLimit}`,
             hint:
               activeCount >= maxActiveLimit
-                ? 'Slot aktif penuh'
-                : `Tersisa ${maxActiveLimit - activeCount} slot aktif`,
+                ? t('ownerObjectives.stats.slotsFull')
+                : t('ownerObjectives.stats.slotsLeft', {
+                    count: maxActiveLimit - activeCount,
+                  }),
             tone: activeCount >= maxActiveLimit ? 'warning' : 'accent',
           },
           {
-            label: 'Hadiah Belum Diklaim',
+            label: t('ownerObjectives.stats.unclaimedLabel'),
             value: `${unclaimedRewardsCount}`,
             numericValue: unclaimedRewardsCount,
-            hint: 'Dari objektif berstatus Berhasil',
+            hint: t('ownerObjectives.stats.unclaimedHint', {
+              status: objectiveStatusLabel('SUCCEEDED'),
+            }),
             tone: 'success',
           },
           {
-            label: 'Hukuman & Lewat Batas',
+            label: t('ownerObjectives.stats.penaltyOverdueLabel'),
             value: `${unappliedPenaltiesCount} / ${overdueObjectiveIds.size}`,
             numericValue: unappliedPenaltiesCount,
             formatValue: (n) => `${Math.round(n)} / ${overdueObjectiveIds.size}`,
-            hint: `${unappliedPenaltiesCount} hukuman pending · ${overdueObjectiveIds.size} melewati batas`,
+            hint: t('ownerObjectives.stats.penaltyOverdueHint', {
+              pending: unappliedPenaltiesCount,
+              overdue: overdueObjectiveIds.size,
+            }),
             tone:
               unappliedPenaltiesCount > 0 || overdueObjectiveIds.size > 0
                 ? 'danger'
@@ -2780,7 +2881,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               className="flex-1 sm:flex-none"
             >
               <Settings className="w-4 h-4" />
-              <span>Pengaturan</span>
+              <span>{t('ownerObjectives.actions.settings')}</span>
             </AppButton>
 
             <AppButton
@@ -2791,7 +2892,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               className="flex-1 sm:flex-none"
             >
               <Plus className="w-4 h-4" />
-              <span>Tambah Objektif</span>
+              <span>{t('ownerObjectives.actions.addObjective')}</span>
             </AppButton>
           </div>
         }
@@ -2800,12 +2901,12 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             <div className="flex items-start sm:items-center gap-2">
               <Info className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5 sm:mt-0" />
               <span className="break-words">
-                Hadiah, hukuman, dan status objektif dicatat manual tanpa mengubah data game otomatis.
+                {t('ownerObjectives.heroNote')}
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
               <Calendar className="w-3.5 h-3.5 text-amber-500" />
-              <span>Tanggal game:</span>
+              <span>{t('ownerObjectives.heroGameDate')}</span>
               <strong className="text-[var(--app-text)]">{formatShortIdDate(currentGameDate)}</strong>
             </div>
           </div>
@@ -2822,7 +2923,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setLimitRejectedMsg(null)}
-                aria-label="Tutup peringatan"
+                aria-label={t('ownerObjectives.aria.closeWarning')}
                 className="p-1.5 rounded-lg hover:bg-amber-500/20 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -2839,7 +2940,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         <AppAlert
           tone="danger"
           icon={<AlertCircle className="w-4 h-4 shrink-0" />}
-          title="Gagal Menyimpan / Memuat Data Objektif Owner"
+          title={t('ownerObjectives.error.loadSaveTitle')}
         >
           <span className="font-mono text-xs break-words block">{error}</span>
         </AppAlert>
@@ -2861,17 +2962,21 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
           <div>
             <div className="text-xs font-semibold text-[var(--app-text-muted)] uppercase tracking-wider flex items-center gap-1.5">
               <Gauge className="w-3.5 h-3.5 text-amber-500" />
-              <span>Meter Kepercayaan Owner</span>
+              <span>{t('ownerObjectives.meter.title')}</span>
             </div>
             <div className="flex items-baseline gap-2.5 mt-1 flex-wrap">
               <span className="text-2xl sm:text-3xl font-extrabold text-[var(--app-text)] tabular-nums">
                 <AnimatedNumber value={trustValue} />
               </span>
               <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
-                / {trustMax} (Skala {trustMin} – {trustMax})
+                {t('ownerObjectives.meter.scale', { min: trustMin, max: trustMax })}
               </span>
               <span className={`text-xs font-bold ${trustZone.textClass}`}>
-                · {trustZone.label}
+                · {trustZone.zone === 'LOW'
+                  ? t('home.trustLow')
+                  : trustZone.zone === 'MEDIUM'
+                  ? t('home.trustMedium')
+                  : t('home.trustHigh')}
               </span>
             </div>
           </div>
@@ -2885,7 +2990,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               className="flex-1 sm:flex-none"
             >
               <Trophy className="w-3.5 h-3.5" />
-              <span>Laporkan Pencapaian</span>
+              <span>{t('ownerObjectives.actions.reportAchievement')}</span>
             </AppButton>
 
             <AppButton
@@ -2896,7 +3001,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               className="flex-1 sm:flex-none"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-amber-500" />
-              <span>Koreksi manual</span>
+              <span>{t('ownerObjectives.actions.manualCorrection')}</span>
             </AppButton>
           </div>
         </div>
@@ -2910,9 +3015,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             heightClass="h-3.5"
           />
           <div className="flex items-center justify-between text-[11px] text-[var(--app-text-muted)] tabular-nums gap-2">
-            <span>{trustMin} (Kritis &lt;30%)</span>
-            <span>30% – 70% Stabil</span>
-            <span>&gt;70% Tinggi ({trustMax})</span>
+            <span>{t('ownerObjectives.meter.critical', { min: trustMin })}</span>
+            <span>{t('ownerObjectives.meter.stable')}</span>
+            <span>{t('ownerObjectives.meter.high', { max: trustMax })}</span>
           </div>
         </div>
       </section>
@@ -2926,13 +3031,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <Settings className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
               <h2 className="text-sm font-bold text-[var(--app-text)] truncate">
-                Pengaturan Objektif Owner (Tersimpan per Save)
+                {t('ownerObjectives.settings.title')}
               </h2>
             </div>
             <button
               type="button"
               onClick={() => setShowSettings(false)}
-              aria-label="Tutup pengaturan"
+              aria-label={t('ownerObjectives.aria.closeSettings')}
               className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
@@ -2948,7 +3053,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Batas Objektif Aktif Maksimal
+                {t('ownerObjectives.settings.maxActiveLabel')}
               </label>
               <input
                 type="number"
@@ -2963,7 +3068,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Skala Minimum Kepercayaan
+                {t('ownerObjectives.settings.trustMinLabel')}
               </label>
               <input
                 type="number"
@@ -2977,7 +3082,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Skala Maksimum Kepercayaan
+                {t('ownerObjectives.settings.trustMaxLabel')}
               </label>
               <input
                 type="number"
@@ -2991,7 +3096,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Nilai Awal Kepercayaan
+                {t('ownerObjectives.settings.initialTrustLabel')}
               </label>
               <input
                 type="number"
@@ -3008,17 +3113,17 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
           <div className="space-y-2.5 pt-2 border-t border-[var(--app-border)]">
             <div>
               <h3 className="text-xs font-bold text-[var(--app-text)]">
-                Efek Kepercayaan Bawaan
+                {t('ownerObjectives.settings.defaultEffectsTitle')}
               </h3>
               <p className="text-[11px] text-[var(--app-text-muted)]">
-                Dipakai otomatis oleh objektif yang efek kepercayaannya dikosongkan. Atur ke 0 untuk menonaktifkan nilai bawaan.
+                {t('ownerObjectives.settings.defaultEffectsDesc')}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-emerald-700 dark:text-emerald-300 mb-1">
-                  Nilai Bawaan jika Berhasil (≥ 0)
+                  {t('ownerObjectives.settings.defaultSuccessLabel')}
                 </label>
                 <input
                   type="number"
@@ -3035,7 +3140,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-rose-700 dark:text-rose-300 mb-1">
-                  Nilai Bawaan jika Gagal (≤ 0)
+                  {t('ownerObjectives.settings.defaultFailureLabel')}
                 </label>
                 <input
                   type="number"
@@ -3056,10 +3161,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
           <div className="space-y-2.5 pt-2 border-t border-[var(--app-border)]">
             <div>
               <h3 className="text-xs font-bold text-[var(--app-text)]">
-                Katalog Jenis Hadiah &amp; Hukuman
+                {t('ownerObjectives.settings.catalogTitle')}
               </h3>
               <p className="text-[11px] text-[var(--app-text-muted)]">
-                Daftar jenis ini muncul pada pilihan hadiah dan hukuman saat menambah atau mengedit objektif.
+                {t('ownerObjectives.settings.catalogDesc')}
               </p>
             </div>
 
@@ -3068,7 +3173,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 type="text"
                 value={newCatalogName}
                 onChange={(e) => setNewCatalogName(e.target.value)}
-                placeholder="Tambah jenis baru (misal: Hak transfer khusus)..."
+                placeholder={t('ownerObjectives.settings.catalogPlaceholder')}
                 className={`flex-1 ${APP_INPUT_CLS}`}
               />
               <AppButton
@@ -3078,7 +3183,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 onClick={handleAddCatalogItem}
               >
                 <Plus className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                <span>Tambah Jenis</span>
+                <span>{t('ownerObjectives.settings.addTypeButton')}</span>
               </AppButton>
             </div>
 
@@ -3097,7 +3202,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDeleteCatalogItem(cat.id)}
-                    title="Hapus jenis"
+                    title={t('ownerObjectives.settings.deleteTypeTitle')}
                     className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -3111,17 +3216,17 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
           <div className="space-y-3 pt-2 border-t border-[var(--app-border)]">
             <div>
               <h3 className="text-xs font-bold text-[var(--app-text)]">
-                Aturan Keseimbangan Laporan Pencapaian
+                {t('ownerObjectives.settings.balanceTitle')}
               </h3>
               <p className="text-[11px] text-[var(--app-text-muted)]">
-                Atur pengali pengulangan pada musim yang sama, batas poin per musim, serta batas skala saran AI.
+                {t('ownerObjectives.settings.balanceDesc')}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Pengali Pengulangan (%)
+                  {t('ownerObjectives.settings.repeatLabel')}
                 </label>
                 <input
                   type="number"
@@ -3136,13 +3241,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   className={`${APP_INPUT_CLS} tabular-nums`}
                 />
                 <p className="mt-1 text-[10px] text-[var(--app-text-muted)]">
-                  100 = dimatikan
+                  {t('ownerObjectives.settings.repeatHint')}
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-emerald-700 dark:text-emerald-300 mb-1">
-                  Batas Positif / Musim
+                  {t('ownerObjectives.settings.maxPosLabel')}
                 </label>
                 <input
                   type="number"
@@ -3153,17 +3258,17 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   onChange={(e) =>
                     setSettingsAchSeasonMaxPosInput(e.target.value)
                   }
-                  placeholder="Tanpa batas"
+                  placeholder={t('ownerObjectives.settings.maxPosHint')}
                   className={`${APP_INPUT_CLS} tabular-nums`}
                 />
                 <p className="mt-1 text-[10px] text-[var(--app-text-muted)]">
-                  Kosong = tanpa batas
+                  {t('ownerObjectives.settings.maxPosHint')}
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-rose-700 dark:text-rose-300 mb-1">
-                  Batas Negatif / Musim
+                  {t('ownerObjectives.settings.maxNegLabel')}
                 </label>
                 <input
                   type="number"
@@ -3174,17 +3279,17 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   onChange={(e) =>
                     setSettingsAchSeasonMaxNegInput(e.target.value)
                   }
-                  placeholder="Tanpa batas (misal -30)"
+                  placeholder={t('ownerObjectives.settings.maxNegPlaceholder')}
                   className={`${APP_INPUT_CLS} tabular-nums`}
                 />
                 <p className="mt-1 text-[10px] text-[var(--app-text-muted)]">
-                  Kosong = tanpa batas (≤ 0)
+                  {t('ownerObjectives.settings.maxNegHint')}
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Batas Poin Min (AI/Koreksi)
+                  {t('ownerObjectives.settings.aiMinLabel')}
                 </label>
                 <input
                   type="number"
@@ -3198,7 +3303,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Batas Poin Maks (AI/Koreksi)
+                  {t('ownerObjectives.settings.aiMaxLabel')}
                 </label>
                 <input
                   type="number"
@@ -3221,7 +3326,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 className="w-4 h-4 accent-[var(--club-primary)] cursor-pointer shrink-0"
               />
               <span>
-                Gunakan AI otomatis saat keyakinan rendah (hanya mengusulkan, tetap perlu konfirmasi)
+                {t('ownerObjectives.settings.autoAiLabel')}
               </span>
             </label>
           </div>
@@ -3231,10 +3336,12 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold text-[var(--app-text)]">
-                  Kamus Frasa Pencapaian ({settingsAchCatalogDraft.length})
+                  {t('ownerObjectives.settings.achCatalogTitle', {
+                    count: settingsAchCatalogDraft.length,
+                  })}
                 </h3>
                 <p className="text-[11px] text-[var(--app-text-muted)]">
-                  Prioritas tertinggi (keyakinan tinggi). Pisahkan sinonim dengan &quot;/&quot;. Jika lebih dari satu cocok, dipilih nilai mutlak terbesar.
+                  {t('ownerObjectives.settings.achCatalogDesc')}
                 </p>
               </div>
               <AppButton
@@ -3244,7 +3351,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 onClick={handleResetAchCatalogDefaults}
                 className="self-start sm:self-auto"
               >
-                Reset ke Bawaan
+                {t('ownerObjectives.settings.resetDefaults')}
               </AppButton>
             </div>
 
@@ -3253,14 +3360,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 type="text"
                 value={newAchKeyword}
                 onChange={(e) => setNewAchKeyword(e.target.value)}
-                placeholder="Kata kunci (misal: europa league / liga eropa)"
+                placeholder={t('ownerObjectives.settings.achKeywordPlaceholder')}
                 className={`sm:col-span-5 ${APP_INPUT_CLS}`}
               />
               <input
                 type="text"
                 value={newAchTierName}
                 onChange={(e) => setNewAchTierName(e.target.value)}
-                placeholder="Nama tingkat (misal: Besar)"
+                placeholder={t('ownerObjectives.settings.achTierPlaceholder')}
                 className={`sm:col-span-3 ${APP_INPUT_CLS}`}
               />
               <input
@@ -3269,7 +3376,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 step={1}
                 value={newAchPoints}
                 onChange={(e) => setNewAchPoints(e.target.value)}
-                placeholder="Poin"
+                placeholder={t('ownerObjectives.settings.pointsPlaceholder')}
                 className={`sm:col-span-2 ${APP_INPUT_CLS} tabular-nums`}
               />
               <AppButton
@@ -3280,7 +3387,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 className="sm:col-span-2"
               >
                 <Plus className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                <span>Tambah</span>
+                <span>{t('common.add')}</span>
               </AppButton>
             </div>
 
@@ -3296,7 +3403,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     onChange={(e) =>
                       handleUpdateAchCatalogRow(row.id, { keyword: e.target.value })
                     }
-                    placeholder="Kata kunci"
+                    placeholder={t('ownerObjectives.settings.keywordPlaceholder')}
                     className="sm:col-span-6 bg-transparent text-xs text-[var(--app-text)] focus:outline-none"
                   />
                   <input
@@ -3305,7 +3412,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     onChange={(e) =>
                       handleUpdateAchCatalogRow(row.id, { tierName: e.target.value })
                     }
-                    placeholder="Tingkat"
+                    placeholder={t('ownerObjectives.settings.tierPlaceholder')}
                     className="sm:col-span-3 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2 py-1 text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--club-primary)]"
                   />
                   <div className="sm:col-span-3 flex items-center gap-2">
@@ -3331,7 +3438,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeleteAchCatalogRow(row.id)}
-                      title="Hapus baris kamus"
+                      title={t('ownerObjectives.settings.deleteAchRowTitle')}
                       className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -3347,10 +3454,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold text-[var(--app-text)]">
-                  Daftar Kata Arah Mesin Lokal (Positif &amp; Negatif)
+                  {t('ownerObjectives.settings.directionsTitle')}
                 </h3>
                 <p className="text-[11px] text-[var(--app-text-muted)]">
-                  Menentukan apakah kejadian berdampak positif atau negatif jika tidak cocok kamus frasa.
+                  {t('ownerObjectives.settings.directionsDesc')}
                 </p>
               </div>
               <AppButton
@@ -3360,7 +3467,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 onClick={handleResetDirectionsDefaults}
                 className="self-start sm:self-auto"
               >
-                Reset Arah ke Bawaan
+                {t('ownerObjectives.settings.resetDirections')}
               </AppButton>
             </div>
 
@@ -3368,14 +3475,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               {/* Arah Positif */}
               <div className="space-y-2 p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                 <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                  Arah Positif ({settingsPosDirsDraft.length})
+                  {t('ownerObjectives.settings.positiveDirections', {
+                    count: settingsPosDirsDraft.length,
+                  })}
                 </div>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={newPosDirInput}
                     onChange={(e) => setNewPosDirInput(e.target.value)}
-                    placeholder="Tambah kata positif..."
+                    placeholder={t('ownerObjectives.settings.addPositivePlaceholder')}
                     className={`flex-1 ${APP_INPUT_CLS}`}
                   />
                   <AppButton
@@ -3384,7 +3493,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     size="sm"
                     onClick={() => handleAddDirectionKeyword('POS')}
                   >
-                    Tambah
+                    {t('common.add')}
                   </AppButton>
                 </div>
                 <div className="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
@@ -3405,7 +3514,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                         type="button"
                         onClick={() => handleDeleteDirectionKeyword('POS', idx)}
                         className="text-[var(--app-text-muted)] hover:text-rose-500 p-0.5 cursor-pointer"
-                        title="Hapus kata"
+                        title={t('ownerObjectives.settings.deleteKeywordTitle')}
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -3417,14 +3526,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               {/* Arah Negatif */}
               <div className="space-y-2 p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                 <div className="text-xs font-bold text-rose-700 dark:text-rose-400">
-                  Arah Negatif ({settingsNegDirsDraft.length})
+                  {t('ownerObjectives.settings.negativeDirections', {
+                    count: settingsNegDirsDraft.length,
+                  })}
                 </div>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={newNegDirInput}
                     onChange={(e) => setNewNegDirInput(e.target.value)}
-                    placeholder="Tambah kata negatif..."
+                    placeholder={t('ownerObjectives.settings.addNegativePlaceholder')}
                     className={`flex-1 ${APP_INPUT_CLS}`}
                   />
                   <AppButton
@@ -3433,7 +3544,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     size="sm"
                     onClick={() => handleAddDirectionKeyword('NEG')}
                   >
-                    Tambah
+                    {t('common.add')}
                   </AppButton>
                 </div>
                 <div className="max-h-44 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
@@ -3454,7 +3565,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                         type="button"
                         onClick={() => handleDeleteDirectionKeyword('NEG', idx)}
                         className="text-[var(--app-text-muted)] hover:text-rose-500 p-0.5 cursor-pointer"
-                        title="Hapus kata"
+                        title={t('ownerObjectives.settings.deleteKeywordTitle')}
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -3470,10 +3581,12 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold text-[var(--app-text)]">
-                  Tabel Cakupan &amp; Poin Dasar ({settingsScopesDraft.length})
+                  {t('ownerObjectives.settings.scopesTitle', {
+                    count: settingsScopesDraft.length,
+                  })}
                 </h3>
                 <p className="text-[11px] text-[var(--app-text-muted)]">
-                  Pisahkan kata kunci cakupan dengan koma. Kata &quot;final&quot;, &quot;lolos&quot;, &quot;qualify&quot;, atau &quot;reach&quot; mengalikan poin positif dengan 50%.
+                  {t('ownerObjectives.settings.scopesDesc')}
                 </p>
               </div>
               <AppButton
@@ -3483,7 +3596,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 onClick={handleResetScopesDefaults}
                 className="self-start sm:self-auto"
               >
-                Reset Cakupan ke Bawaan
+                {t('ownerObjectives.settings.resetScopes')}
               </AppButton>
             </div>
 
@@ -3492,14 +3605,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 type="text"
                 value={newScopeName}
                 onChange={(e) => setNewScopeName(e.target.value)}
-                placeholder="Nama cakupan"
+                placeholder={t('ownerObjectives.settings.scopeNamePlaceholder')}
                 className={`sm:col-span-3 ${APP_INPUT_CLS}`}
               />
               <input
                 type="text"
                 value={newScopeKeywords}
                 onChange={(e) => setNewScopeKeywords(e.target.value)}
-                placeholder="Kata kunci (pisah koma, kosong = umum)"
+                placeholder={t('ownerObjectives.settings.scopeKeywordsPlaceholder')}
                 className={`sm:col-span-4 ${APP_INPUT_CLS}`}
               />
               <input
@@ -3508,7 +3621,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 step={1}
                 value={newScopePosPoints}
                 onChange={(e) => setNewScopePosPoints(e.target.value)}
-                placeholder="Positif"
+                placeholder={t('ownerObjectives.settings.positivePlaceholder')}
                 className={`sm:col-span-2 ${APP_INPUT_CLS} text-emerald-600 dark:text-emerald-400 tabular-nums`}
               />
               <input
@@ -3517,7 +3630,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 step={1}
                 value={newScopeNegPoints}
                 onChange={(e) => setNewScopeNegPoints(e.target.value)}
-                placeholder="Negatif"
+                placeholder={t('ownerObjectives.settings.negativePlaceholder')}
                 className={`sm:col-span-2 ${APP_INPUT_CLS} text-rose-600 dark:text-rose-400 tabular-nums`}
               />
               <AppButton
@@ -3526,7 +3639,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 size="sm"
                 onClick={handleAddScopeRow}
                 className="sm:col-span-1"
-                title="Tambah cakupan"
+                title={t('ownerObjectives.settings.addScopeTitle')}
               >
                 <Plus className="w-4 h-4 text-[var(--club-accent-text)]" />
               </AppButton>
@@ -3544,7 +3657,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     onChange={(e) =>
                       handleUpdateScopeRow(sc.id, { name: e.target.value })
                     }
-                    placeholder="Nama cakupan"
+                    placeholder={t('ownerObjectives.settings.scopeNamePlaceholder')}
                     className="sm:col-span-3 bg-transparent text-xs font-semibold text-[var(--app-text)] focus:outline-none"
                   />
                   <input
@@ -3553,7 +3666,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     onChange={(e) =>
                       handleUpdateScopeRow(sc.id, { keywords: e.target.value })
                     }
-                    placeholder="(kosong = umum)"
+                    placeholder={t('ownerObjectives.settings.scopeKeywordCellPlaceholder')}
                     className="sm:col-span-4 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2 py-1 text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--club-primary)]"
                   />
                   <div className="sm:col-span-2 flex items-center gap-1">
@@ -3596,7 +3709,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDeleteScopeRow(sc.id)}
-                      title="Hapus cakupan"
+                      title={t('ownerObjectives.settings.deleteScopeTitle')}
                       className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -3618,7 +3731,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               }}
               className="w-full sm:w-auto"
             >
-              Tutup
+              {t('common.close')}
             </AppButton>
             <AppButton
               type="button"
@@ -3629,7 +3742,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               className="w-full sm:w-auto"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>Simpan Pengaturan</span>
+              <span>{t('ownerObjectives.settings.save')}</span>
             </AppButton>
           </div>
         </section>
@@ -3642,11 +3755,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         <div className="flex flex-col gap-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-              Daftar Objektif
+              {t('ownerObjectives.list.title')}
             </h2>
             <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
-              Menampilkan {Math.min(visibleObjectivesCount, filteredAndSortedObjectives.length)} dari{' '}
-              {filteredAndSortedObjectives.length} objektif
+              {t('ownerObjectives.list.showing', {
+                shown: Math.min(
+                  visibleObjectivesCount,
+                  filteredAndSortedObjectives.length
+                ),
+                total: filteredAndSortedObjectives.length,
+              })}
             </span>
           </div>
 
@@ -3660,8 +3778,8 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   setObjectiveSearch(e.target.value);
                   setVisibleObjectivesCount(20);
                 }}
-                placeholder="Cari judul, deskripsi, atau pemicu objektif..."
-                aria-label="Cari objektif owner"
+                placeholder={t('ownerObjectives.list.searchPlaceholder')}
+                aria-label={t('ownerObjectives.list.searchAria')}
                 className={`${APP_INPUT_CLS} pl-9`}
               />
             </div>
@@ -3679,9 +3797,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl overflow-x-auto">
                 {(
                   [
-                    { id: 'ACTIVE', label: 'Aktif' },
-                    { id: 'FINISHED', label: 'Selesai' },
-                    { id: 'ALL', label: 'Semua' },
+                    { id: 'ACTIVE', label: t('ownerObjectives.filter.active') },
+                    { id: 'FINISHED', label: t('ownerObjectives.filter.finished') },
+                    { id: 'ALL', label: t('ownerObjectives.filter.all') },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -3705,15 +3823,15 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <ArrowUpDown className="w-3.5 h-3.5 text-[var(--app-text-muted)] shrink-0" />
                 <select
-                  aria-label="Urutkan objektif"
+                  aria-label={t('ownerObjectives.list.sortAria')}
                   value={sortOption}
                   onChange={(e) => setSortOption(e.target.value as SortOption)}
                   className={`${APP_SELECT_CLS} min-w-0`}
                 >
-                  <option value="DATE_DESC">Tanggal diberikan (Terbaru)</option>
-                  <option value="DATE_ASC">Tanggal diberikan (Terlama)</option>
-                  <option value="DEADLINE_ASC">Batas waktu (Terdekat)</option>
-                  <option value="DEADLINE_DESC">Batas waktu (Terjauh)</option>
+                  <option value="DATE_DESC">{t('ownerObjectives.list.sortDateDesc')}</option>
+                  <option value="DATE_ASC">{t('ownerObjectives.list.sortDateAsc')}</option>
+                  <option value="DEADLINE_ASC">{t('ownerObjectives.list.sortDeadlineAsc')}</option>
+                  <option value="DEADLINE_DESC">{t('ownerObjectives.list.sortDeadlineDesc')}</option>
                 </select>
               </div>
             </ResponsiveFilterControls>
@@ -3725,13 +3843,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             icon={<Target className="w-6 h-6" />}
             title={
               data && data.objectives.length === 0
-                ? 'Belum ada objektif owner'
-                : 'Tidak ada objektif yang sesuai'
+                ? t('ownerObjectives.empty.noObjectivesTitle')
+                : t('ownerObjectives.empty.noMatchTitle')
             }
             description={
               data && data.objectives.length === 0
-                ? 'Belum ada objektif owner yang dicatat pada save ini.'
-                : 'Coba ubah filter status atau kata kunci pencarian.'
+                ? t('ownerObjectives.empty.noObjectivesDesc')
+                : t('ownerObjectives.empty.noMatchDesc')
             }
             action={
               statusFilter === 'ACTIVE' && !debouncedObjectiveSearch.trim() ? (
@@ -3742,7 +3860,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   onClick={openAddObjectiveModal}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Objektif Pertama</span>
+                  <span>{t('ownerObjectives.list.addFirst')}</span>
                 </AppButton>
               ) : undefined
             }
@@ -3765,14 +3883,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   ? [
                       {
                         id: 'succeed',
-                        label: 'Tandai Berhasil',
+                        label: t('ownerObjectives.actions.markSucceeded'),
                         icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />,
                         onClick: () => requestStatusChange(obj, 'SUCCEEDED'),
                         disabled: saving,
                       },
                       {
                         id: 'fail',
-                        label: 'Tandai Gagal',
+                        label: t('ownerObjectives.actions.markFailed'),
                         icon: <XCircle className="w-3.5 h-3.5 text-rose-500" />,
                         onClick: () => requestStatusChange(obj, 'FAILED'),
                         disabled: saving,
@@ -3785,8 +3903,8 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                       {
                         id: 'cancel',
                         label: isAutoObjectiveLocked(obj)
-                          ? 'Batalkan (Terkunci)'
-                          : 'Batalkan Objektif',
+                          ? t('ownerObjectives.actions.cancelLocked')
+                          : t('ownerObjectives.actions.cancelObjective'),
                         icon: <Ban className="w-3.5 h-3.5" />,
                         onClick: () => requestStatusChange(obj, 'CANCELLED'),
                         disabled: saving || isAutoObjectiveLocked(obj),
@@ -3798,7 +3916,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   ? [
                       {
                         id: 'apply-trust',
-                        label: 'Terapkan Efek Meter',
+                        label: t('ownerObjectives.actions.applyMeterEffect'),
                         icon: <Zap className="w-3.5 h-3.5 text-amber-500" />,
                         onClick: () => requestApplyObjectiveTrust(obj),
                         disabled: saving,
@@ -3807,22 +3925,26 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   : []),
                 {
                   id: 'edit',
-                  label: 'Edit Objektif',
+                  label: t('ownerObjectives.actions.editObjective'),
                   icon: <Edit2 className="w-3.5 h-3.5" />,
                   onClick: () => openEditObjectiveModal(obj),
                 },
                 {
                   id: 'delete',
-                  label: isAutoObjectiveLocked(obj) ? 'Hapus (Terkunci)' : 'Hapus Objektif',
+                  label: isAutoObjectiveLocked(obj)
+                    ? t('ownerObjectives.actions.deleteLocked')
+                    : t('ownerObjectives.actions.deleteObjective'),
                   icon: <Trash2 className="w-3.5 h-3.5" />,
                   onClick: () =>
                     setConfirmState({
                       isOpen: true,
                       type: 'DELETE_OBJECTIVE',
                       targetObjectiveId: obj.id,
-                      title: 'Hapus Objektif Owner',
-                      message: `Hapus objektif "${obj.title}" secara permanen?`,
-                      confirmLabel: 'Hapus Objektif',
+                      title: t('ownerObjectives.confirm.deleteTitle'),
+                      message: t('ownerObjectives.confirm.deleteMessage', {
+                        title: obj.title,
+                      }),
+                      confirmLabel: t('ownerObjectives.confirm.deleteButton'),
                       isDestructive: true,
                     }),
                   disabled: isAutoObjectiveLocked(obj),
@@ -3842,19 +3964,19 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           <div className="flex items-center gap-2 flex-wrap min-w-0">
                             {obj.status === 'SUCCEEDED' ? (
                               <StatusBadge tone="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
-                                Berhasil
+                                {objectiveStatusLabel('SUCCEEDED')}
                               </StatusBadge>
                             ) : obj.status === 'FAILED' ? (
                               <StatusBadge tone="danger" icon={<XCircle className="w-3.5 h-3.5" />}>
-                                Gagal
+                                {objectiveStatusLabel('FAILED')}
                               </StatusBadge>
                             ) : obj.status === 'CANCELLED' ? (
                               <StatusBadge tone="neutral" icon={<Ban className="w-3.5 h-3.5" />}>
-                                Dibatalkan
+                                {objectiveStatusLabel('CANCELLED')}
                               </StatusBadge>
                             ) : (
                               <StatusBadge tone="info" icon={<Target className="w-3.5 h-3.5" />}>
-                                Aktif
+                                {objectiveStatusLabel('ACTIVE')}
                               </StatusBadge>
                             )}
 
@@ -3862,14 +3984,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               {obj.title}
                             </h3>
                             {obj.isAutoGenerated && (
-                              <StatusBadge tone="accent">Otomatis</StatusBadge>
+                              <StatusBadge tone="accent">{t('ownerObjectives.badge.automatic')}</StatusBadge>
                             )}
                           </div>
 
                         <div className="md:hidden shrink-0">
                           <ResponsiveActionMenu
                             items={mobileMenuItems}
-                            ariaLabel={`Aksi objektif ${obj.title}`}
+                            ariaLabel={t('ownerObjectives.card.actionsAria', {
+                              title: obj.title,
+                            })}
                           />
                         </div>
                       </div>
@@ -3882,23 +4006,23 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--app-text-muted)] tabular-nums">
                         <span>
-                          Diberikan:{' '}
+                          {t('ownerObjectives.card.given')}{' '}
                           <strong className="text-[var(--app-text)]">
                             {formatShortIdDate(obj.givenDate)}
                           </strong>
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>
-                          Batas waktu:{' '}
+                          {t('ownerObjectives.card.deadline')}{' '}
                           <strong className="text-[var(--app-text)]">
-                            {formatObjectiveDeadline(obj)}
+                            {formatObjectiveDeadline(obj, t)}
                           </strong>
                         </span>
                         {obj.triggerReason && (
                           <>
                             <span aria-hidden="true">·</span>
                             <span className="break-words">
-                              Pemicu:{' '}
+                              {t('ownerObjectives.card.trigger')}{' '}
                               <span className="text-[var(--app-text-secondary)]">
                                 {obj.triggerReason}
                               </span>
@@ -3909,11 +4033,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           <>
                             <span aria-hidden="true">·</span>
                             <span>
-                              Ditentukan:{' '}
+                              {t('ownerObjectives.card.determined')}{' '}
                               <span className="text-[var(--app-text-secondary)]">
                                 {formatShortIdDate(obj.completedGameDate)}
                                 {obj.completedSeasonYear
-                                  ? ` (Musim ${obj.completedSeasonYear})`
+                                  ? t('ownerObjectives.card.seasonTag', {
+                                      season: obj.completedSeasonYear,
+                                    })
                                   : ''}
                               </span>
                             </span>
@@ -3924,7 +4050,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                       {obj.status === 'ACTIVE' && !canManualDetermine(obj) && (
                         <div className="md:hidden pt-0.5">
                           <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px] font-semibold text-sky-600 dark:text-sky-300">
-                            Penutupan otomatis
+                            {t('ownerObjectives.card.autoClosure')}
                           </span>
                         </div>
                       )}
@@ -3943,7 +4069,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                 className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span>Berhasil</span>
+                                <span>{objectiveStatusLabel('SUCCEEDED')}</span>
                               </button>
                               <button
                                 type="button"
@@ -3952,15 +4078,15 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                 className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
                               >
                                 <XCircle className="w-3.5 h-3.5" />
-                                <span>Gagal</span>
+                                <span>{objectiveStatusLabel('FAILED')}</span>
                               </button>
                             </>
                           ) : (
                             <span
-                              title="Objektif terukur ditutup otomatis oleh sistem saat target tercapai atau batas waktu terlewati (nyalakan 'Izinkan penentuan manual' di Kotak Masuk jika ingin menentukan secara manual)."
+                              title={t('ownerObjectives.card.autoMeasureTitle')}
                               className="px-2.5 py-1.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px] font-semibold text-sky-600 dark:text-sky-300"
                             >
-                              Penutupan otomatis
+                              {t('ownerObjectives.card.autoClosure')}
                             </span>
                           )}
                           <button
@@ -3969,13 +4095,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                             onClick={() => requestStatusChange(obj, 'CANCELLED')}
                             title={
                               isAutoObjectiveLocked(obj)
-                                ? "Objektif otomatis tidak bisa dibatalkan (aktifkan 'Izinkan membatalkan objektif otomatis' di Kotak Masuk jika diperlukan)."
-                                : 'Batalkan objektif'
+                                ? t('ownerObjectives.card.autoCancelLockedTitle')
+                                : t('ownerObjectives.actions.cancelObjective')
                             }
                             className="px-3 py-1.5 rounded-xl bg-[var(--app-surface-2)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-[var(--app-text-secondary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <Ban className="w-3.5 h-3.5" />
-                            <span>Batalkan</span>
+                            <span>{t('ownerObjectives.actions.cancelButton')}</span>
                           </button>
                         </>
                       )}
@@ -3989,14 +4115,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                             className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-700 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
                           >
                             <Zap className="w-3.5 h-3.5 text-amber-500" />
-                            <span>Terapkan efek</span>
+                            <span>{t('ownerObjectives.actions.applyEffectButton')}</span>
                           </button>
                         )}
 
                       <button
                         type="button"
                         onClick={() => openEditObjectiveModal(obj)}
-                        title="Edit objektif"
+                        title={t('ownerObjectives.actions.editObjective')}
                         className="p-2 rounded-xl border border-[var(--app-border)] text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
@@ -4010,16 +4136,18 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                             isOpen: true,
                             type: 'DELETE_OBJECTIVE',
                             targetObjectiveId: obj.id,
-                            title: 'Hapus Objektif Owner',
-                            message: `Hapus objektif "${obj.title}" secara permanen?`,
-                            confirmLabel: 'Hapus Objektif',
+                            title: t('ownerObjectives.confirm.deleteTitle'),
+                            message: t('ownerObjectives.confirm.deleteMessage', {
+                              title: obj.title,
+                            }),
+                            confirmLabel: t('ownerObjectives.confirm.deleteButton'),
                             isDestructive: true,
                           })
                         }
                         title={
                           isAutoObjectiveLocked(obj)
-                            ? "Objektif otomatis tidak bisa dihapus (aktifkan 'Izinkan membatalkan objektif otomatis' di Kotak Masuk jika diperlukan)."
-                            : 'Hapus objektif'
+                            ? t('ownerObjectives.card.autoDeleteLockedTitle')
+                            : t('ownerObjectives.actions.deleteObjective')
                         }
                         className="p-2 rounded-xl border border-[var(--app-border)] text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface-2)] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                       >
@@ -4035,7 +4163,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                       icon={<AlertTriangle className="w-4 h-4 shrink-0" />}
                     >
                       <span className="font-semibold">
-                        Batas waktu terlewati, tentukan hasilnya
+                        {t('ownerObjectives.card.overdueAlert')}
                       </span>
                     </AppAlert>
                   )}
@@ -4045,7 +4173,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     <div className="pt-2.5 border-t border-[var(--app-border)] space-y-2">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="text-xs text-[var(--app-text-secondary)] tabular-nums">
-                          Progres:{' '}
+                          {t('ownerObjectives.card.progress')}{' '}
                           <strong className="text-[var(--app-text)]">
                             {obj.progressCurrent} / {obj.progressTarget}
                             {obj.progressUnit ? ` ${obj.progressUnit}` : ''}
@@ -4059,7 +4187,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               inputMode="numeric"
                               min={0}
                               step={1}
-                              aria-label={`Nilai progres ${obj.title}`}
+                              aria-label={t('ownerObjectives.card.progressAria', {
+                                title: obj.title,
+                              })}
                               value={draftVal}
                               onChange={(e) =>
                                 setProgressDrafts((prev) => ({
@@ -4130,14 +4260,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                         <div className="space-y-1">
                           <div className="text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider flex items-center gap-1">
                             <Gauge className="w-3.5 h-3.5 text-[var(--app-text-muted)]" />
-                            <span>Efek Kepercayaan</span>
+                            <span>{t('ownerObjectives.card.trustEffectTitle')}</span>
                           </div>
                           <div className="text-[var(--app-text-secondary)] tabular-nums space-y-0.5">
                             <div>
-                              Berhasil:{' '}
+                              {t('ownerObjectives.card.successLabel')}{' '}
                               {eff.onSuccess === 0 ? (
                                 <span className="text-[var(--app-text-muted)] font-semibold">
-                                  0 (nonaktif)
+                                  {t('ownerObjectives.card.zeroInactive')}
                                 </span>
                               ) : (
                                 <strong className="text-emerald-600 dark:text-emerald-400">
@@ -4145,14 +4275,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                 </strong>
                               )}
                               {eff.onSuccessIsDefault && (
-                                <span className="text-[var(--app-text-muted)] ml-1">(bawaan)</span>
+                                <span className="text-[var(--app-text-muted)] ml-1">{t('ownerObjectives.card.defaultSuffix')}</span>
                               )}
                             </div>
                             <div>
-                              Gagal:{' '}
+                              {t('ownerObjectives.card.failureLabel')}{' '}
                               {eff.onFailure === 0 ? (
                                 <span className="text-[var(--app-text-muted)] font-semibold">
-                                  0 (nonaktif)
+                                  {t('ownerObjectives.card.zeroInactive')}
                                 </span>
                               ) : (
                                 <strong className="text-rose-600 dark:text-rose-400">
@@ -4160,7 +4290,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                 </strong>
                               )}
                               {eff.onFailureIsDefault && (
-                                <span className="text-[var(--app-text-muted)] ml-1">(bawaan)</span>
+                                <span className="text-[var(--app-text-muted)] ml-1">{t('ownerObjectives.card.defaultSuffix')}</span>
                               )}
                             </div>
                             {(obj.status === 'SUCCEEDED' ||
@@ -4168,11 +4298,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               <div className="text-[11px] pt-0.5">
                                 {alreadyApplied ? (
                                   <span className="text-emerald-600 dark:text-emerald-400">
-                                    Sudah diterapkan ke meter
+                                    {t('ownerObjectives.card.trustApplied')}
                                   </span>
                                 ) : (
                                   <span className="text-amber-600 dark:text-amber-300">
-                                    Belum mengubah meter
+                                    {t('ownerObjectives.card.trustNotApplied')}
                                   </span>
                                 )}
                               </div>
@@ -4186,10 +4316,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     <div className="space-y-1">
                       <div className="text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider flex items-center gap-1">
                         <Gift className="w-3.5 h-3.5 text-emerald-500" />
-                        <span>Hadiah ({obj.rewards.length})</span>
+                        <span>
+                          {t('ownerObjectives.card.rewardsTitle', {
+                            count: obj.rewards.length,
+                          })}
+                        </span>
                       </div>
                       {obj.rewards.length === 0 ? (
-                        <div className="text-[var(--app-text-muted)]">Tidak ada hadiah</div>
+                        <div className="text-[var(--app-text-muted)]">
+                          {t('ownerObjectives.card.noRewards')}
+                        </div>
                       ) : (
                         <ul className="space-y-1">
                           {obj.rewards.map((r) => (
@@ -4216,11 +4352,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                       : 'text-amber-600 dark:text-amber-300'
                                   }`}
                                 >
-                                  {r.isClaimed ? 'Sudah diklaim' : 'Belum diklaim'}
+                                  {r.isClaimed ? t('ownerObjectives.card.claimed') : t('ownerObjectives.card.unclaimed')}
                                 </button>
                               ) : (
                                 <span className="shrink-0 text-[11px] text-[var(--app-text-muted)]">
-                                  {r.isClaimed ? 'Sudah diklaim' : 'Belum diklaim'}
+                                  {r.isClaimed ? t('ownerObjectives.card.claimed') : t('ownerObjectives.card.unclaimed')}
                                 </span>
                               )}
                             </li>
@@ -4233,10 +4369,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     <div className="space-y-1">
                       <div className="text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider flex items-center gap-1">
                         <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
-                        <span>Hukuman ({obj.penalties.length})</span>
+                        <span>
+                          {t('ownerObjectives.card.penaltiesTitle', {
+                            count: obj.penalties.length,
+                          })}
+                        </span>
                       </div>
                       {obj.penalties.length === 0 ? (
-                        <div className="text-[var(--app-text-muted)]">Tidak ada hukuman</div>
+                        <div className="text-[var(--app-text-muted)]">
+                          {t('ownerObjectives.card.noPenalties')}
+                        </div>
                       ) : (
                         <ul className="space-y-1">
                           {obj.penalties.map((p) => (
@@ -4264,14 +4406,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                   }`}
                                 >
                                   {p.isApplied
-                                    ? 'Sudah diterapkan'
-                                    : 'Belum diterapkan'}
+                                    ? t('ownerObjectives.card.applied')
+                                    : t('ownerObjectives.card.notApplied')}
                                 </button>
                               ) : (
                                 <span className="shrink-0 text-[11px] text-[var(--app-text-muted)]">
                                   {p.isApplied
-                                    ? 'Sudah diterapkan'
-                                    : 'Belum diterapkan'}
+                                    ? t('ownerObjectives.card.applied')
+                                    : t('ownerObjectives.card.notApplied')}
                                 </span>
                               )}
                             </li>
@@ -4290,7 +4432,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               visibleCount={visibleObjectivesCount}
               step={20}
               onLoadMore={() => setVisibleObjectivesCount((c) => c + 20)}
-              itemLabel="objektif"
+              itemLabel={t('ownerObjectives.list.itemLabel')}
             />
           </div>
         )}
@@ -4303,10 +4445,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--app-border)]">
           <div>
             <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-              Klaim &amp; Penerapan Manual
+              {t('ownerObjectives.claims.title')}
             </h2>
             <p className="text-xs text-[var(--app-text-muted)] mt-0.5">
-              Terapkan sendiri di game atau modul terkait, lalu tandai selesai di sini.
+              {t('ownerObjectives.claims.description')}
             </p>
           </div>
 
@@ -4318,7 +4460,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 onChange={(e) => setShowCompletedClaims(e.target.checked)}
                 className="w-3.5 h-3.5 accent-[var(--club-primary)] cursor-pointer"
               />
-              <span>Tampilkan yang sudah selesai</span>
+              <span>{t('ownerObjectives.claims.showCompleted')}</span>
             </label>
 
             <AppButton
@@ -4331,13 +4473,17 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               {copiedPendingList ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="text-emerald-600 dark:text-emerald-300">Tersalin!</span>
+                  <span className="text-emerald-600 dark:text-emerald-300">
+                    {t('ownerObjectives.claims.copied')}
+                  </span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5 text-emerald-500" />
                   <span className="tabular-nums">
-                    Salin daftar ({unclaimedRewardsCount + unappliedPenaltiesCount})
+                    {t('ownerObjectives.claims.copyList', {
+                      count: unclaimedRewardsCount + unappliedPenaltiesCount,
+                    })}
                   </span>
                 </>
               )}
@@ -4350,12 +4496,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
           <div className="space-y-2.5 min-w-0">
             <h3 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5 tabular-nums">
               <Gift className="w-3.5 h-3.5" />
-              <span>Perlu diklaim ({unclaimedRewardsCount})</span>
+              <span>
+                {t('ownerObjectives.claims.toClaim', {
+                  count: unclaimedRewardsCount,
+                })}
+              </span>
             </h3>
 
             {succeededPendingRewards.length === 0 ? (
               <p className="text-xs text-[var(--app-text-muted)] py-4 text-center border border-dashed border-[var(--app-border)] rounded-xl">
-                Tidak ada hadiah yang belum diklaim.
+                {t('ownerObjectives.claims.noUnclaimed')}
               </p>
             ) : (
               <div className="divide-y divide-[var(--app-border)] border border-[var(--app-border)] rounded-xl bg-[var(--app-surface-2)]">
@@ -4376,7 +4526,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           [{item.categoryName}]
                         </span>{' '}
                         {item.description || '-'}
-                        {item.value ? ` · Nilai: ${item.value}` : ''}
+                        {item.value
+                          ? t('ownerObjectives.claims.valueSuffix', { value: item.value })
+                          : ''}
                       </div>
                     </div>
 
@@ -4392,7 +4544,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           : 'bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border-[var(--app-border)] text-amber-600 dark:text-amber-300'
                       }`}
                     >
-                      {item.isClaimed ? 'Sudah diklaim' : 'Tandai Diklaim'}
+                      {item.isClaimed ? t('ownerObjectives.card.claimed') : t('ownerObjectives.claims.markClaimed')}
                     </button>
                   </div>
                 ))}
@@ -4404,12 +4556,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
           <div className="space-y-2.5 min-w-0">
             <h3 className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1.5 tabular-nums">
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Perlu diterapkan ({unappliedPenaltiesCount})</span>
+              <span>
+                {t('ownerObjectives.claims.toApply', {
+                  count: unappliedPenaltiesCount,
+                })}
+              </span>
             </h3>
 
             {failedPendingPenalties.length === 0 ? (
               <p className="text-xs text-[var(--app-text-muted)] py-4 text-center border border-dashed border-[var(--app-border)] rounded-xl">
-                Tidak ada hukuman yang belum diterapkan.
+                {t('ownerObjectives.claims.noUnapplied')}
               </p>
             ) : (
               <div className="divide-y divide-[var(--app-border)] border border-[var(--app-border)] rounded-xl bg-[var(--app-surface-2)]">
@@ -4430,7 +4586,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           [{item.categoryName}]
                         </span>{' '}
                         {item.description || '-'}
-                        {item.value ? ` · Nilai: ${item.value}` : ''}
+                        {item.value
+                          ? t('ownerObjectives.claims.valueSuffix', { value: item.value })
+                          : ''}
                       </div>
                     </div>
 
@@ -4446,7 +4604,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           : 'bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border-[var(--app-border)] text-rose-600 dark:text-rose-300'
                       }`}
                     >
-                      {item.isApplied ? 'Sudah diterapkan' : 'Tandai Diterapkan'}
+                      {item.isApplied ? t('ownerObjectives.card.applied') : t('ownerObjectives.claims.markApplied')}
                     </button>
                   </div>
                 ))}
@@ -4465,7 +4623,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             <div className="flex items-center gap-2">
               <History className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
               <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-                Riwayat &amp; Pembatalan 1 Langkah
+                {t('ownerObjectives.history.title')}
               </h2>
             </div>
 
@@ -4479,7 +4637,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
                 }`}
               >
-                Perubahan Status ({data?.statusHistory.length ?? 0})
+                {t('ownerObjectives.history.statusTab', {
+                  count: data?.statusHistory.length ?? 0,
+                })}
               </button>
               <button
                 type="button"
@@ -4490,7 +4650,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     : 'text-[var(--app-text-muted)] hover:text-[var(--app-text)]'
                 }`}
               >
-                Meter Kepercayaan ({data?.trustHistory.length ?? 0})
+                {t('ownerObjectives.history.trustTab', {
+                  count: data?.trustHistory.length ?? 0,
+                })}
               </button>
             </div>
           </div>
@@ -4506,7 +4668,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               <>
                 <div className="hidden md:block">
                   <ColumnVisibilityControl
-                    columns={OWNER_STATUS_HISTORY_COLUMNS}
+                    columns={ownerStatusHistoryColumns}
                     isVisible={isStatusColVisible}
                     onToggle={toggleStatusCol}
                     onReset={resetStatusCols}
@@ -4523,16 +4685,20 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     setConfirmState({
                       isOpen: true,
                       type: 'UNDO_STATUS',
-                      title: 'Batalkan Perubahan Status Terakhir',
-                      message: `Kembalikan status "${latest.objectiveTitle}" dari ${OBJECTIVE_STATUS_LABELS[latest.newStatus]} ke ${OBJECTIVE_STATUS_LABELS[latest.previousStatus]} dan kembalikan meter kepercayaan jika terkait?`,
-                      confirmLabel: 'Batalkan 1 Langkah',
+                      title: t('ownerObjectives.history.undoStatusTitle'),
+                      message: t('ownerObjectives.history.undoStatusMessage', {
+                        title: latest.objectiveTitle,
+                        from: objectiveStatusLabel(latest.newStatus),
+                        to: objectiveStatusLabel(latest.previousStatus),
+                      }),
+                      confirmLabel: t('ownerObjectives.history.undoOneStep'),
                       isDestructive: true,
                     });
                   }}
                   className="text-rose-600 dark:text-rose-300"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Batalkan Perubahan Status Terakhir</span>
+                  <span>{t('ownerObjectives.history.undoStatusTitle')}</span>
                 </AppButton>
               </>
             )}
@@ -4541,7 +4707,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               <>
                 <div className="hidden md:block">
                   <ColumnVisibilityControl
-                    columns={OWNER_TRUST_HISTORY_COLUMNS}
+                    columns={ownerTrustHistoryColumns}
                     isVisible={isTrustColVisible}
                     onToggle={toggleTrustCol}
                     onReset={resetTrustCols}
@@ -4558,16 +4724,20 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     setConfirmState({
                       isOpen: true,
                       type: 'UNDO_TRUST',
-                      title: 'Batalkan Perubahan Meter Terakhir',
-                      message: `Batalkan perubahan meter (${formatTrustDelta(latest.delta)}) untuk "${latest.reason}" dan kembalikan nilai meter ke ${latest.previousValue}?`,
-                      confirmLabel: 'Batalkan 1 Langkah',
+                      title: t('ownerObjectives.history.undoTrustTitle'),
+                      message: t('ownerObjectives.history.undoTrustMessage', {
+                        delta: formatTrustDelta(latest.delta),
+                        reason: latest.reason,
+                        previous: latest.previousValue,
+                      }),
+                      confirmLabel: t('ownerObjectives.history.undoOneStep'),
                       isDestructive: true,
                     });
                   }}
                   className="text-rose-600 dark:text-rose-300"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Batalkan Perubahan Meter Terakhir</span>
+                  <span>{t('ownerObjectives.history.undoTrustTitle')}</span>
                 </AppButton>
               </>
             )}
@@ -4578,7 +4748,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         {activeHistoryTab === 'STATUS' ? (
           !data || data.statusHistory.length === 0 ? (
             <p className="text-xs text-[var(--app-text-muted)] py-4 text-center">
-              Belum ada perubahan status objektif yang tercatat.
+              {t('ownerObjectives.history.emptyStatus')}
             </p>
           ) : (
             <div className="space-y-3">
@@ -4605,25 +4775,31 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                 : 'neutral'
                             }
                           >
-                            {OBJECTIVE_STATUS_LABELS[sh.newStatus]}
+                            {objectiveStatusLabel(sh.newStatus)}
                           </StatusBadge>
                         </div>
                         <div className="grid grid-cols-3 gap-2 text-[11px] tabular-nums">
                           <div>
-                            <div className="text-[var(--app-text-muted)]">Transisi</div>
+                            <div className="text-[var(--app-text-muted)]">
+                              {t('ownerObjectives.history.transition')}
+                            </div>
                             <div className="text-[var(--app-text-secondary)] font-medium">
-                              {OBJECTIVE_STATUS_LABELS[sh.previousStatus]} →{' '}
-                              {OBJECTIVE_STATUS_LABELS[sh.newStatus]}
+                              {objectiveStatusLabel(sh.previousStatus)} →{' '}
+                              {objectiveStatusLabel(sh.newStatus)}
                             </div>
                           </div>
                           <div>
-                            <div className="text-[var(--app-text-muted)]">Tanggal</div>
+                            <div className="text-[var(--app-text-muted)]">
+                              {t('ownerObjectives.history.date')}
+                            </div>
                             <div className="text-[var(--app-text)] font-semibold">
                               {formatShortIdDate(sh.gameDate)}
                             </div>
                           </div>
                           <div className="text-right">
-                            <div className="text-[var(--app-text-muted)]">Meter</div>
+                            <div className="text-[var(--app-text-muted)]">
+                              {t('ownerObjectives.columns.meter')}
+                            </div>
                             <div className="font-mono font-bold">
                               {trustDiff !== 0 ? (
                                 <span
@@ -4636,7 +4812,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                   {formatTrustDelta(trustDiff)} ({sh.newTrustValue})
                                 </span>
                               ) : (
-                                <span className="text-[var(--app-text-muted)]">Tetap</span>
+                                <span className="text-[var(--app-text-muted)]">{t('ownerObjectives.history.unchanged')}</span>
                               )}
                             </div>
                           </div>
@@ -4653,19 +4829,19 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   <thead>
                     <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider">
                       {isStatusColVisible('objective') && (
-                        <th className="py-2.5 px-3.5">Objektif</th>
+                        <th className="py-2.5 px-3.5">{t('ownerObjectives.columns.objective')}</th>
                       )}
                       {isStatusColVisible('status') && (
-                        <th className="py-2.5 px-3.5">Status</th>
+                        <th className="py-2.5 px-3.5">{t('ownerObjectives.columns.status')}</th>
                       )}
                       {isStatusColVisible('gameDate') && (
-                        <th className="py-2.5 px-3.5">Tanggal Game</th>
+                        <th className="py-2.5 px-3.5">{t('ownerObjectives.columns.gameDate')}</th>
                       )}
                       {isStatusColVisible('season') && (
-                        <th className="py-2.5 px-3.5">Musim</th>
+                        <th className="py-2.5 px-3.5">{t('ownerObjectives.columns.season')}</th>
                       )}
                       {isStatusColVisible('meter') && (
-                        <th className="py-2.5 px-3.5 text-right">Meter</th>
+                        <th className="py-2.5 px-3.5 text-right">{t('ownerObjectives.columns.meter')}</th>
                       )}
                     </tr>
                   </thead>
@@ -4684,7 +4860,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           )}
                           {isStatusColVisible('status') && (
                             <td className={ownerCell}>
-                              {OBJECTIVE_STATUS_LABELS[sh.previousStatus]} →{' '}
+                              {objectiveStatusLabel(sh.previousStatus)} →{' '}
                               <strong
                                 className={
                                   sh.newStatus === 'SUCCEEDED'
@@ -4694,7 +4870,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                     : 'text-[var(--app-text)]'
                                 }
                               >
-                                {OBJECTIVE_STATUS_LABELS[sh.newStatus]}
+                                {objectiveStatusLabel(sh.newStatus)}
                               </strong>
                             </td>
                           )}
@@ -4721,7 +4897,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                   {formatTrustDelta(trustDiff)} ({sh.newTrustValue})
                                 </span>
                               ) : (
-                                <span className="text-[var(--app-text-muted)]">Tetap</span>
+                                <span className="text-[var(--app-text-muted)]">{t('ownerObjectives.history.unchanged')}</span>
                               )}
                             </td>
                           )}
@@ -4737,13 +4913,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 visibleCount={visibleStatusHistoryCount}
                 step={20}
                 onLoadMore={() => setVisibleStatusHistoryCount((c) => c + 20)}
-                itemLabel="riwayat status"
+                itemLabel={t('ownerObjectives.history.statusItemLabel')}
               />
             </div>
           )
         ) : !data || data.trustHistory.length === 0 ? (
           <p className="text-xs text-[var(--app-text-muted)] py-4 text-center">
-            Belum ada perubahan meter kepercayaan yang tercatat.
+            {t('ownerObjectives.history.emptyTrust')}
           </p>
         ) : (
           <div className="space-y-3">
@@ -4762,10 +4938,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                         </div>
                         <div className="text-[11px] text-[var(--app-text-muted)]">
                           {th.sourceType === 'MANUAL'
-                            ? 'Koreksi Manual'
+                            ? t('ownerObjectives.source.manual')
                             : th.sourceType === 'ACHIEVEMENT'
-                            ? 'Laporan Pencapaian'
-                            : 'Status Objektif'}
+                            ? t('ownerObjectives.source.achievement')
+                            : t('ownerObjectives.source.objectiveStatus')}
                         </div>
                       </div>
                       <span
@@ -4804,16 +4980,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 <thead>
                   <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider">
                     {isTrustColVisible('gameDate') && (
-                      <th className="py-2.5 px-3.5">Tanggal Game</th>
+                      <th className="py-2.5 px-3.5">{t('ownerObjectives.columns.gameDate')}</th>
                     )}
                     {isTrustColVisible('reason') && (
-                      <th className="py-2.5 px-3.5">Objektif / Alasan</th>
+                      <th className="py-2.5 px-3.5">{t('ownerObjectives.columns.reason')}</th>
                     )}
                     {isTrustColVisible('delta') && (
-                      <th className="py-2.5 px-3.5 text-right">Perubahan</th>
+                      <th className="py-2.5 px-3.5 text-right">{t('ownerObjectives.columns.delta')}</th>
                     )}
                     {isTrustColVisible('newValue') && (
-                      <th className="py-2.5 px-3.5 text-right">Nilai Baru</th>
+                      <th className="py-2.5 px-3.5 text-right">{t('ownerObjectives.columns.newValue')}</th>
                     )}
                   </tr>
                 </thead>
@@ -4836,10 +5012,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           <span className="text-[11px] text-[var(--app-text-muted)] ml-2">
                             (
                             {th.sourceType === 'MANUAL'
-                              ? 'Koreksi Manual'
+                              ? t('ownerObjectives.source.manual')
                               : th.sourceType === 'ACHIEVEMENT'
-                              ? 'Laporan Pencapaian'
-                              : 'Status Objektif'}
+                              ? t('ownerObjectives.source.achievement')
+                              : t('ownerObjectives.source.objectiveStatus')}
                             )
                           </span>
                           {th.sourceType === 'ACHIEVEMENT' && th.achievementBreakdown && (
@@ -4881,7 +5057,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               visibleCount={visibleTrustHistoryCount}
               step={20}
               onLoadMore={() => setVisibleTrustHistoryCount((c) => c + 20)}
-              itemLabel="riwayat meter"
+              itemLabel={t('ownerObjectives.history.trustItemLabel')}
             />
           </div>
         )}
@@ -4895,7 +5071,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         <ResponsiveModal
           isOpen={isTrustModalOpen}
           onClose={() => setIsTrustModalOpen(false)}
-          title="Ubah Nilai Kepercayaan Owner (Koreksi Manual)"
+          title={t('ownerObjectives.trustModal.title')}
           icon={<Gauge className="w-4 h-4 text-[var(--club-accent-text)]" />}
           maxWidthClass="md:max-w-md"
           mobileVariant="bottom-sheet"
@@ -4908,7 +5084,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 onClick={() => setIsTrustModalOpen(false)}
                 className="w-full sm:w-auto"
               >
-                Batal
+                {t('common.cancel')}
               </AppButton>
               <AppButton
                 type="submit"
@@ -4918,7 +5094,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 disabled={trustSaving}
                 className="w-full sm:w-auto"
               >
-                {trustSaving ? 'Menyimpan...' : 'Simpan Nilai'}
+                {trustSaving
+                  ? t('common.saving')
+                  : t('ownerObjectives.trustModal.save')}
               </AppButton>
             </>
           }
@@ -4943,7 +5121,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Nilai Baru (Skala {trustMin} – {trustMax}) *
+                  {t('ownerObjectives.trustModal.newValueLabel', {
+                    min: trustMin,
+                    max: trustMax,
+                  })}
                 </label>
                 <input
                   type="number"
@@ -4959,19 +5140,19 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Catatan Alasan *
+                  {t('ownerObjectives.trustModal.reasonLabel')}
                 </label>
                 <input
                   type="text"
                   value={manualTrustReason}
                   onChange={(e) => setManualTrustReason(e.target.value)}
-                  placeholder="Contoh: Menang derby, kritik media, dll."
+                  placeholder={t('ownerObjectives.trustModal.reasonPlaceholder')}
                   className={APP_INPUT_CLS}
                 />
               </div>
 
               <div className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                Tanggal game tercatat:{' '}
+                {t('ownerObjectives.trustModal.gameDate')}{' '}
                 <strong className="text-[var(--app-text)]">
                   {formatShortIdDate(currentGameDate)}
                 </strong>
@@ -4988,7 +5169,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         <ResponsiveModal
           isOpen={isAchievementModalOpen}
           onClose={closeAchievementModal}
-          title="Laporkan Pencapaian ke Owner"
+          title={t('ownerObjectives.achModal.title')}
           icon={<Trophy className="w-4 h-4 text-[var(--club-accent-text)]" />}
           maxWidthClass="md:max-w-xl"
           footer={
@@ -5000,7 +5181,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 onClick={closeAchievementModal}
                 className="w-full sm:w-auto"
               >
-                Batal
+                {t('common.cancel')}
               </AppButton>
               <AppButton
                 type="submit"
@@ -5010,7 +5191,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 disabled={achSaving || !resolvedAchEval || !achCalculation}
                 className="w-full sm:w-auto"
               >
-                {achSaving ? 'Menyimpan...' : 'Simpan Laporan'}
+                {achSaving
+                  ? t('common.saving')
+                  : t('ownerObjectives.achModal.save')}
               </AppButton>
             </>
           }
@@ -5036,13 +5219,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               {/* Nama Pencapaian */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Nama Pencapaian / Kejadian *
+                  {t('ownerObjectives.achModal.nameLabel')}
                 </label>
                 <input
                   type="text"
                   value={achNameInput}
                   onChange={(e) => handleAchievementNameChange(e.target.value)}
-                  placeholder="Contoh: Treble, Juara Liga, Promotion, Menang Derby, Kalah Derby..."
+                  placeholder={t('ownerObjectives.achModal.namePlaceholder')}
                   className={APP_INPUT_CLS}
                 />
               </div>
@@ -5051,20 +5234,20 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Tanggal *
+                    {t('ownerObjectives.achModal.dateLabel')}
                   </label>
                   <DatePicker
                     value={achDateInput}
                     onChange={(iso) => setAchDateInput(iso)}
                     clearable={false}
                     size="sm"
-                    label="Tanggal Pencapaian"
-                    ariaLabel="Tanggal Pencapaian"
+                    label={t('ownerObjectives.achModal.datePickerLabel')}
+                    ariaLabel={t('ownerObjectives.achModal.datePickerLabel')}
                   />
                 </div>
                 <div className="flex flex-col justify-end">
                   <div className="bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl px-3 py-2 text-xs text-[var(--app-text-secondary)] tabular-nums">
-                    Musim aktif:{' '}
+                    {t('ownerObjectives.achModal.activeSeason')}{' '}
                     <strong className="text-[var(--app-text)]">
                       {currentSeason.seasonYear}
                     </strong>
@@ -5075,13 +5258,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               {/* Catatan Opsional */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Catatan (Opsional)
+                  {t('ownerObjectives.achModal.notesLabel')}
                 </label>
                 <input
                   type="text"
                   value={achNotesInput}
                   onChange={(e) => setAchNotesInput(e.target.value)}
-                  placeholder="Detail tambahan, misal: Menang 3-1 di final..."
+                  placeholder={t('ownerObjectives.achModal.notesPlaceholder')}
                   className={APP_INPUT_CLS}
                 />
               </div>
@@ -5103,7 +5286,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                 : 'text-[var(--app-text)]'
                             }`}
                           >
-                            {formatTrustDelta(resolvedAchEval.basePoints)} poin
+                            {t('ownerObjectives.achModal.points', {
+                              points: formatTrustDelta(resolvedAchEval.basePoints),
+                            })}
                           </span>
                           <span className="px-2 py-0.5 rounded-md bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs font-bold text-[var(--app-text)]">
                             {resolvedAchEval.tierName}
@@ -5117,19 +5302,21 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                 : 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300'
                             }`}
                           >
-                            Keyakinan:{' '}
-                            {resolvedAchEval.confidence === 'HIGH'
-                              ? 'Tinggi'
-                              : resolvedAchEval.confidence === 'MEDIUM'
-                              ? 'Sedang'
-                              : 'Rendah'}
+                            {t('ownerObjectives.achModal.confidence', {
+                              level:
+                                resolvedAchEval.confidence === 'HIGH'
+                                  ? t('ownerObjectives.confidence.high')
+                                  : resolvedAchEval.confidence === 'MEDIUM'
+                                  ? t('ownerObjectives.confidence.medium')
+                                  : t('ownerObjectives.confidence.low'),
+                            })}
                           </span>
                         </div>
 
                         {resolvedAchEval.isEstimate && (
                           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300">
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                            <span>Perkiraan, periksa dulu</span>
+                            <span>{t('ownerObjectives.achModal.estimateWarning')}</span>
                           </div>
                         )}
                       </div>
@@ -5143,7 +5330,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           className="text-[var(--club-accent-text)]"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>Hitung dengan AI</span>
+                          <span>{t('ownerObjectives.achModal.calculateWithAi')}</span>
                         </AppButton>
                       ) : (
                         <AppButton
@@ -5153,14 +5340,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           onClick={cancelAchAi}
                         >
                           <X className="w-3.5 h-3.5" />
-                          <span>Batalkan</span>
+                          <span>{t('common.cancel')}</span>
                         </AppButton>
                       )}
                     </div>
 
                     <div className="pt-2 border-t border-[var(--app-border)] text-xs text-[var(--app-text-secondary)] space-y-0.5">
                       <div>
-                        <span className="text-[var(--app-text-muted)]">Asal: </span>
+                        <span className="text-[var(--app-text-muted)]">
+                          {t('ownerObjectives.achModal.origin')}
+                        </span>
                         <strong className="text-[var(--app-text)]">
                           {resolvedAchEval.originLabel}
                         </strong>
@@ -5193,7 +5382,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>Saran AI (Menunggu Konfirmasi)</span>
+                          <span>{t('ownerObjectives.achModal.aiSuggestionTitle')}</span>
                         </div>
                         <span className="text-xs font-bold text-[var(--app-text)] tabular-nums">
                           {achAiSuggestion.tierName} ·{' '}
@@ -5204,7 +5393,9 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                                 : 'text-rose-600 dark:text-rose-400'
                             }
                           >
-                            {formatTrustDelta(achAiSuggestion.points)} poin
+                            {t('ownerObjectives.achModal.points', {
+                              points: formatTrustDelta(achAiSuggestion.points),
+                            })}
                           </span>
                         </span>
                       </div>
@@ -5218,7 +5409,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           size="sm"
                           onClick={() => setAchAiSuggestion(null)}
                         >
-                          Abaikan
+                          {t('ownerObjectives.achModal.ignore')}
                         </AppButton>
                         <AppButton
                           type="button"
@@ -5226,7 +5417,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           size="sm"
                           onClick={handleConfirmAchAiSuggestion}
                         >
-                          Konfirmasi Saran AI
+                          {t('ownerObjectives.achModal.confirmAi')}
                         </AppButton>
                       </div>
                     </div>
@@ -5235,7 +5426,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   {/* Sampai 3 Alternatif Terdekat sebagai Tombol Cepat + Koreksi Poin */}
                   <div className="space-y-2">
                     <div className="text-[11px] font-semibold text-[var(--app-text-muted)]">
-                      Alternatif cepat terdekat &amp; penyesuaian:
+                      {t('ownerObjectives.achModal.quickAlternatives')}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {achQuickAlternatives.map((alt) => (
@@ -5269,14 +5460,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                             : 'bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border-[var(--app-border)] text-amber-600 dark:text-amber-300'
                         }`}
                       >
-                        {achPointCorrectionOpen ? 'Tutup koreksi' : 'Koreksi poin'}
+                        {achPointCorrectionOpen
+                          ? t('ownerObjectives.achModal.closeCorrection')
+                          : t('ownerObjectives.achModal.correctPoints')}
                       </button>
                     </div>
 
                     {/* Pilih tingkat manual dari dropdown */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
                       <label className="text-[11px] text-[var(--app-text-muted)] shrink-0">
-                        Ganti tingkat:
+                        {t('ownerObjectives.achModal.changeTier')}
                       </label>
                       <select
                         value={
@@ -5289,8 +5482,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                       >
                         <option value="">
                           {achTieredLocal
-                            ? `Otomatis (${achTieredLocal.tierName}, ${formatTrustDelta(achTieredLocal.basePoints)})`
-                            : 'Pilih tingkat manual...'}
+                            ? t('ownerObjectives.achModal.autoOption', {
+                                tier: achTieredLocal.tierName,
+                                points: formatTrustDelta(
+                                  achTieredLocal.basePoints
+                                ),
+                              })
+                            : t('ownerObjectives.achModal.selectTierPlaceholder')}
                         </option>
                         {achTierOptions.map((t) => (
                           <option key={t.tierName} value={t.tierName}>
@@ -5305,8 +5503,12 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   {achPointCorrectionOpen && (
                     <div className="p-2.5 rounded-xl bg-[var(--app-surface)] border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="text-[11px] text-[var(--app-text-secondary)]">
-                        Sesuaikan poin ({data.settings.achievementAiMinPoints} s.d.{' '}
-                        {formatTrustDelta(data.settings.achievementAiMaxPoints)}):
+                        {t('ownerObjectives.achModal.adjustPoints', {
+                          min: data.settings.achievementAiMinPoints,
+                          max: formatTrustDelta(
+                            data.settings.achievementAiMaxPoints
+                          ),
+                        })}
                       </div>
                       <input
                         type="number"
@@ -5331,7 +5533,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           onChange={(e) => setAchRememberInCatalog(e.target.checked)}
                           className="w-4 h-4 accent-[var(--club-primary)] cursor-pointer"
                         />
-                        <span>Ingat untuk pencapaian ini (simpan ke kamus)</span>
+                        <span>{t('ownerObjectives.achModal.rememberInCatalog')}</span>
                       </label>
                       {achRememberInCatalog && (
                         <div className="pl-6 space-y-1">
@@ -5339,15 +5541,19 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                             type="text"
                             value={achRememberKeyword}
                             onChange={(e) => setAchRememberKeyword(e.target.value)}
-                            placeholder="Frasa / kata kunci untuk kamus..."
+                            placeholder={t('ownerObjectives.achModal.rememberPlaceholder')}
                             className={APP_INPUT_CLS}
                           />
                           <p className="text-[11px] text-[var(--app-text-muted)]">
-                            Akan disimpan ke kamus: tingkat{' '}
+                            {t('ownerObjectives.achModal.rememberPrefix')}{' '}
                             <strong className="text-[var(--app-text)]">
                               {resolvedAchEval.tierName}
                             </strong>{' '}
-                            ({formatTrustDelta(resolvedAchEval.basePoints)} poin).
+                            {t('ownerObjectives.achModal.pointsSentence', {
+                              points: formatTrustDelta(
+                                resolvedAchEval.basePoints
+                              ),
+                            })}
                           </p>
                         </div>
                       )}
@@ -5358,13 +5564,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   {achCalculation && (
                     <div className="p-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1 text-xs tabular-nums">
                       <div className="text-[var(--app-text-secondary)]">
-                        Hasil akhir:{' '}
+                        {t('ownerObjectives.achModal.finalResult')}{' '}
                         <strong className="text-[var(--app-text)]">
                           {achCalculation.explanation}
                         </strong>
                       </div>
                       <div className="text-[var(--app-text-secondary)]">
-                        Meter kepercayaan:{' '}
+                        {t('ownerObjectives.achModal.trustMeter')}{' '}
                         <strong className="text-[var(--app-text)]">
                           {data.trustValue} → {achCalculation.nextTrust}
                         </strong>{' '}
@@ -5396,7 +5602,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
         <ResponsiveModal
           isOpen={isObjectiveModalOpen}
           onClose={handleCloseObjectiveModal}
-          title={editingObjective ? 'Edit Objektif Owner' : 'Tambah Objektif Owner'}
+          title={
+            editingObjective
+              ? t('ownerObjectives.modal.editTitle')
+              : t('ownerObjectives.modal.addTitle')
+          }
           icon={<Target className="w-4 h-4 text-[var(--club-accent-text)]" />}
           maxWidthClass="md:max-w-2xl"
           footer={
@@ -5408,7 +5618,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 onClick={handleCloseObjectiveModal}
                 className="w-full sm:w-auto"
               >
-                Batal
+                {t('common.cancel')}
               </AppButton>
               <AppButton
                 type="submit"
@@ -5419,10 +5629,10 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 className="w-full sm:w-auto"
               >
                 {objectiveSaving
-                  ? 'Menyimpan...'
+                  ? t('common.saving')
                   : editingObjective
-                  ? 'Simpan Perubahan'
-                  : 'Simpan Objektif'}
+                  ? t('ownerObjectives.modal.saveChanges')
+                  : t('ownerObjectives.modal.saveObjective')}
               </AppButton>
             </>
           }
@@ -5450,7 +5660,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               {/* Judul */}
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Judul Objektif *
+                  {t('ownerObjectives.modal.titleLabel')}
                 </label>
                 <input
                   type="text"
@@ -5459,7 +5669,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     setTitleInput(e.target.value);
                     setObjectiveFieldErrors((p) => ({ ...p, title: undefined }));
                   }}
-                  placeholder="Contoh: Lolos ke Liga Champions dalam 2 musim"
+                  placeholder={t('ownerObjectives.modal.titlePlaceholder')}
                   className={`${APP_INPUT_CLS} ${
                     objectiveFieldErrors.title ? 'border-rose-500/70' : ''
                   }`}
@@ -5475,26 +5685,26 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Deskripsi (Opsional)
+                    {t('ownerObjectives.modal.descriptionLabel')}
                   </label>
                   <textarea
                     rows={2}
                     value={descriptionInput}
                     onChange={(e) => setDescriptionInput(e.target.value)}
-                    placeholder="Detail target atau syarat tambahan..."
+                    placeholder={t('ownerObjectives.modal.descriptionPlaceholder')}
                     className={APP_TEXTAREA_CLS}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Pemicu / Alasan (Opsional)
+                    {t('ownerObjectives.modal.triggerLabel')}
                   </label>
                   <textarea
                     rows={2}
                     value={triggerReasonInput}
                     onChange={(e) => setTriggerReasonInput(e.target.value)}
-                    placeholder="Contoh: Promosi ke kasta tertinggi, rapat awal musim..."
+                    placeholder={t('ownerObjectives.modal.triggerPlaceholder')}
                     className={APP_TEXTAREA_CLS}
                   />
                 </div>
@@ -5504,7 +5714,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Tanggal Diberikan *
+                    {t('ownerObjectives.modal.givenDateLabel')}
                   </label>
                   <DatePicker
                     value={givenDateInput}
@@ -5514,8 +5724,8 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     }}
                     clearable={false}
                     size="sm"
-                    label="Tanggal Diberikan"
-                    ariaLabel="Tanggal Diberikan"
+                    label={t('ownerObjectives.modal.givenDate')}
+                    ariaLabel={t('ownerObjectives.modal.givenDate')}
                   />
                   {objectiveFieldErrors.givenDate && (
                     <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
@@ -5526,7 +5736,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Batas Waktu
+                    {t('ownerObjectives.modal.deadlineLabel')}
                   </label>
                   <select
                     value={deadlineTypeInput}
@@ -5538,10 +5748,16 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     }}
                     className={APP_SELECT_CLS}
                   >
-                    <option value="NONE">Tanpa batas</option>
-                    <option value="END_OF_SEASON">Akhir musim ini</option>
-                    <option value="SEASON_RANGE">Rentang musim</option>
-                    <option value="SPECIFIC_DATE">Tanggal tertentu</option>
+                    <option value="NONE">{t('seasonLabel.noLimit')}</option>
+                    <option value="END_OF_SEASON">
+                      {t('seasonLabel.endOfThisSeason')}
+                    </option>
+                    <option value="SEASON_RANGE">
+                      {t('seasonLabel.seasonRangeDefault')}
+                    </option>
+                    <option value="SPECIFIC_DATE">
+                      {t('seasonLabel.specificDate')}
+                    </option>
                   </select>
                 </div>
               </div>
@@ -5550,7 +5766,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               {deadlineTypeInput === 'END_OF_SEASON' && (
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Musim Batas Waktu *
+                    {t('ownerObjectives.modal.deadlineSeasonLabel')}
                   </label>
                   <input
                     type="text"
@@ -5559,7 +5775,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                       setDeadlineSeasonYearInput(e.target.value);
                       setObjectiveFieldErrors((p) => ({ ...p, deadline: undefined }));
                     }}
-                    placeholder="Contoh: 26/27"
+                    placeholder={t('ownerObjectives.modal.seasonExamplePlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                   {objectiveFieldErrors.deadline && (
@@ -5575,7 +5791,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                        Musim Awal *
+                        {t('ownerObjectives.modal.seasonStartLabel')}
                       </label>
                       <input
                         type="text"
@@ -5587,13 +5803,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                             deadline: undefined,
                           }));
                         }}
-                        placeholder="Contoh: 26/27"
+                        placeholder={t('ownerObjectives.modal.seasonExamplePlaceholder')}
                         className={APP_INPUT_CLS}
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                        Musim Akhir *
+                        {t('ownerObjectives.modal.seasonEndLabel')}
                       </label>
                       <input
                         type="text"
@@ -5605,7 +5821,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                             deadline: undefined,
                           }));
                         }}
-                        placeholder="Contoh: 28/29"
+                        placeholder={t('ownerObjectives.modal.seasonEndPlaceholder')}
                         className={APP_INPUT_CLS}
                       />
                     </div>
@@ -5621,7 +5837,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
               {deadlineTypeInput === 'SPECIFIC_DATE' && (
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Pilih Tanggal Batas Waktu *
+                    {t('ownerObjectives.modal.deadlineDateLabel')}
                   </label>
                   <DatePicker
                     value={deadlineDateInput}
@@ -5631,8 +5847,8 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     }}
                     clearable={false}
                     size="sm"
-                    label="Tanggal Batas Waktu"
-                    ariaLabel="Tanggal Batas Waktu"
+                    label={t('ownerObjectives.modal.deadlineDate')}
+                    ariaLabel={t('ownerObjectives.modal.deadlineDate')}
                   />
                   {objectiveFieldErrors.deadline && (
                     <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
@@ -5654,7 +5870,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     }}
                     className="w-4 h-4 accent-[var(--club-primary)] cursor-pointer"
                   />
-                  <span>Lacak progres angka (opsional)</span>
+                  <span>{t('ownerObjectives.modal.trackProgress')}</span>
                 </label>
 
                 {hasProgressInput && (
@@ -5662,7 +5878,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div>
                         <label className="block text-[11px] font-semibold text-[var(--app-text-muted)] mb-1">
-                          Target Angka *
+                          {t('ownerObjectives.modal.progressTargetLabel')}
                         </label>
                         <input
                           type="number"
@@ -5677,14 +5893,14 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               progress: undefined,
                             }));
                           }}
-                          placeholder="Contoh: 10"
+                          placeholder={t('ownerObjectives.modal.progressTargetPlaceholder')}
                           className={`${APP_INPUT_CLS} tabular-nums`}
                         />
                       </div>
 
                       <div>
                         <label className="block text-[11px] font-semibold text-[var(--app-text-muted)] mb-1">
-                          Nilai Sekarang
+                          {t('ownerObjectives.modal.progressCurrentLabel')}
                         </label>
                         <input
                           type="number"
@@ -5705,13 +5921,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
                       <div>
                         <label className="block text-[11px] font-semibold text-[var(--app-text-muted)] mb-1">
-                          Satuan (Teks)
+                          {t('ownerObjectives.modal.progressUnitLabel')}
                         </label>
                         <input
                           type="text"
                           value={progressUnitInput}
                           onChange={(e) => setProgressUnitInput(e.target.value)}
-                          placeholder="Contoh: laga, poin, gol"
+                          placeholder={t('ownerObjectives.modal.progressUnitPlaceholder')}
                           className={APP_INPUT_CLS}
                         />
                       </div>
@@ -5732,24 +5948,31 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                   <div className="flex items-center gap-2">
                     <Gauge className="w-4 h-4 text-[var(--club-accent-text)] shrink-0" />
                     <span className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider">
-                      Efek Kepercayaan Owner
+                      {t('ownerObjectives.modal.trustEffectTitle')}
                     </span>
                   </div>
                   <span className="text-[11px] text-[var(--club-accent-text)] font-semibold tabular-nums">
-                    Bawaan: Berhasil {formatTrustDelta(data.settings.defaultTrustOnSuccess)} · Gagal{' '}
-                    {formatTrustDelta(data.settings.defaultTrustOnFailure)}
+                    {t('ownerObjectives.modal.trustDefaultSummary', {
+                      success: formatTrustDelta(
+                        data.settings.defaultTrustOnSuccess
+                      ),
+                      failure: formatTrustDelta(
+                        data.settings.defaultTrustOnFailure
+                      ),
+                    })}
                   </span>
                 </div>
 
                 <p className="text-xs text-[var(--app-text-secondary)]">
-                  Kosongkan untuk memakai nilai bawaan. Isi{' '}
-                  <strong className="text-[var(--app-text)]">0</strong> jika tidak ingin mengubah meter untuk objektif ini.
+                  {t('ownerObjectives.modal.trustDefaultHintBefore')}{' '}
+                  <strong className="text-[var(--app-text)]">0</strong>{' '}
+                  {t('ownerObjectives.modal.trustDefaultHintAfter')}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-1">
-                      Efek jika Berhasil (≥ 0)
+                      {t('ownerObjectives.modal.trustSuccessLabel')}
                     </label>
                     <input
                       type="number"
@@ -5764,7 +5987,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           trustSuccess: undefined,
                         }));
                       }}
-                      placeholder={`Kosong = bawaan (${formatTrustDelta(data.settings.defaultTrustOnSuccess)})`}
+                      placeholder={t('ownerObjectives.modal.trustDefaultPlaceholder', {
+                        value: formatTrustDelta(
+                          data.settings.defaultTrustOnSuccess
+                        ),
+                      })}
                       className={`${APP_INPUT_CLS} tabular-nums ${
                         objectiveFieldErrors.trustSuccess ? 'border-rose-500/70' : ''
                       }`}
@@ -5778,7 +6005,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
 
                   <div>
                     <label className="block text-xs font-bold text-rose-700 dark:text-rose-300 mb-1">
-                      Efek jika Gagal (≤ 0)
+                      {t('ownerObjectives.modal.trustFailureLabel')}
                     </label>
                     <input
                       type="number"
@@ -5793,7 +6020,11 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                           trustFailure: undefined,
                         }));
                       }}
-                      placeholder={`Kosong = bawaan (${formatTrustDelta(data.settings.defaultTrustOnFailure)})`}
+                      placeholder={t('ownerObjectives.modal.trustDefaultPlaceholder', {
+                        value: formatTrustDelta(
+                          data.settings.defaultTrustOnFailure
+                        ),
+                      })}
                       className={`${APP_INPUT_CLS} tabular-nums ${
                         objectiveFieldErrors.trustFailure ? 'border-rose-500/70' : ''
                       }`}
@@ -5812,7 +6043,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                     <Gift className="w-3.5 h-3.5" />
-                    <span>Daftar Hadiah (Opsional)</span>
+                    <span>{t('ownerObjectives.modal.rewardsTitle')}</span>
                   </label>
                   <AppButton
                     type="button"
@@ -5821,13 +6052,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     onClick={addDraftRewardRow}
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah Hadiah</span>
+                    <span>{t('ownerObjectives.modal.addReward')}</span>
                   </AppButton>
                 </div>
 
                 {rewardsDraft.length === 0 ? (
                   <p className="text-[11px] text-[var(--app-text-muted)]">
-                    Belum ada hadiah ditambahkan.
+                    {t('ownerObjectives.modal.noRewardsYet')}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -5868,7 +6099,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               )
                             )
                           }
-                          placeholder="Keterangan (misal: +€10 juta)"
+                          placeholder={t('ownerObjectives.modal.rewardDescPlaceholder')}
                           className="sm:col-span-5 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--app-text)] placeholder:text-[var(--app-text-muted)] focus:outline-none focus:border-[var(--club-primary)]"
                         />
 
@@ -5882,7 +6113,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               )
                             )
                           }
-                          placeholder="Nilai (opsional)"
+                          placeholder={t('ownerObjectives.modal.valuePlaceholder')}
                           className="sm:col-span-2 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--app-text)] placeholder:text-[var(--app-text-muted)] focus:outline-none focus:border-[var(--club-primary)]"
                         />
 
@@ -5893,7 +6124,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               prev.filter((r) => r.id !== row.id)
                             )
                           }
-                          title="Hapus hadiah"
+                          title={t('ownerObjectives.modal.deleteRewardTitle')}
                           className="sm:col-span-1 p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer flex items-center justify-center"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -5909,7 +6140,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
                     <ShieldAlert className="w-3.5 h-3.5" />
-                    <span>Daftar Hukuman (Opsional)</span>
+                    <span>{t('ownerObjectives.modal.penaltiesTitle')}</span>
                   </label>
                   <AppButton
                     type="button"
@@ -5918,13 +6149,13 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                     onClick={addDraftPenaltyRow}
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah Hukuman</span>
+                    <span>{t('ownerObjectives.modal.addPenalty')}</span>
                   </AppButton>
                 </div>
 
                 {penaltiesDraft.length === 0 ? (
                   <p className="text-[11px] text-[var(--app-text-muted)]">
-                    Belum ada hukuman ditambahkan.
+                    {t('ownerObjectives.modal.noPenaltiesYet')}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -5965,7 +6196,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               )
                             )
                           }
-                          placeholder="Keterangan (misal: Potong budget €5 juta)"
+                          placeholder={t('ownerObjectives.modal.penaltyDescPlaceholder')}
                           className="sm:col-span-5 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--app-text)] placeholder:text-[var(--app-text-muted)] focus:outline-none focus:border-[var(--club-primary)]"
                         />
 
@@ -5979,7 +6210,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               )
                             )
                           }
-                          placeholder="Nilai (opsional)"
+                          placeholder={t('ownerObjectives.modal.valuePlaceholder')}
                           className="sm:col-span-2 bg-[var(--app-surface)] border border-[var(--app-border)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--app-text)] placeholder:text-[var(--app-text-muted)] focus:outline-none focus:border-[var(--club-primary)]"
                         />
 
@@ -5990,7 +6221,7 @@ export const OwnerObjectivesView: React.FC<OwnerObjectivesViewProps> = ({
                               prev.filter((p) => p.id !== row.id)
                             )
                           }
-                          title="Hapus hukuman"
+                          title={t('ownerObjectives.modal.deletePenaltyTitle')}
                           className="sm:col-span-1 p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer flex items-center justify-center"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
