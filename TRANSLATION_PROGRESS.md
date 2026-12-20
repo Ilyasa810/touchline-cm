@@ -42,7 +42,8 @@
 - [x] `src/components/AssistantObjectiveFormModal.tsx`
 - [x] `src/components/AssistantMatchModal.tsx`
 - [x] `src/components/EventInboxView.tsx`
-- [x] `src/components/UnexpectedEventsView.tsx`
+- [x] `src/components/UnexpectedEventsView.tsx` (bahan cerita belum diterjemahkan)
+- [x] `src/utils/unexpectedEvents.ts` (bahan cerita belum diterjemahkan)
 - [x] `src/components/UnexpectedEventPopupModal.tsx`
 - [x] `src/utils/eventEngine.ts`
 - [x] `src/components/LinimasaView.tsx`

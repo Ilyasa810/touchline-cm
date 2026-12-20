@@ -56,54 +56,58 @@ import { pickWeightedCatalogInjury } from './injuryCatalog';
 
 export const UNEXPECTED_INTENSITY_META: Record<
   UnexpectedEventIntensity,
-  { label: string; chanceMultiplier: number; description: string; badgeCls: string }
+  { labelKey: string; chanceMultiplier: number; descriptionKey: string; badgeCls: string }
 > = {
   LIGHT: {
-    label: 'Ringan',
+    labelKey: 'unexpectedEvents.intensity.light.label',
     chanceMultiplier: 0.75,
-    description: 'Kejadian lebih jarang (0,75×) dan condong ke situasi ringan.',
+    descriptionKey: 'unexpectedEvents.intensity.light.description',
     badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
   },
   MEDIUM: {
-    label: 'Sedang',
+    labelKey: 'unexpectedEvents.intensity.medium.label',
     chanceMultiplier: 1.0,
-    description: 'Keseimbangan alami antara kejadian ringan, sedang, dan berat (1,0×).',
+    descriptionKey: 'unexpectedEvents.intensity.medium.description',
     badgeCls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
   },
   HEAVY: {
-    label: 'Berat',
+    labelKey: 'unexpectedEvents.intensity.heavy.label',
     chanceMultiplier: 1.25,
-    description: 'Kejadian lebih sering (1,25×) dengan bobot tekanan lebih tinggi.',
+    descriptionKey: 'unexpectedEvents.intensity.heavy.description',
     badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
   },
   BRUTAL: {
-    label: 'Brutal',
+    labelKey: 'unexpectedEvents.intensity.brutal.label',
     chanceMultiplier: 1.5,
-    description: 'Kejadian intensif (1,5×) dengan tantangan besar dan krisis lebih sering.',
+    descriptionKey: 'unexpectedEvents.intensity.brutal.description',
     badgeCls: 'bg-red-500/15 text-red-300 border-red-500/35',
   },
 };
 
 export const UNEXPECTED_SEVERITY_META: Record<
   UnexpectedEventSeverity,
-  { label: string; rank: number; badgeCls: string }
+  { labelKey: string; label: string; rank: number; badgeCls: string }
 > = {
   LIGHT: {
+    labelKey: 'unexpectedEvents.severity.light',
     label: 'Ringan',
     rank: 1,
     badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
   },
   MEDIUM: {
+    labelKey: 'unexpectedEvents.severity.medium',
     label: 'Sedang',
     rank: 2,
     badgeCls: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
   },
   HEAVY: {
+    labelKey: 'unexpectedEvents.severity.heavy',
     label: 'Berat',
     rank: 3,
     badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
   },
   BRUTAL: {
+    labelKey: 'unexpectedEvents.severity.brutal',
     label: 'Brutal',
     rank: 4,
     badgeCls: 'bg-red-500/15 text-red-300 border-red-500/35',
@@ -112,87 +116,99 @@ export const UNEXPECTED_SEVERITY_META: Record<
 
 export const UNEXPECTED_CREATIVITY_META: Record<
   UnexpectedAiCreativity,
-  { label: string; description: string }
+  { labelKey: string; descriptionKey: string }
 > = {
   LOW: {
-    label: 'Rendah',
-    description: 'Cerita lugas, realistis, tradisional, dan langsung ke inti tugas.',
+    labelKey: 'unexpectedEvents.creativity.low.label',
+    descriptionKey: 'unexpectedEvents.creativity.low.description',
   },
   MEDIUM: {
-    label: 'Sedang',
-    description: 'Cerita hidup dan cukup variatif seputar aktivitas klub.',
+    labelKey: 'unexpectedEvents.creativity.medium.label',
+    descriptionKey: 'unexpectedEvents.creativity.medium.description',
   },
   HIGH: {
-    label: 'Tinggi',
-    description: 'Cerita penuh warna keseharian, segar, unik, namun tetap masuk akal.',
+    labelKey: 'unexpectedEvents.creativity.high.label',
+    descriptionKey: 'unexpectedEvents.creativity.high.description',
   },
 };
 
 export const UNEXPECTED_CATEGORY_META: Record<
   UnexpectedEventCategory,
-  { label: string; badgeCls: string }
+  { labelKey: string; label: string; badgeCls: string }
 > = {
   FINANCE: {
+    labelKey: 'unexpectedEvents.category.finance',
     label: 'Keuangan',
     badgeCls: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
   },
   SQUAD: {
+    labelKey: 'unexpectedEvents.category.squad',
     label: 'Skuad',
     badgeCls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35',
   },
   MATCH: {
+    labelKey: 'unexpectedEvents.category.match',
     label: 'Pertandingan',
     badgeCls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
   },
   MEDIA: {
+    labelKey: 'unexpectedEvents.category.media',
     label: 'Media',
     badgeCls: 'bg-pink-500/15 text-pink-300 border-pink-500/35',
   },
   FACILITY: {
+    labelKey: 'unexpectedEvents.category.facility',
     label: 'Fasilitas',
     badgeCls: 'bg-orange-500/15 text-orange-300 border-orange-500/35',
   },
   OPPORTUNITY: {
+    labelKey: 'unexpectedEvents.category.opportunity',
     label: 'Peluang',
     badgeCls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
   },
   OFF_PITCH: {
+    labelKey: 'unexpectedEvents.category.offPitch',
     label: 'Pemain di luar lapangan',
     badgeCls: 'bg-violet-500/15 text-violet-300 border-violet-500/35',
   },
   STAFF_CLUB: {
+    labelKey: 'unexpectedEvents.category.staffClub',
     label: 'Staf dan klub',
     badgeCls: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
   },
   FANS_SOCIAL: {
+    labelKey: 'unexpectedEvents.category.fansSocial',
     label: 'Penggemar & medsos',
     badgeCls: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/35',
   },
   TRAVEL_LOGISTICS: {
+    labelKey: 'unexpectedEvents.category.travelLogistics',
     label: 'Perjalanan & logistik',
     badgeCls: 'bg-teal-500/15 text-teal-300 border-teal-500/35',
   },
   COMMUNITY_EVENTS: {
+    labelKey: 'unexpectedEvents.category.communityEvents',
     label: 'Komunitas & acara',
     badgeCls: 'bg-lime-500/15 text-lime-300 border-lime-500/35',
   },
 };
 
-export const UNEXPECTED_ACTION_TYPE_LABELS: Record<UnexpectedActionType, string> = {
-  ADJUST_TRANSFER_BUDGET: 'Ubah budget transfer',
-  ADJUST_WAGE_BUDGET: 'Ubah budget gaji',
-  SELL_PLAYER: 'Jual pemain',
-  LOAN_OUT_PLAYER: 'Pinjamkan pemain',
-  ADJUST_PLAYER_CONTRACT: 'Ubah kontrak pemain',
-  MUST_PLAY_PLAYER: 'Wajib memainkan pemain',
-  BENCH_PLAYER: 'Pemain wajib dicadangkan di N laga',
-  BAN_FORMATION_OR_STYLE: 'Larang formasi atau gaya main',
-  ADJUST_INJURY_DURATION: 'Ubah durasi cedera pemain',
-  ADJUST_PLAYER_ATTRIBUTE_OR_POTENTIAL: 'Ubah atribut atau potensi pemain',
-  ADJUST_FACILITY_LEVEL: 'Turunkan atau naikkan level fasilitas',
-  PLAYER_UNAVAILABLE_DAYS: 'Pemain tidak tersedia N hari (cedera ringan)',
-  CLUB_FINE: 'Denda klub (kurangi budget transfer)',
-  SPONSOR_AD_BONUS: 'Tambahan budget dari iklan atau sponsor',
+export const UNEXPECTED_ACTION_TYPE_KEYS: Record<UnexpectedActionType, string> = {
+  ADJUST_TRANSFER_BUDGET: 'unexpectedEvents.actionTypes.adjustTransferBudget',
+  ADJUST_WAGE_BUDGET: 'unexpectedEvents.actionTypes.adjustWageBudget',
+  SELL_PLAYER: 'unexpectedEvents.actionTypes.sellPlayer',
+  LOAN_OUT_PLAYER: 'unexpectedEvents.actionTypes.loanOutPlayer',
+  ADJUST_PLAYER_CONTRACT: 'unexpectedEvents.actionTypes.adjustPlayerContract',
+  MUST_PLAY_PLAYER: 'unexpectedEvents.actionTypes.mustPlayPlayer',
+  BENCH_PLAYER: 'unexpectedEvents.actionTypes.benchPlayer',
+  BAN_FORMATION_OR_STYLE: 'unexpectedEvents.actionTypes.banFormationOrStyle',
+  ADJUST_INJURY_DURATION: 'unexpectedEvents.actionTypes.adjustInjuryDuration',
+  ADJUST_PLAYER_ATTRIBUTE_OR_POTENTIAL:
+    'unexpectedEvents.actionTypes.adjustPlayerAttributeOrPotential',
+  ADJUST_FACILITY_LEVEL: 'unexpectedEvents.actionTypes.adjustFacilityLevel',
+  PLAYER_UNAVAILABLE_DAYS: 'unexpectedEvents.actionTypes.playerUnavailableDays',
+  CLUB_FINE: 'unexpectedEvents.actionTypes.clubFine',
+  SPONSOR_AD_BONUS: 'unexpectedEvents.actionTypes.sponsorAdBonus',
 };
 
 export const UNEXPECTED_INJURY_CAUSE_LABELS: Record<UnexpectedInjuryCause, string> = {
@@ -201,24 +217,27 @@ export const UNEXPECTED_INJURY_CAUSE_LABELS: Record<UnexpectedInjuryCause, strin
   OFF_PITCH: 'Luar lapangan',
 };
 
+export const UNEXPECTED_INJURY_CAUSE_KEYS: Record<UnexpectedInjuryCause, string> = {
+  TRAINING: 'unexpectedEvents.injuryCause.training',
+  MATCH: 'unexpectedEvents.injuryCause.match',
+  OFF_PITCH: 'unexpectedEvents.injuryCause.offPitch',
+};
+
 export const UNEXPECTED_INJURY_CATALOG_MODE_META: Record<
   UnexpectedInjuryCatalogMode,
-  { label: string; description: string }
+  { labelKey: string; descriptionKey: string }
 > = {
   DEFAULT_ONLY: {
-    label: 'Katalog awal saja',
-    description:
-      'Hanya menggunakan daftar cedera bawaan; cedera hasil belajar otomatis tidak ikut diundi.',
+    labelKey: 'unexpectedEvents.catalogMode.defaultOnly.label',
+    descriptionKey: 'unexpectedEvents.catalogMode.defaultOnly.description',
   },
   MIXED: {
-    label: 'Campuran',
-    description:
-      'Memakai katalog awal dan hasil belajar otomatis yang telah memenuhi minimal pengamatan.',
+    labelKey: 'unexpectedEvents.catalogMode.mixed.label',
+    descriptionKey: 'unexpectedEvents.catalogMode.mixed.description',
   },
   OBSERVED_ONLY: {
-    label: 'Hanya yang pernah dicatat',
-    description:
-      'Hanya mengundi cedera yang pernah dicatat manual di Medical Center sesuai minimal pengamatan.',
+    labelKey: 'unexpectedEvents.catalogMode.observedOnly.label',
+    descriptionKey: 'unexpectedEvents.catalogMode.observedOnly.description',
   },
 };
 

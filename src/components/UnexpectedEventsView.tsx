@@ -62,15 +62,15 @@ import {
 } from '../utils/affiliateClubs';
 import {
   diffDaysIso,
-  formatUnexpectedInjuryDisplay,
-  UNEXPECTED_ACTION_TYPE_LABELS,
+  UNEXPECTED_ACTION_TYPE_KEYS,
   UNEXPECTED_CATEGORY_META,
   UNEXPECTED_CREATIVITY_META,
   UNEXPECTED_INJURY_CATALOG_MODE_META,
-  UNEXPECTED_INJURY_CAUSE_LABELS,
+  UNEXPECTED_INJURY_CAUSE_KEYS,
   UNEXPECTED_INTENSITY_META,
   UNEXPECTED_SEVERITY_META,
 } from '../utils/unexpectedEvents';
+import { useT } from '../context/LanguageContext';
 import {
   getCatalogItemSelectionWeight,
   normalizeInjuryCatalogName,
@@ -129,22 +129,24 @@ import {
   useTableDensity,
 } from './ui/DesignSystem';
 
-const TASK_COLUMNS: ColumnDef[] = [
-  { id: 'task', label: 'Tugas & Kejadian', locked: true },
-  { id: 'category', label: 'Kategori', defaultVisible: true },
-  { id: 'severity', label: 'Keparahan', defaultVisible: true },
-  { id: 'status', label: 'Status', defaultVisible: true },
-  { id: 'deadline', label: 'Terjadi & Tenggat', defaultVisible: true },
-  { id: 'actions', label: 'Aksi', locked: true },
+type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
+
+const getTaskColumns = (t: TranslateFn): ColumnDef[] => [
+  { id: 'task', label: t('unexpectedEvents.view.columns.task'), locked: true },
+  { id: 'category', label: t('unexpectedEvents.view.columns.category'), defaultVisible: true },
+  { id: 'severity', label: t('unexpectedEvents.view.columns.severity'), defaultVisible: true },
+  { id: 'status', label: t('unexpectedEvents.view.columns.status'), defaultVisible: true },
+  { id: 'deadline', label: t('unexpectedEvents.view.columns.deadline'), defaultVisible: true },
+  { id: 'actions', label: t('unexpectedEvents.view.columns.actions'), locked: true },
 ];
 
-const INJURY_COLUMNS: ColumnDef[] = [
-  { id: 'name', label: 'Nama Cedera', locked: true },
-  { id: 'nameId', label: 'Padanan Indonesia', defaultVisible: true },
-  { id: 'range', label: 'Rentang', defaultVisible: true },
-  { id: 'observed', label: 'Pengamatan', defaultVisible: true },
-  { id: 'source', label: 'Sumber', defaultVisible: true },
-  { id: 'actions', label: 'Aksi', locked: true },
+const getInjuryColumns = (t: TranslateFn): ColumnDef[] => [
+  { id: 'name', label: t('unexpectedEvents.view.injuries.columnName'), locked: true },
+  { id: 'nameId', label: t('unexpectedEvents.view.injuries.table.nameId'), defaultVisible: true },
+  { id: 'range', label: t('unexpectedEvents.view.injuries.table.range'), defaultVisible: true },
+  { id: 'observed', label: t('unexpectedEvents.view.injuries.table.observed'), defaultVisible: true },
+  { id: 'source', label: t('unexpectedEvents.view.injuries.table.source'), defaultVisible: true },
+  { id: 'actions', label: t('unexpectedEvents.view.injuries.table.actions'), locked: true },
 ];
 
 interface UnexpectedEventsViewProps {
@@ -205,30 +207,44 @@ const ALL_CREATIVITY_LEVELS: UnexpectedAiCreativity[] = [
   'HIGH',
 ];
 
-const RANDOM_BANK_META: {
+const formatInjuryDisplayLabel = (
+  inj: { nameEn?: string; nameId?: string; originalDurationDays?: number },
+  t: TranslateFn
+): string => {
+  const nameEn = String(inj.nameEn || '').trim();
+  const nameId = String(inj.nameId || '').trim();
+  const days = Math.max(1, Math.round(Number(inj.originalDurationDays) || 1));
+  return nameId
+    ? t('unexpectedEventPopup.injuryDisplayWithId', { name: nameEn, nameId, days })
+    : t('unexpectedEventPopup.injuryDisplay', { name: nameEn, days });
+};
+
+const getRandomBankMeta = (
+  t: TranslateFn
+): {
   key: keyof UnexpectedRandomElementBanks;
   label: string;
   placeholder: string;
-}[] = [
+}[] => [
   {
     key: 'locations',
-    label: 'Lokasi',
-    placeholder: 'Contoh: ruang ganti tim tamu, bandara, studio TV...',
+    label: t('unexpectedEvents.view.banks.locationsLabel'),
+    placeholder: t('unexpectedEvents.view.banks.locationsPlaceholder'),
   },
   {
     key: 'incidents',
-    label: 'Kejadian',
-    placeholder: 'Contoh: salah paham ringan, kemacetan lalu lintas...',
+    label: t('unexpectedEvents.view.banks.incidentsLabel'),
+    placeholder: t('unexpectedEvents.view.banks.incidentsPlaceholder'),
   },
   {
     key: 'impactTypes',
-    label: 'Dampak',
-    placeholder: 'Contoh: jadwal latihan terganggu, sorotan media...',
+    label: t('unexpectedEvents.view.banks.impactTypesLabel'),
+    placeholder: t('unexpectedEvents.view.banks.impactTypesPlaceholder'),
   },
   {
     key: 'tones',
-    label: 'Nada Cerita',
-    placeholder: 'Contoh: canggung tapi lucu, tegang, santai...',
+    label: t('unexpectedEvents.view.banks.tonesLabel'),
+    placeholder: t('unexpectedEvents.view.banks.tonesPlaceholder'),
   },
 ];
 
@@ -258,6 +274,10 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
   onDataSynced,
   onInboxUpdated,
 }) => {
+  const t = useT();
+  const taskColumns = useMemo(() => getTaskColumns(t), [t]);
+  const injuryColumns = useMemo(() => getInjuryColumns(t), [t]);
+  const randomBankMeta = useMemo(() => getRandomBankMeta(t), [t]);
   const [data, setData] = useState<UnexpectedEventsData | null>(null);
   const [currentGameDate, setCurrentGameDate] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -273,8 +293,8 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(20);
   const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
   const [expandedDrawIds, setExpandedDrawIds] = useState<Record<string, boolean>>({});
-  const taskColVis = useColumnVisibility('unexpected_tasks_table', TASK_COLUMNS);
-  const injColVis = useColumnVisibility('unexpected_injuries_table', INJURY_COLUMNS);
+  const taskColVis = useColumnVisibility('unexpected_tasks_table', taskColumns);
+  const injColVis = useColumnVisibility('unexpected_injuries_table', injuryColumns);
   const { density, setDensity, isCompact } = useTableDensity('unexpected_tasks_table');
 
   // Settings & Editor Panel
@@ -817,8 +837,8 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
     const savedUe = await persistUnexpected(
       { ...data, events: nextEvents, tasks: nextTasks },
       nextStatus === 'COMPLETED'
-        ? `Tugas ditandai sudah diterapkan di game.${completionRewardMsg}`
-        : 'Status tugas dikembalikan ke Tertunda.'
+        ? `${t('unexpectedEvents.view.toast.taskApplied')}${completionRewardMsg}`
+        : t('unexpectedEvents.view.toast.taskRestored')
     );
 
     if (task.injuryDetails) {
@@ -845,15 +865,25 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
   const handleCopyTask = async (task: UnexpectedEventTask) => {
     const inj = task.injuryDetails || eventById.get(task.eventId)?.injuryDetails || null;
     const textParts = [
-      `[${UNEXPECTED_CATEGORY_META[task.category].label} · ${
-        UNEXPECTED_SEVERITY_META[task.severity].label
-      }] ${task.eventTitle}`,
+      t('unexpectedEvents.view.copy.header', {
+        category: t(UNEXPECTED_CATEGORY_META[task.category].labelKey),
+        severity: t(UNEXPECTED_SEVERITY_META[task.severity].labelKey),
+        title: task.eventTitle,
+      }),
       inj
-        ? `Cedera: ${formatUnexpectedInjuryDisplay(inj)} | Durasi asli ${inj.originalDurationDays} hr -> Durasi akhir ${inj.newDurationDays} hr`
+        ? t('unexpectedEvents.view.copy.injury', {
+            injury: formatInjuryDisplayLabel(inj, t),
+            original: inj.originalDurationDays,
+            final: inj.newDurationDays,
+          })
         : '',
-      `Tugas: ${task.instructionText}`,
-      task.liveEditorHint ? `Jalur: ${task.liveEditorHint}` : '',
-      `Tenggat: ${formatGameDateLabel(task.deadlineDate)}`,
+      t('unexpectedEvents.view.copy.task', { task: task.instructionText }),
+      task.liveEditorHint
+        ? t('unexpectedEvents.view.copy.hint', { hint: task.liveEditorHint })
+        : '',
+      t('unexpectedEvents.view.copy.deadline', {
+        date: formatGameDateLabel(task.deadlineDate, t),
+      }),
     ].filter(Boolean);
     const copyStr = textParts.join('\n');
 
@@ -884,7 +914,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
     const toSave = overrideSettings || settingsDraft;
     await persistUnexpected(
       { ...data, settings: toSave },
-      'Pengaturan Kejadian Tak Terduga disimpan.',
+      t('unexpectedEvents.view.toast.settingsSaved'),
       true
     );
   };
@@ -897,7 +927,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
     setSettingsDraft(resetSettings);
     await persistUnexpected(
       { ...data, settings: resetSettings },
-      'Pengaturan, katalog 14 aksi, bank unsur acak, dan 24 templat dikembalikan ke bawaan.',
+      t('unexpectedEvents.view.toast.settingsReset', { actions: 14, templates: 24 }),
       true
     );
   };
@@ -922,7 +952,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
       settingsDraft.randomBanks || DEFAULT_UNEXPECTED_RANDOM_ELEMENT_BANKS;
     const existingList = currentBanks[bankKey] || [];
     if (existingList.some((x) => x.toLowerCase() === val.toLowerCase())) {
-      setError('Unsur tersebut sudah ada di daftar.');
+      setError(t('unexpectedEvents.view.validation.bankItemDuplicate'));
       return;
     }
     const nextSettings: UnexpectedEventsSettings = {
@@ -941,7 +971,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
     if (!editingBankEntry) return;
     const val = editingBankEntry.value.trim();
     if (!val) {
-      setError('Teks unsur tidak boleh kosong.');
+      setError(t('unexpectedEvents.view.validation.bankItemEmpty'));
       return;
     }
     const currentBanks =
@@ -969,7 +999,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
       settingsDraft.randomBanks || DEFAULT_UNEXPECTED_RANDOM_ELEMENT_BANKS;
     const list = currentBanks[bankKey] || [];
     if (list.length <= 1) {
-      setError('Minimal harus tersisa 1 unsur di tiap daftar.');
+      setError(t('unexpectedEvents.view.validation.bankMinOne'));
       return;
     }
     const nextList = list.filter((_, idx) => idx !== index);
@@ -1035,7 +1065,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
 
   const handleSaveInjuryItem = async () => {
     if (!injNameEn.trim()) {
-      setError('Nama cedera (bahasa Inggris) wajib diisi.');
+      setError(t('unexpectedEvents.view.validation.injuryNameEnRequired'));
       return;
     }
     const minD = Math.max(1, Math.round(Number(injMinDays) || 1));
@@ -1081,7 +1111,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
   const handleDeleteInjuryItem = async (itemId: string) => {
     const currentCatalog = settingsDraft.injuryCatalog || [];
     if (currentCatalog.length <= 1) {
-      setError('Minimal harus tersisa 1 jenis cedera di katalog.');
+      setError(t('unexpectedEvents.view.validation.injuryCatalogMinOne'));
       return;
     }
     const nextSettings: UnexpectedEventsSettings = {
@@ -1120,7 +1150,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
     setSettingsDraft(nextSettings);
     await persistUnexpected(
       { ...data!, settings: nextSettings },
-      'Data teramati untuk cedera tersebut diatur ulang.',
+      t('unexpectedEvents.view.toast.itemObservedReset'),
       true
     );
   };
@@ -1138,7 +1168,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
     setSettingsDraft(nextSettings);
     await persistUnexpected(
       { ...data!, settings: nextSettings },
-      'Semua data teramati di katalog cedera diatur ulang menjadi 0.',
+      t('unexpectedEvents.view.toast.allObservedReset'),
       true
     );
   };
@@ -1216,7 +1246,10 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
     setSettingsDraft(nextSettings);
     await persistUnexpected(
       { ...data, settings: nextSettings },
-      `Riwayat Catat Cedera disinkronkan (${updatedItems} diperbarui, ${addedItems} dipelajari baru).`,
+      t('unexpectedEvents.view.toast.syncManualRecords', {
+        updated: updatedItems,
+        added: addedItems,
+      }),
       true
     );
   };
@@ -1226,7 +1259,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
       (c) => c.id !== sourceItem.id
     );
     if (!firstTarget) {
-      setError('Butuh minimal 2 entri cedera di katalog untuk digabungkan.');
+      setError(t('unexpectedEvents.view.validation.mergeNeedTwo'));
       return;
     }
     setMergingSourceItem(sourceItem);
@@ -1301,7 +1334,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
     setMergeTargetId('');
     await persistUnexpected(
       { ...data, settings: nextSettings },
-      `"${src.nameEn}" digabungkan ke "${tgt.nameEn}".`,
+      t('unexpectedEvents.view.toast.merged', { source: src.nameEn, target: tgt.nameEn }),
       true
     );
   };
@@ -1345,7 +1378,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
 
   const handleSaveActionItem = async () => {
     if (!actName.trim()) {
-      setError('Nama aksi wajib diisi.');
+      setError(t('unexpectedEvents.view.validation.actionNameRequired'));
       return;
     }
     const minVal = Math.max(0, Math.round(Number(actMin) || 0));
@@ -1456,11 +1489,11 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
 
   const handleSaveTemplate = async () => {
     if (!tplTitle.trim() || !tplStory.trim()) {
-      setError('Judul dan cerita singkat templat wajib diisi.');
+      setError(t('unexpectedEvents.view.validation.templateTitleStoryRequired'));
       return;
     }
     if (tplTasks.length === 0) {
-      setError('Templat minimal memiliki 1 tugas dari katalog aksi.');
+      setError(t('unexpectedEvents.view.validation.templateMinTask'));
       return;
     }
     const deadMin = Math.max(1, Math.round(Number(tplDeadMin) || 14));
@@ -1517,7 +1550,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
   };
 
   if (loading) {
-    return <WorkspaceSkeleton label="Memuat Kejadian Tak Terduga & Pelacak Tugas" />;
+    return <WorkspaceSkeleton label={t('unexpectedEvents.view.loading')} />;
   }
 
   const firstColPad = isCompact ? 'py-2 px-4' : 'py-3.5 px-4';
@@ -1529,12 +1562,13 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
       <PageHeroBand
         moduleGroup="events"
         icon={<ShieldAlert className="w-6 h-6" />}
-        eyebrow="Pelacak Tugas & Kejadian Tak Terduga"
-        title="Tugas Kejadian Tak Terduga"
+        eyebrow={t('unexpectedEvents.view.eyebrow')}
+        title={t('unexpectedEvents.view.title')}
         subtitle={
           <>
-            Pelacak tugas konkret di game/Live Editor untuk save{' '}
-            <strong className="text-[var(--app-text)]">{currentSave.club}</strong> · Terhubung ke Mesin Kejadian &amp; Kotak Masuk
+            {t('unexpectedEvents.view.subtitlePrefix')}{' '}
+            <strong className="text-[var(--app-text)]">{currentSave.club}</strong>{' '}
+            {t('unexpectedEvents.view.subtitleSuffix')}
           </>
         }
         actions={
@@ -1548,61 +1582,78 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
             }}
           >
             <Settings className="w-3.5 h-3.5" />
-            <span>Pengaturan &amp; Katalog</span>
+            <span>{t('unexpectedEvents.view.settingsButton')}</span>
           </AppButton>
         }
         stats={[
           {
-            label: 'Tugas Tertunda',
+            label: t('unexpectedEvents.view.stats.pendingLabel'),
             value: pendingCount,
             numericValue: pendingCount,
             tone: pendingCount > 0 ? 'warning' : 'success',
-            hint: `Maks ${data?.settings.maxPendingTasks || 3} tertunda`,
+            hint: t('unexpectedEvents.view.stats.pendingHint', {
+              max: data?.settings.maxPendingTasks || 3,
+            }),
           },
           {
-            label: 'Selesai Diterapkan',
+            label: t('unexpectedEvents.view.stats.completedLabel'),
             value: completedCount,
             numericValue: completedCount,
             tone: 'success',
-            hint: `Dari ${data?.events.length || 0} total kejadian`,
+            hint: t('unexpectedEvents.view.stats.completedHint', {
+              count: data?.events.length || 0,
+            }),
           },
           {
-            label: 'Terlewat',
+            label: t('unexpectedEvents.view.stats.missedLabel'),
             value: missedCount,
             numericValue: missedCount,
             tone: missedCount > 0 ? 'danger' : 'default',
-            hint: missedCount > 0 ? 'Memicu konsekuensi' : 'Semua terjaga tepat waktu',
+            hint:
+              missedCount > 0
+                ? t('unexpectedEvents.view.stats.missedHintActive')
+                : t('unexpectedEvents.view.stats.missedHintClear'),
           },
         ]}
         belowStats={
           data ? (
             <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--app-border)] text-[11px]">
               <StatusBadge tone={data.settings.enabled ? 'accent' : 'neutral'}>
-                {data.settings.enabled ? 'Mesin Aktif' : 'Nonaktif'}
+                {data.settings.enabled
+                  ? t('unexpectedEvents.view.engineActive')
+                  : t('common.inactive')}
               </StatusBadge>
               <span
                 className={`px-2 py-0.5 rounded-lg border font-bold ${
                   UNEXPECTED_INTENSITY_META[data.settings.intensity].badgeCls
                 }`}
               >
-                Intensitas: {UNEXPECTED_INTENSITY_META[data.settings.intensity].label}
+                {t('unexpectedEvents.view.intensityBadge', {
+                  label: t(UNEXPECTED_INTENSITY_META[data.settings.intensity].labelKey),
+                })}
               </span>
               <span
                 className={`px-2 py-0.5 rounded-lg border font-bold ${
                   UNEXPECTED_SEVERITY_META[data.settings.maxSeverity].badgeCls
                 }`}
               >
-                Maks Keparahan: {UNEXPECTED_SEVERITY_META[data.settings.maxSeverity].label}
+                {t('unexpectedEvents.view.maxSeverityBadge', {
+                  label: t(UNEXPECTED_SEVERITY_META[data.settings.maxSeverity].labelKey),
+                })}
               </span>
               <span className="px-2 py-0.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text-secondary)] tabular-nums">
-                Total Kejadian: {data.events.length}
+                {t('unexpectedEvents.view.totalEventsBadge', { count: data.events.length })}
               </span>
               {(data.cooldownSlicesRemaining > 0 || data.cooldownMonthsRemaining > 0) && (
                 <StatusBadge tone="warning">
-                  Masa tenang:{' '}
+                  {t('unexpectedEvents.view.cooldownLabel')}{' '}
                   {data.cooldownSlicesRemaining > 0
-                    ? `${data.cooldownSlicesRemaining} irisan 7 hari`
-                    : `${data.cooldownMonthsRemaining} bulan`}
+                    ? t('unexpectedEvents.view.cooldownSlices', {
+                        count: data.cooldownSlicesRemaining,
+                      })
+                    : t('unexpectedEvents.view.cooldownMonths', {
+                        count: data.cooldownMonthsRemaining,
+                      })}
                 </StatusBadge>
               )}
             </div>
@@ -1630,10 +1681,10 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--app-border)] pb-4">
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold text-[var(--app-text)]">
-                Pengaturan Kejadian Tak Terduga
+                {t('unexpectedEvents.view.settingsTitle')}
               </h3>
               <p className="text-xs text-[var(--app-text-muted)] break-words">
-                Atur AI pencerita, kategori aktif, bank unsur acak, intensitas, keparahan maksimum, katalog aksi Live Editor, dan templat cerita.
+                {t('unexpectedEvents.view.settingsDesc')}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1645,7 +1696,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                 onClick={handleResetSettings}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Bawaan</span>
+                <span>{t('unexpectedEvents.view.resetDefaults')}</span>
               </AppButton>
               <AppButton
                 type="button"
@@ -1654,7 +1705,11 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                 disabled={saving}
                 onClick={() => handleSaveSettings()}
               >
-                <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
+                <span>
+                  {saving
+                    ? t('common.saving')
+                    : t('unexpectedEvents.view.saveSettings')}
+                </span>
               </AppButton>
             </div>
           </div>
@@ -1663,23 +1718,31 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {(
               [
-                { id: 'GENERAL', label: 'Umum & AI' },
-                { id: 'BANKS', label: 'Bank Unsur Acak' },
+                { id: 'GENERAL', label: t('unexpectedEvents.view.tabs.general') },
+                { id: 'BANKS', label: t('unexpectedEvents.view.tabs.banks') },
                 {
                   id: 'INJURIES',
-                  label: `Katalog Cedera (${(settingsDraft.injuryCatalog || []).length})`,
+                  label: t('unexpectedEvents.view.tabs.injuries', {
+                    count: (settingsDraft.injuryCatalog || []).length,
+                  }),
                 },
                 {
                   id: 'ACTIONS',
-                  label: `Katalog Aksi (${settingsDraft.actionCatalog.length})`,
+                  label: t('unexpectedEvents.view.tabs.actions', {
+                    count: settingsDraft.actionCatalog.length,
+                  }),
                 },
                 {
                   id: 'TEMPLATES',
-                  label: `Bank Templat (${settingsDraft.templates.length})`,
+                  label: t('unexpectedEvents.view.tabs.templates', {
+                    count: settingsDraft.templates.length,
+                  }),
                 },
                 {
                   id: 'HISTORY',
-                  label: `Riwayat Kejadian (${sortedHistoryEvents.length})`,
+                  label: t('unexpectedEvents.view.tabs.history', {
+                    count: sortedHistoryEvents.length,
+                  }),
                 },
               ] as { id: EditorSubTab; label: string }[]
             ).map((tab) => (
@@ -1704,9 +1767,11 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[var(--app-text)]">Status Fitur</div>
+                    <div className="text-xs font-bold text-[var(--app-text)]">
+                      {t('unexpectedEvents.view.general.featureStatusTitle')}
+                    </div>
                     <p className="text-[11px] text-[var(--app-text-muted)] mt-0.5 break-words">
-                      Aktifkan atau matikan undian Kejadian Tak Terduga per 7 hari.
+                      {t('unexpectedEvents.view.general.featureStatusDesc')}
                     </p>
                   </div>
                   <button
@@ -1720,13 +1785,15 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                     }`}
                   >
-                    {settingsDraft.enabled ? 'Aktif' : 'Mati'}
+                    {settingsDraft.enabled
+                      ? t('unexpectedEvents.view.toggleOn')
+                      : t('unexpectedEvents.view.toggleOff')}
                   </button>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-1.5">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Peluang dasar per bulan (%)
+                    {t('unexpectedEvents.view.general.baseChanceLabel')}
                   </label>
                   <input
                     type="number"
@@ -1746,13 +1813,15 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     className={`${APP_INPUT_CLS} tabular-nums`}
                   />
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    Diundi per irisan 7 hari ({(settingsDraft.baseChancePercent / 4.3).toFixed(2)}%/7hr) × faktor acak (0,3×–2,0×) × pengubah.
+                    {t('unexpectedEvents.view.general.baseChanceDesc', {
+                      weekly: (settingsDraft.baseChancePercent / 4.3).toFixed(2),
+                    })}
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-1.5">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Batas tugas tertunda
+                    {t('unexpectedEvents.view.general.maxPendingLabel')}
                   </label>
                   <input
                     type="number"
@@ -1772,13 +1841,13 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     className={`${APP_INPUT_CLS} tabular-nums`}
                   />
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    Nilai awal 3. Jika tugas tertunda mencapai batas, tidak ada kejadian baru.
+                    {t('unexpectedEvents.view.general.maxPendingDesc')}
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-1.5">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Tenggat tugas minimal (hari)
+                    {t('unexpectedEvents.view.general.minDeadlineLabel')}
                   </label>
                   <input
                     type="number"
@@ -1798,13 +1867,13 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     className={`${APP_INPUT_CLS} tabular-nums`}
                   />
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    Nilai awal 14 hari. Tenggat selalu minimal sejauh ini dari Tanggal game sekarang.
+                    {t('unexpectedEvents.view.general.minDeadlineDesc')}
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-1.5 sm:col-span-2 lg:col-span-4">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Batas durasi cedera luar lapangan (hari)
+                    {t('unexpectedEvents.view.general.offPitchCapLabel')}
                   </label>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                     <input
@@ -1825,7 +1894,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       className={`${APP_INPUT_CLS} sm:!w-44 tabular-nums`}
                     />
                     <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                      Nilai awal 28 hari. Kejadian cedera di luar lapangan tidak akan melampaui batas durasi ini agar tetap masuk akal.
+                      {t('unexpectedEvents.view.general.offPitchCapDesc')}
                     </p>
                   </div>
                 </div>
@@ -1834,7 +1903,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Intensitas
+                    {t('unexpectedEvents.view.general.intensityLabel')}
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {ALL_INTENSITIES.map((intKey) => (
@@ -1850,18 +1919,18 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                             : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                         }`}
                       >
-                        {UNEXPECTED_INTENSITY_META[intKey].label}
+                        {t(UNEXPECTED_INTENSITY_META[intKey].labelKey)}
                       </button>
                     ))}
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    {UNEXPECTED_INTENSITY_META[settingsDraft.intensity].description}
+                    {t(UNEXPECTED_INTENSITY_META[settingsDraft.intensity].descriptionKey)}
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Keparahan maksimum
+                    {t('unexpectedEvents.view.general.maxSeverityLabel')}
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {ALL_SEVERITIES.map((sevKey) => (
@@ -1877,12 +1946,12 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                             : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                         }`}
                       >
-                        {UNEXPECTED_SEVERITY_META[sevKey].label}
+                        {t(UNEXPECTED_SEVERITY_META[sevKey].labelKey)}
                       </button>
                     ))}
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    Nilai awal Berat. Kejadian di atas keparahan ini tidak akan muncul. Setelah kejadian Berat/Brutal ada masa tenang 1–3 bulan.
+                    {t('unexpectedEvents.view.general.maxSeverityDesc')}
                   </p>
                 </div>
               </div>
@@ -1891,17 +1960,17 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
               <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-4">
                 <div className="flex items-center gap-2 text-xs font-bold text-violet-600 dark:text-violet-300">
                   <Bot className="w-4 h-4 shrink-0" />
-                  <span>Pengaturan Cerita AI &amp; Kejadian Lanjutan</span>
+                  <span>{t('unexpectedEvents.view.general.aiSectionTitle')}</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="p-3.5 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-[var(--app-text)]">
-                        Gunakan AI untuk kejadian
+                        {t('unexpectedEvents.view.general.useAiLabel')}
                       </div>
                       <p className="text-[11px] text-[var(--app-text-muted)] mt-0.5 break-words">
-                        AI merangkai cerita dari bahan acak; templat lokal dipakai bila AI gagal.
+                        {t('unexpectedEvents.view.general.useAiDesc')}
                       </p>
                     </div>
                     <button
@@ -1918,13 +1987,15 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                       }`}
                     >
-                      {settingsDraft.useAiForEvents !== false ? 'Aktif' : 'Mati'}
+                      {settingsDraft.useAiForEvents !== false
+                        ? t('unexpectedEvents.view.toggleOn')
+                        : t('unexpectedEvents.view.toggleOff')}
                     </button>
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1.5">
                     <label className="block text-xs font-bold text-[var(--app-text)]">
-                      Kreativitas
+                      {t('unexpectedEvents.view.general.creativityLabel')}
                     </label>
                     <div className="grid grid-cols-3 gap-1.5">
                       {ALL_CREATIVITY_LEVELS.map((crKey) => (
@@ -1940,15 +2011,17 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                           }`}
                         >
-                          {UNEXPECTED_CREATIVITY_META[crKey].label}
+                          {t(UNEXPECTED_CREATIVITY_META[crKey].labelKey)}
                         </button>
                       ))}
                     </div>
                     <p className="text-[11px] text-[var(--app-text-muted)] break-words">
                       {
-                        UNEXPECTED_CREATIVITY_META[
-                          settingsDraft.aiCreativity || 'HIGH'
-                        ].description
+                        t(
+                          UNEXPECTED_CREATIVITY_META[
+                            settingsDraft.aiCreativity || 'HIGH'
+                          ].descriptionKey
+                        )
                       }
                     </p>
                   </div>
@@ -1956,10 +2029,10 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   <div className="p-3.5 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-[var(--app-text)]">
-                        Gunakan nama pemain
+                        {t('unexpectedEvents.view.general.usePlayerNamesLabel')}
                       </div>
                       <p className="text-[11px] text-[var(--app-text-muted)] mt-0.5 break-words">
-                        Jika mati, identitas disamarkan ke AI namun tugas tetap menunjuk pemain skuad.
+                        {t('unexpectedEvents.view.general.usePlayerNamesDesc')}
                       </p>
                     </div>
                     <button
@@ -1976,13 +2049,15 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                       }`}
                     >
-                      {settingsDraft.usePlayerNames !== false ? 'Aktif' : 'Mati'}
+                      {settingsDraft.usePlayerNames !== false
+                        ? t('unexpectedEvents.view.toggleOn')
+                        : t('unexpectedEvents.view.toggleOff')}
                     </button>
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] space-y-1.5">
                     <label className="block text-xs font-bold text-[var(--app-text)]">
-                      Peluang kejadian lanjutan (%)
+                      {t('unexpectedEvents.view.general.followUpChanceLabel')}
                     </label>
                     <input
                       type="number"
@@ -2002,7 +2077,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       className={`${APP_INPUT_CLS} tabular-nums`}
                     />
                     <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                      Bawaan 25%. Menyambung kejadian 1–3 bulan lalu menjadi lanjutan.
+                      {t('unexpectedEvents.view.general.followUpChanceDesc')}
                     </p>
                   </div>
                 </div>
@@ -2012,15 +2087,17 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
               <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-3">
                 <div>
                   <div className="text-xs font-bold text-[var(--app-text)]">
-                    Kategori Kejadian Aktif ({ALL_CATEGORIES.filter(
-                      (c) =>
-                        (settingsDraft.enabledCategories ||
-                          DEFAULT_UNEXPECTED_ENABLED_CATEGORIES)[c] !== false
-                    ).length}
-                    /{ALL_CATEGORIES.length})
+                    {t('unexpectedEvents.view.general.activeCategoriesTitle', {
+                      enabled: ALL_CATEGORIES.filter(
+                        (c) =>
+                          (settingsDraft.enabledCategories ||
+                            DEFAULT_UNEXPECTED_ENABLED_CATEGORIES)[c] !== false
+                      ).length,
+                      total: ALL_CATEGORIES.length,
+                    })}
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    Nyalakan atau matikan masing-masing kategori kehidupan di dalam dan sekitar klub.
+                    {t('unexpectedEvents.view.general.activeCategoriesDesc')}
                   </p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -2043,7 +2120,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         <span
                           className={`px-2 py-0.5 rounded text-[11px] font-bold border ${meta.badgeCls}`}
                         >
-                          {meta.label}
+                          {t(meta.labelKey)}
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
@@ -2052,7 +2129,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                           }`}
                         >
-                          {isEnabled ? 'Aktif' : 'Mati'}
+                          {isEnabled
+                            ? t('unexpectedEvents.view.toggleOn')
+                            : t('unexpectedEvents.view.toggleOff')}
                         </span>
                       </button>
                     );
@@ -2067,7 +2146,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
             <div key="BANKS" className="app-page-enter space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <p className="text-xs text-[var(--app-text-muted)] break-words">
-                  Kode mengundi 1 unsur dari tiap daftar sebagai bahan wajib AI. Tambah, ubah, atau hapus unsur sesuai gaya cerita save ini.
+                  {t('unexpectedEvents.view.banks.desc')}
                 </p>
                 <AppButton
                   type="button"
@@ -2078,12 +2157,12 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   className="self-start sm:self-auto"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Bank Unsur</span>
+                  <span>{t('unexpectedEvents.view.banks.resetButton')}</span>
                 </AppButton>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {RANDOM_BANK_META.map((bank) => {
+                {randomBankMeta.map((bank) => {
                   const banks =
                     settingsDraft.randomBanks || DEFAULT_UNEXPECTED_RANDOM_ELEMENT_BANKS;
                   const items = banks[bank.key] || [];
@@ -2125,7 +2204,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           onClick={() => handleAddBankItem(bank.key)}
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>Tambah</span>
+                          <span>{t('common.add')}</span>
                         </AppButton>
                       </div>
 
@@ -2156,7 +2235,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                     type="button"
                                     onClick={handleSaveEditedBankItem}
                                     className="p-1.5 text-emerald-500 hover:text-emerald-400 cursor-pointer"
-                                    title="Simpan"
+                                    title={t('common.save')}
                                   >
                                     <Check className="w-3.5 h-3.5" />
                                   </button>
@@ -2164,7 +2243,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                     type="button"
                                     onClick={() => setEditingBankEntry(null)}
                                     className="p-1.5 text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
-                                    title="Batal"
+                                    title={t('common.cancel')}
                                   >
                                     <X className="w-3.5 h-3.5" />
                                   </button>
@@ -2185,7 +2264,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                         })
                                       }
                                       className="p-1.5 text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
-                                      title="Edit"
+                                      title={t('common.edit')}
                                     >
                                       <Edit2 className="w-3.5 h-3.5" />
                                     </button>
@@ -2194,7 +2273,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                       disabled={items.length <= 1 || saving}
                                       onClick={() => handleDeleteBankItem(bank.key, idx)}
                                       className="p-1.5 text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer disabled:opacity-30"
-                                      title="Hapus"
+                                      title={t('common.delete')}
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
@@ -2220,10 +2299,10 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[var(--app-text)]">
-                      Belajar otomatis dari Catat Cedera
+                      {t('unexpectedEvents.view.injuries.autoLearnTitle')}
                     </div>
                     <p className="text-[11px] text-[var(--app-text-muted)] mt-0.5 break-words">
-                      Catatan manual Medical Center otomatis memperbarui atau menambah katalog. Catatan dari kejadian aplikasi diabaikan.
+                      {t('unexpectedEvents.view.injuries.autoLearnDesc')}
                     </p>
                   </div>
                   <button
@@ -2245,13 +2324,15 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                     }`}
                   >
-                    {settingsDraft.autoLearnInjuriesFromMedical !== false ? 'Aktif' : 'Mati'}
+                    {settingsDraft.autoLearnInjuriesFromMedical !== false
+                      ? t('unexpectedEvents.view.toggleOn')
+                      : t('unexpectedEvents.view.toggleOff')}
                   </button>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Mode pemakaian katalog
+                    {t('unexpectedEvents.view.injuries.modeLabel')}
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
                     {ALL_INJURY_CATALOG_MODES.map((modeKey) => {
@@ -2275,23 +2356,25 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:text-[var(--app-text)]'
                           }`}
                         >
-                          {UNEXPECTED_INJURY_CATALOG_MODE_META[modeKey].label}
+                          {t(UNEXPECTED_INJURY_CATALOG_MODE_META[modeKey].labelKey)}
                         </button>
                       );
                     })}
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
                     {
-                      UNEXPECTED_INJURY_CATALOG_MODE_META[
-                        settingsDraft.injuryCatalogMode || 'MIXED'
-                      ].description
+                      t(
+                        UNEXPECTED_INJURY_CATALOG_MODE_META[
+                          settingsDraft.injuryCatalogMode || 'MIXED'
+                        ].descriptionKey
+                      )
                     }
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-1.5 md:col-span-2 lg:col-span-1">
                   <label className="block text-xs font-bold text-[var(--app-text)]">
-                    Minimal pengamatan sebelum dipakai
+                    {t('unexpectedEvents.view.injuries.minObsLabel')}
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -2312,19 +2395,21 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       onBlur={() => void handleSaveSettings()}
                       className={`${APP_INPUT_CLS} !w-28 tabular-nums`}
                     />
-                    <span className="text-[11px] text-[var(--app-text-muted)]">kali dicatat</span>
+                    <span className="text-[11px] text-[var(--app-text-muted)]">
+                      {t('unexpectedEvents.view.injuries.minObsSuffix')}
+                    </span>
                   </div>
                   <p className="text-[11px] text-[var(--app-text-muted)] break-words">
-                    Peluang terpilih = bobot dasar + jumlah teramati. Jika ≥ 3 pengamatan, durasi diundi dari riwayat ±10%.
+                    {t('unexpectedEvents.view.injuries.minObsDesc')}
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs text-[var(--app-text-secondary)] break-words">
-                  Katalog cedera dipakai oleh kejadian templat maupun AI. Daftar awal ditandai{' '}
+                  {t('unexpectedEvents.view.injuries.catalogNotePrefix')}{' '}
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">
-                    perkiraan, sesuaikan dengan game
+                    {t('unexpectedEvents.view.injuries.estimatedTag')}
                   </span>
                   .
                 </p>
@@ -2337,7 +2422,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       disabled={saving}
                       onClick={handleSyncOldManualRecordsToCatalog}
                     >
-                      Serap Catat Cedera ({manualMedicalHistoryCount})
+                      {t('unexpectedEvents.view.injuries.syncManualButton', {
+                        count: manualMedicalHistoryCount,
+                      })}
                     </AppButton>
                   )}
                   <AppButton
@@ -2347,7 +2434,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     disabled={saving || totalObservedSamplesCount === 0}
                     onClick={handleResetAllObserved}
                   >
-                    Atur ulang teramati
+                    {t('unexpectedEvents.view.injuries.resetObservedButton')}
                   </AppButton>
                   <AppButton
                     type="button"
@@ -2357,11 +2444,11 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     onClick={handleResetInjuryCatalog}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset Katalog</span>
+                    <span>{t('unexpectedEvents.view.injuries.resetCatalogButton')}</span>
                   </AppButton>
                   <TableDensityControl density={density} onChange={setDensity} />
                   <ColumnVisibilityControl
-                    columns={INJURY_COLUMNS}
+                    columns={injuryColumns}
                     isVisible={injColVis.isVisible}
                     onToggle={injColVis.toggleColumn}
                     onReset={injColVis.resetColumns}
@@ -2374,7 +2461,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     onClick={openAddInjuryItem}
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah Cedera</span>
+                    <span>{t('unexpectedEvents.view.injuries.addButton')}</span>
                   </AppButton>
                 </div>
               </div>
@@ -2385,8 +2472,10 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                 onClose={() => setMergingSourceItem(null)}
                 title={
                   mergingSourceItem
-                    ? `Gabungkan "${mergingSourceItem.nameEn}"`
-                    : 'Gabungkan Cedera'
+                    ? t('unexpectedEvents.view.injuries.mergeTitleWithName', {
+                        name: mergingSourceItem.nameEn,
+                      })
+                    : t('unexpectedEvents.view.injuries.mergeTitle')
                 }
                 icon={<GitMerge className="w-5 h-5 text-[var(--club-accent-text)]" />}
                 maxWidthClass="md:max-w-lg"
@@ -2399,7 +2488,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       onClick={() => setMergingSourceItem(null)}
                       className="w-full sm:w-auto"
                     >
-                      Batal
+                      {t('common.cancel')}
                     </AppButton>
                     <AppButton
                       type="button"
@@ -2408,7 +2497,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       onClick={handleConfirmMergeInjury}
                       className="w-full sm:w-auto"
                     >
-                      Gabungkan Sekarang
+                      {t('unexpectedEvents.view.injuries.mergeNow')}
                     </AppButton>
                   </div>
                 }
@@ -2416,11 +2505,14 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                 {mergingSourceItem && (
                   <div className="space-y-3 text-xs">
                     <p className="text-[var(--app-text-secondary)] break-words leading-relaxed">
-                      Data pengamatan ({mergingSourceItem.observedCount || 0}×) dan nama alias dari &ldquo;{mergingSourceItem.nameEn}&rdquo; akan dipindahkan ke entri tujuan, lalu entri sumber dihapus.
+                      {t('unexpectedEvents.view.injuries.mergeBody', {
+                        count: mergingSourceItem.observedCount || 0,
+                        name: mergingSourceItem.nameEn,
+                      })}
                     </p>
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1.5">
-                        Pilih entri tujuan
+                        {t('unexpectedEvents.view.injuries.mergeTargetLabel')}
                       </label>
                       <select
                         value={mergeTargetId}
@@ -2431,8 +2523,16 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           .filter((c) => c.id !== mergingSourceItem.id)
                           .map((target) => (
                             <option key={target.id} value={target.id}>
-                              {target.nameEn}
-                              {target.nameId ? ` (${target.nameId})` : ''} · {target.observedCount || 0}× teramati
+                              {target.nameId
+                                ? t('unexpectedEvents.view.injuries.mergeOptionWithId', {
+                                    name: target.nameEn,
+                                    nameId: target.nameId,
+                                    count: target.observedCount || 0,
+                                  })
+                                : t('unexpectedEvents.view.injuries.mergeOption', {
+                                    name: target.nameEn,
+                                    count: target.observedCount || 0,
+                                  })}
                             </option>
                           ))}
                       </select>
@@ -2445,7 +2545,11 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
               <ResponsiveModal
                 isOpen={injuryFormOpen}
                 onClose={() => setInjuryFormOpen(false)}
-                title={editingInjuryItem ? 'Ubah Cedera Katalog' : 'Tambah Cedera ke Katalog'}
+                title={
+                  editingInjuryItem
+                    ? t('unexpectedEvents.view.injuries.formEditTitle')
+                    : t('unexpectedEvents.view.injuries.formAddTitle')
+                }
                 icon={<Stethoscope className="w-5 h-5 text-[var(--club-accent-text)]" />}
                 maxWidthClass="md:max-w-2xl"
                 footer={
@@ -2456,7 +2560,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       onClick={() => setInjuryFormOpen(false)}
                       className="w-full sm:w-auto"
                     >
-                      Batal
+                      {t('common.cancel')}
                     </AppButton>
                     <AppButton
                       type="button"
@@ -2465,7 +2569,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       onClick={handleSaveInjuryItem}
                       className="w-full sm:w-auto"
                     >
-                      Simpan Cedera
+                      {t('unexpectedEvents.view.injuries.saveButton')}
                     </AppButton>
                   </div>
                 }
@@ -2473,31 +2577,31 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Nama Cedera (Inggris)
+                      {t('unexpectedEvents.view.injuries.nameEnLabel')}
                     </label>
                     <input
                       type="text"
                       value={injNameEn}
                       onChange={(e) => setInjNameEn(e.target.value)}
-                      placeholder="Mis. Hamstring strain"
+                      placeholder={t('unexpectedEvents.view.injuries.nameEnPlaceholder')}
                       className={APP_INPUT_CLS}
                     />
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Padanan Indonesia
+                      {t('unexpectedEvents.view.injuries.nameIdLabel')}
                     </label>
                     <input
                       type="text"
                       value={injNameId}
                       onChange={(e) => setInjNameId(e.target.value)}
-                      placeholder="Mis. cedera hamstring"
+                      placeholder={t('unexpectedEvents.view.injuries.nameIdPlaceholder')}
                       className={APP_INPUT_CLS}
                     />
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Durasi Min (hari)
+                      {t('unexpectedEvents.view.injuries.minDaysLabel')}
                     </label>
                     <input
                       type="number"
@@ -2511,7 +2615,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Durasi Maks (hari)
+                      {t('unexpectedEvents.view.injuries.maxDaysLabel')}
                     </label>
                     <input
                       type="number"
@@ -2525,7 +2629,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Bobot Dasar
+                      {t('unexpectedEvents.view.injuries.baseWeightLabel')}
                     </label>
                     <input
                       type="number"
@@ -2540,23 +2644,26 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Golongan Medical Center
+                      {t('unexpectedEvents.view.injuries.typeLabel')}
                     </label>
                     <select
                       value={injTypeId}
                       onChange={(e) => setInjTypeId(e.target.value)}
                       className={`w-full ${APP_SELECT_CLS}`}
                     >
-                      {medicalInjuryTypes.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name} ({t.effectivenessPercent}% efektivitas)
+                      {medicalInjuryTypes.map((medType) => (
+                        <option key={medType.id} value={medType.id}>
+                          {t('unexpectedEvents.view.injuries.typeOption', {
+                            name: medType.name,
+                            percent: medType.effectivenessPercent,
+                          })}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Penyebab yang Cocok
+                      {t('unexpectedEvents.view.injuries.causesLabel')}
                     </label>
                     <div className="flex flex-wrap gap-2">
                       {ALL_INJURY_CAUSES.map((cause) => {
@@ -2572,7 +2679,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                 : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                             }`}
                           >
-                            {UNEXPECTED_INJURY_CAUSE_LABELS[cause]}
+                            {t(UNEXPECTED_INJURY_CAUSE_KEYS[cause])}
                           </button>
                         );
                       })}
@@ -2586,7 +2693,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         onChange={(e) => setInjEstimated(e.target.checked)}
                         className="w-4 h-4 accent-[var(--club-primary)]"
                       />
-                      <span>Tandai &ldquo;perkiraan, sesuaikan dengan game&rdquo;</span>
+                      <span>{t('unexpectedEvents.view.injuries.estimatedCheckbox')}</span>
                     </label>
                   </div>
                 </div>
@@ -2611,21 +2718,24 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               {item.nameEn}
                             </div>
                             <div className="text-xs text-[var(--app-text-secondary)]">
-                              {item.nameId || 'Padanan belum diisi'} · {item.injuryTypeName}
+                              {item.nameId || t('unexpectedEvents.view.injuries.nameIdMissing')} ·{' '}
+                              {item.injuryTypeName}
                             </div>
                           </div>
                           <ResponsiveActionMenu
-                            ariaLabel={`Aksi ${item.nameEn}`}
+                            ariaLabel={t('unexpectedEvents.view.injuries.actionsAria', {
+                              name: item.nameEn,
+                            })}
                             items={[
                               {
                                 id: 'edit',
-                                label: 'Ubah Cedera',
+                                label: t('unexpectedEvents.view.injuries.editItem'),
                                 icon: <Edit2 className="w-3.5 h-3.5" />,
                                 onClick: () => openEditInjuryItem(item),
                               },
                               {
                                 id: 'merge',
-                                label: 'Gabungkan dengan...',
+                                label: t('unexpectedEvents.view.injuries.mergeAction'),
                                 icon: <GitMerge className="w-3.5 h-3.5" />,
                                 disabled: saving || !canModifyCatalog,
                                 onClick: () => openMergeInjuryPicker(item),
@@ -2634,7 +2744,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                 ? [
                                     {
                                       id: 'reset-obs',
-                                      label: 'Atur ulang teramati',
+                                      label: t('unexpectedEvents.view.injuries.resetObservedAction'),
                                       icon: <RotateCcw className="w-3.5 h-3.5" />,
                                       disabled: saving,
                                       onClick: () => handleResetItemObserved(item.id),
@@ -2643,7 +2753,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                 : []),
                               {
                                 id: 'delete',
-                                label: 'Hapus',
+                                label: t('common.delete'),
                                 icon: <Trash2 className="w-3.5 h-3.5" />,
                                 tone: 'danger',
                                 disabled: saving || !canModifyCatalog,
@@ -2655,15 +2765,28 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
 
                         <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
                           <span className="px-2 py-0.5 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] font-semibold text-[var(--app-text)]">
-                            {item.minDays}–{item.maxDays} hari
+                            {t('unexpectedEvents.view.injuries.daysRange', {
+                              min: item.minDays,
+                              max: item.maxDays,
+                            })}
                           </span>
                           <StatusBadge tone={isLearned ? 'info' : 'neutral'}>
-                            {isLearned ? 'Dipelajari' : 'Awal'}
+                            {isLearned
+                              ? t('unexpectedEvents.view.injuries.sourceLearned')
+                              : t('unexpectedEvents.view.injuries.sourceInitial')}
                           </StatusBadge>
                           <span className="text-[var(--club-accent-text)] font-semibold">
                             {obsCount > 0
-                              ? `${obsCount}×${obsMin !== null && obsMax !== null ? ` (${obsMin}–${obsMax} hr)` : ''}`
-                              : '0× teramati'}
+                              ? obsMin !== null && obsMax !== null
+                                ? t('unexpectedEvents.view.injuries.observedWithRange', {
+                                    count: obsCount,
+                                    min: obsMin,
+                                    max: obsMax,
+                                  })
+                                : t('unexpectedEvents.view.injuries.observedCount', {
+                                    count: obsCount,
+                                  })
+                              : t('unexpectedEvents.view.injuries.observedNone')}
                           </span>
                         </div>
                       </StaggerItem>
@@ -2676,12 +2799,30 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-[var(--app-border)] text-[11px] uppercase tracking-wider text-[var(--app-text-muted)] bg-[var(--app-surface)]">
-                        <th className="py-2.5 px-3">Nama</th>
-                        {injColVis.isVisible('nameId') && <th className="py-2.5 px-3">Padanan Indonesia</th>}
-                        {injColVis.isVisible('range') && <th className="py-2.5 px-3">Rentang</th>}
-                        {injColVis.isVisible('observed') && <th className="py-2.5 px-3">Pengamatan</th>}
-                        {injColVis.isVisible('source') && <th className="py-2.5 px-3">Sumber</th>}
-                        <th className="py-2.5 px-3 text-right">Aksi</th>
+                        <th className="py-2.5 px-3">{t('unexpectedEvents.view.injuries.table.name')}</th>
+                        {injColVis.isVisible('nameId') && (
+                          <th className="py-2.5 px-3">
+                            {t('unexpectedEvents.view.injuries.table.nameId')}
+                          </th>
+                        )}
+                        {injColVis.isVisible('range') && (
+                          <th className="py-2.5 px-3">
+                            {t('unexpectedEvents.view.injuries.table.range')}
+                          </th>
+                        )}
+                        {injColVis.isVisible('observed') && (
+                          <th className="py-2.5 px-3">
+                            {t('unexpectedEvents.view.injuries.table.observed')}
+                          </th>
+                        )}
+                        {injColVis.isVisible('source') && (
+                          <th className="py-2.5 px-3">
+                            {t('unexpectedEvents.view.injuries.table.source')}
+                          </th>
+                        )}
+                        <th className="py-2.5 px-3 text-right">
+                          {t('unexpectedEvents.view.injuries.table.actions')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--app-border)]">
@@ -2706,18 +2847,22 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                     key={c}
                                     className="px-1.5 py-0.5 rounded bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text-secondary)] text-[10px]"
                                   >
-                                    {UNEXPECTED_INJURY_CAUSE_LABELS[c] || c}
+                                    {UNEXPECTED_INJURY_CAUSE_KEYS[c]
+                                      ? t(UNEXPECTED_INJURY_CAUSE_KEYS[c])
+                                      : c}
                                   </span>
                                 ))}
                                 {item.isEstimated && (
                                   <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 text-[10px]">
-                                    perkiraan, sesuaikan dengan game
+                                    {t('unexpectedEvents.view.injuries.estimatedTag')}
                                   </span>
                                 )}
                               </div>
                               {item.mergedAliases && item.mergedAliases.length > 0 && (
                                 <div className="text-[10px] text-[var(--club-accent-text)] mt-1 break-words">
-                                  Gabungan: {item.mergedAliases.join(', ')}
+                                  {t('unexpectedEvents.view.injuries.mergedAliases', {
+                                    aliases: item.mergedAliases.join(', '),
+                                  })}
                                 </div>
                               )}
                             </td>
@@ -2731,7 +2876,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                     onClick={() => openEditInjuryItem(item)}
                                     className="text-[11px] text-[var(--app-text-muted)] hover:text-[var(--club-accent-text)] italic cursor-pointer"
                                   >
-                                    Belum diisi (Ubah)
+                                    {t('unexpectedEvents.view.injuries.notFilledEdit')}
                                   </button>
                                 )}
                               </td>
@@ -2739,10 +2884,16 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                             {injColVis.isVisible('range') && (
                               <td className="py-2.5 px-3 align-top tabular-nums whitespace-nowrap">
                                 <div className="font-semibold text-[var(--app-text)]">
-                                  {item.minDays}–{item.maxDays} hari
+                                  {t('unexpectedEvents.view.injuries.daysRange', {
+                                    min: item.minDays,
+                                    max: item.maxDays,
+                                  })}
                                 </div>
                                 <div className="text-[10px] text-[var(--app-text-muted)] mt-0.5">
-                                  Bobot dasar: {item.baseWeight ?? 1} · Total: {totalWeight}
+                                  {t('unexpectedEvents.view.injuries.baseWeightTotal', {
+                                    weight: item.baseWeight ?? 1,
+                                    total: totalWeight,
+                                  })}
                                 </div>
                               </td>
                             )}
@@ -2751,14 +2902,19 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                 {obsCount > 0 ? (
                                   <div className="space-y-0.5">
                                     <div className="font-bold text-[var(--club-accent-text)]">
-                                      {obsCount}×
+                                      {t('unexpectedEvents.view.injuries.observedCount', {
+                                        count: obsCount,
+                                      })}
                                       {obsMin !== null && obsMax !== null
-                                        ? ` · ${obsMin}–${obsMax} hr`
+                                        ? t('unexpectedEvents.view.injuries.observedRangeSuffix', {
+                                            min: obsMin,
+                                            max: obsMax,
+                                          })
                                         : ''}
                                     </div>
                                     {obsCount >= 3 && obsDurs.length >= 3 && (
                                       <div className="text-[10px] text-[var(--app-text-secondary)]">
-                                        Durasi dari riwayat (±10%)
+                                        {t('unexpectedEvents.view.injuries.observedHistoryNote')}
                                       </div>
                                     )}
                                   </div>
@@ -2776,7 +2932,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                       : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)]'
                                   }`}
                                 >
-                                  {isLearned ? 'Dipelajari' : 'Awal'}
+                                  {isLearned
+                                    ? t('unexpectedEvents.view.injuries.sourceLearned')
+                                    : t('unexpectedEvents.view.injuries.sourceInitial')}
                                 </span>
                               </td>
                             )}
@@ -2787,7 +2945,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                   onClick={() => openEditInjuryItem(item)}
                                   className="px-2 py-1 rounded-lg border border-[var(--app-border)] text-[var(--app-text)] hover:bg-[var(--app-surface)] text-[11px] font-semibold cursor-pointer"
                                 >
-                                  Ubah
+                                  {t('unexpectedEvents.view.injuries.editButton')}
                                 </button>
                                 <button
                                   type="button"
@@ -2797,14 +2955,14 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                   onClick={() => openMergeInjuryPicker(item)}
                                   className="px-2 py-1 rounded-lg border border-[var(--club-secondary-border)] text-[var(--app-text)] hover:bg-[var(--club-secondary-soft)] text-[11px] font-semibold cursor-pointer disabled:opacity-30"
                                 >
-                                  Gabungkan dengan...
+                                  {t('unexpectedEvents.view.injuries.mergeAction')}
                                 </button>
                                 {obsCount > 0 && (
                                   <button
                                     type="button"
                                     disabled={saving}
                                     onClick={() => handleResetItemObserved(item.id)}
-                                    title="Atur ulang data teramati"
+                                    title={t('unexpectedEvents.view.injuries.resetObservedTitle')}
                                     className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/15 cursor-pointer"
                                   >
                                     <RotateCcw className="w-3.5 h-3.5" />
@@ -2817,7 +2975,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                   }
                                   onClick={() => handleDeleteInjuryItem(item.id)}
                                   className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer disabled:opacity-30"
-                                  title="Hapus"
+                                  title={t('common.delete')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -2838,7 +2996,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
             <div key="ACTIONS" className="app-page-enter space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <p className="text-xs text-[var(--app-text-muted)] break-words">
-                  Semua aksi dapat dijalankan lewat Live Editor / menu game dan rentangnya dapat diedit.
+                  {t('unexpectedEvents.view.actions.desc')}
                 </p>
                 <AppButton
                   type="button"
@@ -2848,14 +3006,18 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   className="self-start sm:self-auto"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Aksi</span>
+                  <span>{t('unexpectedEvents.view.actions.addButton')}</span>
                 </AppButton>
               </div>
 
               <ResponsiveModal
                 isOpen={actionFormOpen}
                 onClose={() => setActionFormOpen(false)}
-                title={editingAction ? 'Edit Aksi Katalog' : 'Tambah Aksi Katalog'}
+                title={
+                  editingAction
+                    ? t('unexpectedEvents.view.actions.editTitle')
+                    : t('unexpectedEvents.view.actions.addTitle')
+                }
                 icon={<Wrench className="w-5 h-5 text-[var(--club-accent-text)]" />}
                 maxWidthClass="md:max-w-xl"
                 footer={
@@ -2866,7 +3028,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       onClick={() => setActionFormOpen(false)}
                       className="w-full sm:w-auto"
                     >
-                      Batal
+                      {t('common.cancel')}
                     </AppButton>
                     <AppButton
                       type="button"
@@ -2875,7 +3037,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       onClick={handleSaveActionItem}
                       className="w-full sm:w-auto"
                     >
-                      Simpan Aksi
+                      {t('unexpectedEvents.view.actions.saveButton')}
                     </AppButton>
                   </div>
                 }
@@ -2883,7 +3045,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Nama Aksi
+                      {t('unexpectedEvents.view.actions.nameLabel')}
                     </label>
                     <input
                       type="text"
@@ -2894,7 +3056,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Jenis Aksi Game
+                      {t('unexpectedEvents.view.actions.typeLabel')}
                     </label>
                     <select
                       value={actType}
@@ -2903,16 +3065,16 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       }
                       className={`w-full ${APP_SELECT_CLS}`}
                     >
-                      {ALL_ACTION_TYPES.map((t) => (
-                        <option key={t} value={t}>
-                          {UNEXPECTED_ACTION_TYPE_LABELS[t]}
+                      {ALL_ACTION_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {t(UNEXPECTED_ACTION_TYPE_KEYS[type])}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Arah Perubahan
+                      {t('unexpectedEvents.view.actions.directionLabel')}
                     </label>
                     <select
                       value={actDir}
@@ -2921,16 +3083,24 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       }
                       className={`w-full ${APP_SELECT_CLS}`}
                     >
-                      <option value="BOTH">Naik atau Turun (Acak)</option>
-                      <option value="UP">Naik / Tambah</option>
-                      <option value="DOWN">Turun / Kurangi</option>
-                      <option value="NONE">Tidak berlaku</option>
+                      <option value="BOTH">
+                        {t('unexpectedEvents.view.actions.dirBoth')}
+                      </option>
+                      <option value="UP">
+                        {t('unexpectedEvents.view.actions.dirUp')}
+                      </option>
+                      <option value="DOWN">
+                        {t('unexpectedEvents.view.actions.dirDown')}
+                      </option>
+                      <option value="NONE">
+                        {t('unexpectedEvents.view.actions.dirNone')}
+                      </option>
                     </select>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Nilai Min
+                        {t('unexpectedEvents.view.actions.minLabel')}
                       </label>
                       <input
                         type="number"
@@ -2942,7 +3112,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     </div>
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Nilai Maks
+                        {t('unexpectedEvents.view.actions.maxLabel')}
                       </label>
                       <input
                         type="number"
@@ -2956,20 +3126,20 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Sekunder Min (opsional)
+                        {t('unexpectedEvents.view.actions.secondaryMinLabel')}
                       </label>
                       <input
                         type="number"
                         inputMode="numeric"
                         value={actSecMin}
                         onChange={(e) => setActSecMin(e.target.value)}
-                        placeholder="Mis. jml laga"
+                        placeholder={t('unexpectedEvents.view.actions.secondaryPlaceholder')}
                         className={`${APP_INPUT_CLS} tabular-nums`}
                       />
                     </div>
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Sekunder Maks (opsional)
+                        {t('unexpectedEvents.view.actions.secondaryMaxLabel')}
                       </label>
                       <input
                         type="number"
@@ -2983,7 +3153,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Tenggat Min (hari)
+                        {t('unexpectedEvents.view.actions.deadlineMinLabel')}
                       </label>
                       <input
                         type="number"
@@ -2995,7 +3165,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     </div>
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Tenggat Maks (hari)
+                        {t('unexpectedEvents.view.actions.deadlineMaxLabel')}
                       </label>
                       <input
                         type="number"
@@ -3008,7 +3178,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Jalur Live Editor / Game
+                      {t('unexpectedEvents.view.actions.hintLabel')}
                     </label>
                     <input
                       type="text"
@@ -3019,7 +3189,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Daftar Opsi (pisah dengan koma — untuk formasi, atribut, atau fasilitas)
+                      {t('unexpectedEvents.view.actions.optionsLabel')}
                     </label>
                     <input
                       type="text"
@@ -3030,7 +3200,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                      Deskripsi
+                      {t('unexpectedEvents.view.actions.descriptionLabel')}
                     </label>
                     <input
                       type="text"
@@ -3047,7 +3217,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         onChange={(e) => setActEnabled(e.target.checked)}
                         className="w-4 h-4 accent-[var(--club-primary)]"
                       />
-                      <span>Aksi aktif</span>
+                      <span>{t('unexpectedEvents.view.actions.activeCheckbox')}</span>
                     </label>
                   </div>
                 </div>
@@ -3069,7 +3239,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                           }`}
                         >
-                          {act.enabled ? 'Aktif' : 'Mati'}
+                          {act.enabled
+                            ? t('unexpectedEvents.view.toggleOn')
+                            : t('unexpectedEvents.view.toggleOff')}
                         </span>
                       </div>
                       <p className="text-[11px] text-[var(--app-text-muted)] break-words">{act.description}</p>
@@ -3078,18 +3250,25 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         <span className="truncate" title={act.liveEditorHint}>{act.liveEditorHint}</span>
                       </p>
                       <div className="text-[10px] text-[var(--app-text-muted)] tabular-nums">
-                        Rentang: {act.minValue.toLocaleString('id-ID')} –{' '}
-                        {act.maxValue.toLocaleString('id-ID')}
-                        {act.secondaryMinValue !== null && act.secondaryMaxValue !== null
-                          ? ` | Sekunder: ${act.secondaryMinValue}–${act.secondaryMaxValue}`
-                          : ''}
+                        {act.secondaryMinValue !== null &&
+                        act.secondaryMaxValue !== null
+                          ? t('unexpectedEvents.view.actions.rangeWithSecondary', {
+                              min: act.minValue.toLocaleString('id-ID'),
+                              max: act.maxValue.toLocaleString('id-ID'),
+                              secMin: act.secondaryMinValue,
+                              secMax: act.secondaryMaxValue,
+                            })
+                          : t('unexpectedEvents.view.actions.range', {
+                              min: act.minValue.toLocaleString('id-ID'),
+                              max: act.maxValue.toLocaleString('id-ID'),
+                            })}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => openEditAction(act)}
                       className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)] cursor-pointer shrink-0"
-                      title="Edit aksi"
+                      title={t('unexpectedEvents.view.actions.editActionTitle')}
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
@@ -3104,12 +3283,13 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
             <div key="TEMPLATES" className="app-page-enter space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <p className="text-xs text-[var(--app-text-muted)] break-words">
-                  Bank templat cerita (mendukung variabel{' '}
+                  {t('unexpectedEvents.view.templates.descPrefix')}{' '}
                   <code className="text-[var(--club-accent-text)]">{'{pemain}'}</code>,{' '}
                   <code className="text-[var(--club-accent-text)]">{'{jumlah}'}</code>,{' '}
                   <code className="text-[var(--club-accent-text)]">{'{tenggat}'}</code>,{' '}
                   <code className="text-[var(--club-accent-text)]">{'{fasilitas}'}</code>,{' '}
-                  <code className="text-[var(--club-accent-text)]">{'{klub_afiliasi}'}</code>).
+                  <code className="text-[var(--club-accent-text)]">{'{klub_afiliasi}'}</code>
+                  {t('unexpectedEvents.view.templates.descSuffix')}
                 </p>
                 <AppButton
                   type="button"
@@ -3119,14 +3299,18 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   className="self-start sm:self-auto"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Templat</span>
+                  <span>{t('unexpectedEvents.view.templates.addButton')}</span>
                 </AppButton>
               </div>
 
               <ResponsiveModal
                 isOpen={tplFormOpen}
                 onClose={() => setTplFormOpen(false)}
-                title={editingTpl ? 'Edit Templat Kejadian' : 'Tambah Templat Kejadian'}
+                title={
+                  editingTpl
+                    ? t('unexpectedEvents.view.templates.editTitle')
+                    : t('unexpectedEvents.view.templates.addTitle')
+                }
                 icon={<Sparkles className="w-5 h-5 text-[var(--club-accent-text)]" />}
                 maxWidthClass="md:max-w-2xl"
                 footer={
@@ -3137,7 +3321,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       onClick={() => setTplFormOpen(false)}
                       className="w-full sm:w-auto"
                     >
-                      Batal
+                      {t('common.cancel')}
                     </AppButton>
                     <AppButton
                       type="button"
@@ -3146,7 +3330,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       onClick={handleSaveTemplate}
                       className="w-full sm:w-auto"
                     >
-                      Simpan Templat
+                      {t('unexpectedEvents.view.templates.saveButton')}
                     </AppButton>
                   </div>
                 }
@@ -3155,7 +3339,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="sm:col-span-2">
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Judul
+                        {t('unexpectedEvents.view.templates.titleLabel')}
                       </label>
                       <input
                         type="text"
@@ -3166,7 +3350,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     </div>
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Kategori
+                        {t('unexpectedEvents.view.templates.categoryLabel')}
                       </label>
                       <select
                         value={tplCategory}
@@ -3177,14 +3361,14 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       >
                         {ALL_CATEGORIES.map((c) => (
                           <option key={c} value={c}>
-                            {UNEXPECTED_CATEGORY_META[c].label}
+                            {t(UNEXPECTED_CATEGORY_META[c].labelKey)}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Keparahan
+                        {t('unexpectedEvents.view.templates.severityLabel')}
                       </label>
                       <select
                         value={tplSeverity}
@@ -3195,14 +3379,14 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       >
                         {ALL_SEVERITIES.map((s) => (
                           <option key={s} value={s}>
-                            {UNEXPECTED_SEVERITY_META[s].label}
+                            {t(UNEXPECTED_SEVERITY_META[s].labelKey)}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Tenggat Min (hari)
+                        {t('unexpectedEvents.view.templates.deadlineMinLabel')}
                       </label>
                       <input
                         type="number"
@@ -3215,7 +3399,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     </div>
                     <div>
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Tenggat Maks (hari)
+                        {t('unexpectedEvents.view.templates.deadlineMaxLabel')}
                       </label>
                       <input
                         type="number"
@@ -3228,7 +3412,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-[var(--app-text-secondary)] font-semibold mb-1">
-                        Cerita Singkat (gunakan {'{pemain}'}, {'{jumlah}'}, {'{tenggat}'}, dll)
+                        {t('unexpectedEvents.view.templates.storyLabel')}
                       </label>
                       <textarea
                         rows={3}
@@ -3243,7 +3427,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   <div className="space-y-2 p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[var(--app-text)]">
-                        Daftar Tugas dari Katalog (1–3 tugas)
+                        {t('unexpectedEvents.view.templates.tasksListTitle')}
                       </span>
                       {tplTasks.length < 3 && (
                         <button
@@ -3268,7 +3452,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           className="text-[var(--club-accent-text)] font-bold flex items-center gap-1 cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          Tambah Tugas
+                          {t('unexpectedEvents.view.templates.addTask')}
                         </button>
                       )}
                     </div>
@@ -3312,9 +3496,15 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           }
                           className={APP_SELECT_CLS}
                         >
-                          <option value="">Arah bawaan aksi</option>
-                          <option value="UP">Naik / Tambah</option>
-                          <option value="DOWN">Turun / Kurangi</option>
+                          <option value="">
+                            {t('unexpectedEvents.view.templates.taskDirectionDefault')}
+                          </option>
+                          <option value="UP">
+                            {t('unexpectedEvents.view.actions.dirUp')}
+                          </option>
+                          <option value="DOWN">
+                            {t('unexpectedEvents.view.actions.dirDown')}
+                          </option>
                         </select>
                         {tplTasks.length > 1 && (
                           <button
@@ -3335,7 +3525,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
                       <div className="font-bold text-rose-600 dark:text-rose-300">
-                        Konsekuensi Jika Dilewatkan
+                        {t('unexpectedEvents.view.templates.missConsequenceTitle')}
                       </div>
                       <select
                         value={tplMissTarget}
@@ -3344,11 +3534,15 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         }
                         className={`w-full ${APP_SELECT_CLS}`}
                       >
-                        <option value="OWNER_TRUST">Meter Kepercayaan Owner</option>
-                        <option value="AFFILIATE_RELATIONSHIP">
-                          Meter Hubungan Klub Afiliasi
+                        <option value="OWNER_TRUST">
+                          {t('unexpectedEvents.view.templates.effectOwnerTrust')}
                         </option>
-                        <option value="NONE">Tidak ada efek meter</option>
+                        <option value="AFFILIATE_RELATIONSHIP">
+                          {t('unexpectedEvents.view.templates.effectAffiliate')}
+                        </option>
+                        <option value="NONE">
+                          {t('unexpectedEvents.view.templates.effectNone')}
+                        </option>
                       </select>
                       <div className="flex items-center gap-2">
                         <input
@@ -3358,7 +3552,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           onChange={(e) => setTplMissMin(e.target.value)}
                           className={`${APP_INPUT_CLS} !w-20 tabular-nums`}
                         />
-                        <span className="text-[var(--app-text-muted)]">s.d.</span>
+                        <span className="text-[var(--app-text-muted)]">
+                          {t('unexpectedEvents.view.templates.rangeTo')}
+                        </span>
                         <input
                           type="number"
                           inputMode="numeric"
@@ -3366,13 +3562,15 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           onChange={(e) => setTplMissMax(e.target.value)}
                           className={`${APP_INPUT_CLS} !w-20 tabular-nums`}
                         />
-                        <span className="text-[var(--app-text-muted)]">poin</span>
+                        <span className="text-[var(--app-text-muted)]">
+                          {t('unexpectedEvents.view.templates.pointsUnit')}
+                        </span>
                       </div>
                     </div>
 
                     <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
                       <div className="font-bold text-[var(--club-accent-text)]">
-                        Efek Jika Diselesaikan (Opsional)
+                        {t('unexpectedEvents.view.templates.completeEffectTitle')}
                       </div>
                       <select
                         value={tplCompTarget}
@@ -3381,10 +3579,14 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         }
                         className={`w-full ${APP_SELECT_CLS}`}
                       >
-                        <option value="NONE">Tidak ada efek tambahan</option>
-                        <option value="OWNER_TRUST">Meter Kepercayaan Owner</option>
+                        <option value="NONE">
+                          {t('unexpectedEvents.view.templates.effectNoneOptional')}
+                        </option>
+                        <option value="OWNER_TRUST">
+                          {t('unexpectedEvents.view.templates.effectOwnerTrust')}
+                        </option>
                         <option value="AFFILIATE_RELATIONSHIP">
-                          Meter Hubungan Klub Afiliasi
+                          {t('unexpectedEvents.view.templates.effectAffiliate')}
                         </option>
                       </select>
                       <div className="flex items-center gap-2">
@@ -3395,7 +3597,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           onChange={(e) => setTplCompMin(e.target.value)}
                           className={`${APP_INPUT_CLS} !w-20 tabular-nums`}
                         />
-                        <span className="text-[var(--app-text-muted)]">s.d.</span>
+                        <span className="text-[var(--app-text-muted)]">
+                          {t('unexpectedEvents.view.templates.rangeTo')}
+                        </span>
                         <input
                           type="number"
                           inputMode="numeric"
@@ -3403,7 +3607,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           onChange={(e) => setTplCompMax(e.target.value)}
                           className={`${APP_INPUT_CLS} !w-20 tabular-nums`}
                         />
-                        <span className="text-[var(--app-text-muted)]">poin</span>
+                        <span className="text-[var(--app-text-muted)]">
+                          {t('unexpectedEvents.view.templates.pointsUnit')}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -3416,7 +3622,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         onChange={(e) => setTplEnabled(e.target.checked)}
                         className="w-4 h-4 accent-[var(--club-primary)]"
                       />
-                      <span>Aktif</span>
+                      <span>{t('unexpectedEvents.view.toggleOn')}</span>
                     </label>
                     <label className="inline-flex items-center gap-2 text-[var(--app-text)] cursor-pointer min-h-[36px]">
                       <input
@@ -3425,7 +3631,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         onChange={(e) => setTplIsPressure(e.target.checked)}
                         className="w-4 h-4 accent-[var(--club-primary)]"
                       />
-                      <span>Kejadian bertekanan</span>
+                      <span>{t('unexpectedEvents.view.templates.pressureCheckbox')}</span>
                     </label>
                     <label className="inline-flex items-center gap-2 text-[var(--app-text)] cursor-pointer min-h-[36px]">
                       <input
@@ -3434,7 +3640,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         onChange={(e) => setTplRequiresAffiliate(e.target.checked)}
                         className="w-4 h-4 accent-[var(--club-primary)]"
                       />
-                      <span>Butuh klub afiliasi aktif</span>
+                      <span>{t('unexpectedEvents.view.templates.requiresAffiliateCheckbox')}</span>
                     </label>
                     <label className="inline-flex items-center gap-2 text-[var(--app-text)] cursor-pointer min-h-[36px]">
                       <input
@@ -3443,7 +3649,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         onChange={(e) => setTplIsInjuryRelated(e.target.checked)}
                         className="w-4 h-4 accent-[var(--club-primary)]"
                       />
-                      <span>Terkait cedera (dipengaruhi Medical Center)</span>
+                      <span>{t('unexpectedEvents.view.templates.injuryRelatedCheckbox')}</span>
                     </label>
                   </div>
                 </div>
@@ -3463,40 +3669,45 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold border ${cMeta.badgeCls}`}
                           >
-                            {cMeta.label}
+                            {t(cMeta.labelKey)}
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold border ${sMeta.badgeCls}`}
                           >
-                            {sMeta.label}
+                            {t(sMeta.labelKey)}
                           </span>
                           <span className="text-xs font-bold text-[var(--app-text)] break-words">{tpl.title}</span>
                           {!tpl.enabled && (
                             <span className="px-1.5 py-0.5 rounded bg-[var(--app-surface)] border border-[var(--app-border)] text-[10px] text-[var(--app-text-muted)]">
-                              Nonaktif
+                              {t('common.inactive')}
                             </span>
                           )}
                         </div>
                         <p className="text-[11px] text-[var(--app-text-muted)] break-words">{tpl.storyTemplate}</p>
                         <div className="text-[10px] text-[var(--app-text-muted)] tabular-nums">
-                          {tpl.tasks.length} tugas · Tenggat {tpl.minDeadlineDays}–
-                          {tpl.maxDeadlineDays} hari
+                          {t('unexpectedEvents.view.templates.meta', {
+                            tasks: tpl.tasks.length,
+                            min: tpl.minDeadlineDays,
+                            max: tpl.maxDeadlineDays,
+                          })}
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <div className="md:hidden">
                           <ResponsiveActionMenu
-                            ariaLabel={`Aksi ${tpl.title}`}
+                            ariaLabel={t('unexpectedEvents.view.templates.actionsAria', {
+                              name: tpl.title,
+                            })}
                             items={[
                               {
                                 id: 'edit',
-                                label: 'Edit Templat',
+                                label: t('unexpectedEvents.view.templates.editAction'),
                                 icon: <Edit2 className="w-3.5 h-3.5" />,
                                 onClick: () => openEditTemplate(tpl),
                               },
                               {
                                 id: 'delete',
-                                label: 'Hapus',
+                                label: t('common.delete'),
                                 icon: <Trash2 className="w-3.5 h-3.5" />,
                                 tone: 'danger',
                                 onClick: () => handleDeleteTemplate(tpl.id),
@@ -3509,7 +3720,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                             type="button"
                             onClick={() => openEditTemplate(tpl)}
                             className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface)] cursor-pointer"
-                            title="Edit"
+                            title={t('unexpectedEvents.view.templates.editAction')}
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -3517,7 +3728,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                             type="button"
                             onClick={() => handleDeleteTemplate(tpl.id)}
                             className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-[var(--app-surface)] cursor-pointer"
-                            title="Hapus"
+                            title={t('common.delete')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -3535,7 +3746,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
             <div key="HISTORY" className="app-page-enter rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] overflow-hidden">
               {sortedHistoryEvents.length === 0 ? (
                 <div className="p-6 text-center text-xs text-[var(--app-text-muted)]">
-                  Belum ada riwayat Kejadian Tak Terduga.
+                  {t('unexpectedEvents.view.history.empty')}
                 </div>
               ) : (
                 <>
@@ -3551,34 +3762,36 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               <span
                                 className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${cMeta.badgeCls}`}
                               >
-                                {cMeta.label}
+                                {t(cMeta.labelKey)}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${sMeta.badgeCls}`}
                               >
-                                {sMeta.label}
+                                {t(sMeta.labelKey)}
                               </span>
                               <StatusBadge
                                 tone={ev.source === 'AI' ? 'violet' : 'neutral'}
                                 icon={ev.source === 'AI' ? <Bot className="w-3 h-3" /> : undefined}
                               >
-                                {ev.source === 'AI' ? 'Ditulis AI' : 'Templat'}
+                                {ev.source === 'AI'
+                                  ? t('eventInbox.events.sourceAiWritten')
+                                  : t('eventInbox.events.sourceTemplate')}
                               </StatusBadge>
                               {ev.isFollowUp && (
                                 <StatusBadge tone="info" icon={<GitBranch className="w-3 h-3" />}>
-                                  Lanjutan
+                                  {t('unexpectedEventPopup.followUp')}
                                 </StatusBadge>
                               )}
                               <span className="text-xs font-bold text-[var(--app-text)] break-words">{ev.title}</span>
                             </div>
                             <span className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                              Terjadi pada{' '}
+                              {t('eventInbox.events.occurredOnPrefix')}{' '}
                               <strong className="text-[var(--app-text)]">
-                                {formatGameDateLabel(ev.gameDate)}
+                                {formatGameDateLabel(ev.gameDate, t)}
                               </strong>{' '}
-                              · Tenggat{' '}
+                              · {t('unexpectedEvents.view.history.deadline')}{' '}
                               <strong className="text-amber-600 dark:text-amber-300">
-                                {formatGameDateLabel(ev.deadlineDate)}
+                                {formatGameDateLabel(ev.deadlineDate, t)}
                               </strong>
                             </span>
                           </div>
@@ -3587,15 +3800,33 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                             <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] text-[var(--app-text)] flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
                               <span className="font-bold text-rose-600 dark:text-rose-300 inline-flex items-center gap-1">
                                 <Stethoscope className="w-3.5 h-3.5" />
-                                {formatUnexpectedInjuryDisplay(ev.injuryDetails)}
+                                {formatInjuryDisplayLabel(ev.injuryDetails, t)}
                               </span>
                               <span>
-                                Asli: <strong>{ev.injuryDetails.originalDurationDays} hr</strong> · Hemat:{' '}
-                                <strong className="text-emerald-600 dark:text-emerald-400">{ev.injuryDetails.daysSaved} hr</strong> · Akhir:{' '}
-                                <strong className="text-emerald-600 dark:text-emerald-300">{ev.injuryDetails.newDurationDays} hr</strong>
+                                {t('unexpectedEvents.view.history.originalLabel')}{' '}
+                                <strong>
+                                  {t('unexpectedEvents.view.daysShort', {
+                                    days: ev.injuryDetails.originalDurationDays,
+                                  })}
+                                </strong>{' '}
+                                · {t('unexpectedEvents.view.history.savedLabel')}{' '}
+                                <strong className="text-emerald-600 dark:text-emerald-400">
+                                  {t('unexpectedEvents.view.daysShort', {
+                                    days: ev.injuryDetails.daysSaved,
+                                  })}
+                                </strong>{' '}
+                                · {t('unexpectedEvents.view.history.finalLabel')}{' '}
+                                <strong className="text-emerald-600 dark:text-emerald-300">
+                                  {t('unexpectedEvents.view.daysShort', {
+                                    days: ev.injuryDetails.newDurationDays,
+                                  })}
+                                </strong>
                               </span>
                               <span>
-                                Kembali: <strong>{formatGameDateLabel(ev.injuryDetails.newReturnDate)}</strong>
+                                {t('unexpectedEvents.view.history.returnLabel')}{' '}
+                                <strong>
+                                  {formatGameDateLabel(ev.injuryDetails.newReturnDate, t)}
+                                </strong>
                               </span>
                             </div>
                           )}
@@ -3603,7 +3834,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                             <p className="text-[11px] text-[var(--app-text-muted)] flex items-start gap-1.5 break-words">
                               <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                               <span>
-                                <strong className="text-[var(--app-text-secondary)]">Mengapa masuk akal:</strong>{' '}
+                                <strong className="text-[var(--app-text-secondary)]">
+                                  {t('unexpectedEventPopup.whyPlausible')}
+                                </strong>{' '}
                                 {ev.plausibilityReason}
                               </span>
                             </p>
@@ -3623,13 +3856,13 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               {isExpanded ? (
                                 <>
                                   <EyeOff className="w-3.5 h-3.5" />
-                                  <span>Sembunyikan detail undian</span>
+                                  <span>{t('eventInbox.events.hideDrawDetails')}</span>
                                   <ChevronUp className="w-3.5 h-3.5" />
                                 </>
                               ) : (
                                 <>
                                   <Dices className="w-3.5 h-3.5" />
-                                  <span>Lihat detail undian</span>
+                                  <span>{t('eventInbox.events.showDrawDetails')}</span>
                                   <ChevronDown className="w-3.5 h-3.5" />
                                 </>
                               )}
@@ -3639,41 +3872,48 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               <div className="mt-2 p-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] text-[11px] text-[var(--app-text-secondary)] space-y-2">
                                 <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
                                   <span>
-                                    Sumber:{' '}
+                                    {t('unexpectedEvents.view.history.source')}{' '}
                                     <strong className="text-[var(--app-text)]">
                                       {ev.source === 'AI'
-                                        ? `Ditulis AI (${ev.drawDetails.aiModelUsed || 'Gemini'})`
-                                        : 'Templat Lokal'}
+                                        ? t('unexpectedEvents.view.history.aiWrittenWithModel', {
+                                            model: ev.drawDetails.aiModelUsed || 'Gemini',
+                                          })
+                                        : t('unexpectedEvents.view.history.templateLocal')}
                                     </strong>
                                   </span>
                                   {ev.drawDetails.sliceStartDate && (
                                     <span>
-                                      Irisan 7 Hari:{' '}
+                                      {t('eventInbox.draw.sliceDays', { days: 7 })}{' '}
                                       <strong className="text-[var(--app-text)]">
-                                        #{ev.drawDetails.sliceIndex || 1} (
-                                        {formatGameDateLabel(ev.drawDetails.sliceStartDate)} –{' '}
-                                        {formatGameDateLabel(
-                                          ev.drawDetails.sliceEndDate ||
-                                            ev.drawDetails.sliceStartDate
-                                        )}
-                                        )
+                                        {t('eventInbox.draw.sliceRange', {
+                                          index: ev.drawDetails.sliceIndex || 1,
+                                          start: formatGameDateLabel(
+                                            ev.drawDetails.sliceStartDate,
+                                            t
+                                          ),
+                                          end: formatGameDateLabel(
+                                            ev.drawDetails.sliceEndDate ||
+                                              ev.drawDetails.sliceStartDate,
+                                            t
+                                          ),
+                                        })}
                                       </strong>
                                     </span>
                                   )}
                                   <span>
-                                    Peluang dasar/bln:{' '}
+                                    {t('eventInbox.draw.baseChanceMonthly')}{' '}
                                     <strong className="text-[var(--app-text)]">
                                       {ev.drawDetails.baseChancePercent}%
                                     </strong>
                                   </span>
                                   <span>
-                                    Peluang efektif:{' '}
+                                    {t('eventInbox.draw.effectiveChanceMonthly')}{' '}
                                     <strong className="text-[var(--club-accent-text)]">
                                       {ev.drawDetails.effectiveChancePercent}%
                                     </strong>
                                   </span>
                                   <span>
-                                    Angka undian:{' '}
+                                    {t('eventInbox.draw.lotteryNumber')}{' '}
                                     <strong className="text-[var(--app-text)]">
                                       {ev.drawDetails.lotteryRoll}
                                     </strong>
@@ -3681,12 +3921,16 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                 </div>
                                 {ev.drawDetails.aiContextSummary && (
                                   <div className="text-[11px] text-violet-600 dark:text-violet-300 break-words">
-                                    Konteks AI: {ev.drawDetails.aiContextSummary}
+                                    {t('unexpectedEvents.view.history.contextAi', {
+                                      text: ev.drawDetails.aiContextSummary,
+                                    })}
                                   </div>
                                 )}
                                 {ev.drawDetails.aiFallbackReason && (
                                   <div className="text-[11px] text-amber-600 dark:text-amber-300 break-words">
-                                    Catatan fallback AI: {ev.drawDetails.aiFallbackReason}
+                                    {t('unexpectedEvents.view.history.aiFallbackNote', {
+                                      text: ev.drawDetails.aiFallbackReason,
+                                    })}
                                   </div>
                                 )}
                               </div>
@@ -3701,7 +3945,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     visibleCount={visibleHistoryCount}
                     step={20}
                     onLoadMore={setVisibleHistoryCount}
-                    itemLabel="riwayat kejadian"
+                    itemLabel={t('unexpectedEvents.view.history.loadMore')}
                   />
                 </>
               )}
@@ -3719,7 +3963,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari tugas, pemain target, atau kejadian..."
+              placeholder={t('unexpectedEvents.view.search.placeholder')}
               className={`${APP_INPUT_CLS} pl-9`}
             />
           </div>
@@ -3735,10 +3979,30 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { id: 'PENDING', label: `Tertunda (${pendingCount})` },
-                    { id: 'COMPLETED', label: `Selesai (${completedCount})` },
-                    { id: 'MISSED', label: `Terlewat (${missedCount})` },
-                    { id: 'ALL', label: `Semua (${tasks.length})` },
+                    {
+                      id: 'PENDING',
+                      label: t('unexpectedEvents.view.search.statusPending', {
+                        count: pendingCount,
+                      }),
+                    },
+                    {
+                      id: 'COMPLETED',
+                      label: t('unexpectedEvents.view.search.statusCompleted', {
+                        count: completedCount,
+                      }),
+                    },
+                    {
+                      id: 'MISSED',
+                      label: t('unexpectedEvents.view.search.statusMissed', {
+                        count: missedCount,
+                      }),
+                    },
+                    {
+                      id: 'ALL',
+                      label: t('unexpectedEvents.view.search.statusAll', {
+                        count: tasks.length,
+                      }),
+                    },
                   ] as { id: TaskFilterStatus; label: string }[]
                 ).map((s) => (
                   <button
@@ -3760,12 +4024,14 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
                 className={APP_SELECT_CLS}
-                aria-label="Filter kategori kejadian"
+                aria-label={t('unexpectedEvents.view.search.categoryFilterAria')}
               >
-                <option value="ALL">Semua kategori</option>
+                <option value="ALL">
+                  {t('unexpectedEvents.view.search.allCategories')}
+                </option>
                 {ALL_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
-                    {UNEXPECTED_CATEGORY_META[cat].label}
+                    {t(UNEXPECTED_CATEGORY_META[cat].labelKey)}
                   </option>
                 ))}
               </select>
@@ -3775,7 +4041,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <TableDensityControl density={density} onChange={setDensity} />
             <ColumnVisibilityControl
-              columns={TASK_COLUMNS}
+              columns={taskColumns}
               isVisible={taskColVis.isVisible}
               onToggle={taskColVis.toggleColumn}
               onReset={taskColVis.resetColumns}
@@ -3789,8 +4055,8 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
       {filteredTasks.length === 0 ? (
         <AppEmptyState
           icon={<ClipboardCheck className="w-6 h-6" />}
-          title="Tidak ada tugas kejadian pada filter ini"
-          description="Saat Tanggal game sekarang maju dan Kejadian Tak Terduga muncul, semua tugas konkretnya akan masuk ke daftar pelacak ini."
+          title={t('unexpectedEvents.view.empty.title')}
+          description={t('unexpectedEvents.view.empty.description')}
         />
       ) : (
         <div className={`${APP_CARD_CLS} overflow-hidden`}>
@@ -3819,10 +4085,10 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                         <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${catMeta.badgeCls}`}>
-                          {catMeta.label}
+                          {t(catMeta.labelKey)}
                         </span>
                         <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${sevMeta.badgeCls}`}>
-                          {sevMeta.label}
+                          {t(sevMeta.labelKey)}
                         </span>
                         <StatusBadge
                           tone={
@@ -3834,16 +4100,18 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           }
                         >
                           {task.status === 'PENDING'
-                            ? 'Tertunda'
+                            ? t('unexpectedEvents.view.task.statusPending')
                             : task.status === 'COMPLETED'
-                            ? 'Selesai'
-                            : 'Terlewat'}
+                            ? t('unexpectedEvents.view.task.statusCompleted')
+                            : t('unexpectedEvents.view.task.statusMissed')}
                         </StatusBadge>
                       </div>
                     </div>
 
                     <ResponsiveActionMenu
-                      ariaLabel={`Aksi tugas ${task.eventTitle}`}
+                      ariaLabel={t('unexpectedEvents.view.task.actionsAria', {
+                        title: task.eventTitle,
+                      })}
                       items={[
                         ...(task.status !== 'MISSED'
                           ? [
@@ -3851,8 +4119,8 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                 id: 'toggle',
                                 label:
                                   task.status === 'COMPLETED'
-                                    ? 'Kembalikan ke tertunda'
-                                    : 'Tandai sudah diterapkan',
+                                    ? t('unexpectedEvents.view.task.restorePending')
+                                    : t('unexpectedEvents.view.task.markApplied'),
                                 icon: <Check className="w-3.5 h-3.5" />,
                                 tone: 'accent' as const,
                                 disabled: saving,
@@ -3862,7 +4130,10 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           : []),
                         {
                           id: 'copy',
-                          label: copiedTaskId === task.id ? 'Tersalin!' : 'Salin tugas',
+                          label:
+                            copiedTaskId === task.id
+                              ? t('unexpectedEvents.view.task.copiedExclaim')
+                              : t('unexpectedEvents.view.task.copyTask'),
                           icon: <Copy className="w-3.5 h-3.5" />,
                           onClick: () => handleCopyTask(task),
                         },
@@ -3871,8 +4142,8 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               {
                                 id: 'draw',
                                 label: isDrawExpanded
-                                  ? 'Sembunyikan detail undian'
-                                  : 'Lihat detail undian',
+                                  ? t('eventInbox.events.hideDrawDetails')
+                                  : t('eventInbox.events.showDrawDetails'),
                                 icon: <Dices className="w-3.5 h-3.5" />,
                                 onClick: () =>
                                   setExpandedDrawIds((prev) => ({
@@ -3896,25 +4167,39 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-1 text-[11px] tabular-nums">
                       <div className="font-bold text-rose-700 dark:text-rose-200 inline-flex items-center gap-1.5">
                         <Stethoscope className="w-3.5 h-3.5 shrink-0" />
-                        <span>{formatUnexpectedInjuryDisplay(inj)}</span>
+                        <span>{formatInjuryDisplayLabel(inj, t)}</span>
                       </div>
                       <div className="text-[var(--app-text-secondary)]">
-                        Asli {inj.originalDurationDays} hr · Hemat {inj.daysSaved} hr · Akhir{' '}
-                        <strong className="text-[var(--club-accent-text)]">{inj.newDurationDays} hr</strong> (kembali{' '}
-                        {formatGameDateLabel(inj.newReturnDate)})
+                        {t('unexpectedEvents.view.task.injurySummary', {
+                          original: inj.originalDurationDays,
+                          saved: inj.daysSaved,
+                          final: inj.newDurationDays,
+                          date: formatGameDateLabel(inj.newReturnDate, t),
+                        })}
                       </div>
                     </div>
                   )}
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--app-text-muted)] tabular-nums">
                     <span>
-                      Terjadi: <strong className="text-[var(--app-text)]">{formatGameDateLabel(task.createdGameDate)}</strong>
+                      {t('unexpectedEvents.view.task.occurred')}{' '}
+                      <strong className="text-[var(--app-text)]">
+                        {formatGameDateLabel(task.createdGameDate, t)}
+                      </strong>
                     </span>
                     <span>
-                      Tenggat: <strong className="text-[var(--app-text)]">{formatGameDateLabel(task.deadlineDate)}</strong>
+                      {t('unexpectedEvents.view.task.deadline')}{' '}
+                      <strong className="text-[var(--app-text)]">
+                        {formatGameDateLabel(task.deadlineDate, t)}
+                      </strong>
                       {task.status === 'PENDING' && daysLeft !== null && (
                         <span className={daysLeft <= 5 ? ' text-amber-600 dark:text-amber-300 font-bold' : ''}>
-                          {' '}({daysLeft >= 0 ? `sisa ${daysLeft} hr` : 'lewat'})
+                          {' '}
+                          (
+                          {daysLeft >= 0
+                            ? t('unexpectedEvents.view.task.daysLeft', { days: daysLeft })
+                            : t('unexpectedEvents.view.task.overdueShort')}
+                          )
                         </span>
                       )}
                     </span>
@@ -3935,7 +4220,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
 
                   {task.status === 'MISSED' && task.consequenceSummary && (
                     <div className="text-[11px] text-rose-600 dark:text-rose-300 break-words">
-                      Konsekuensi: {task.consequenceSummary}
+                      {t('unexpectedEvents.view.task.consequence', {
+                        text: task.consequenceSummary,
+                      })}
                     </div>
                   )}
 
@@ -3943,23 +4230,34 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                     <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px] text-[var(--app-text-secondary)] space-y-1.5 tabular-nums">
                       <div className="flex flex-wrap gap-x-3 gap-y-1">
                         <span>
-                          Sumber:{' '}
+                          {t('unexpectedEvents.view.history.source')}{' '}
                           <strong className="text-[var(--app-text)]">
                             {parentEv.source === 'AI'
-                              ? `Ditulis AI (${parentEv.drawDetails.aiModelUsed || 'Gemini'})`
-                              : 'Templat Lokal'}
+                              ? t('unexpectedEvents.view.history.aiWrittenWithModel', {
+                                  model: parentEv.drawDetails.aiModelUsed || 'Gemini',
+                                })
+                              : t('unexpectedEvents.view.history.templateLocal')}
                           </strong>
                         </span>
                         <span>
-                          Efektif: <strong className="text-[var(--club-accent-text)]">{parentEv.drawDetails.effectiveChancePercent}%</strong>
+                          {t('unexpectedEvents.view.task.effective')}{' '}
+                          <strong className="text-[var(--club-accent-text)]">
+                            {parentEv.drawDetails.effectiveChancePercent}%
+                          </strong>
                         </span>
                         <span>
-                          Undian: <strong className="text-[var(--app-text)]">{parentEv.drawDetails.lotteryRoll}</strong>
+                          {t('unexpectedEvents.view.task.draw')}{' '}
+                          <strong className="text-[var(--app-text)]">
+                            {parentEv.drawDetails.lotteryRoll}
+                          </strong>
                         </span>
                       </div>
                       {parentEv.plausibilityReason && (
                         <div className="break-words">
-                          <strong className="text-[var(--app-text)]">Alasan:</strong> {parentEv.plausibilityReason}
+                          <strong className="text-[var(--app-text)]">
+                            {t('unexpectedEvents.view.task.reason')}
+                          </strong>{' '}
+                          {parentEv.plausibilityReason}
                         </div>
                       )}
                     </div>
@@ -3974,12 +4272,30 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--app-border)] bg-[var(--app-surface-2)] text-[11px] uppercase tracking-wider text-[var(--app-text-muted)]">
-                  <th className="py-3 px-4">Tugas &amp; Kejadian</th>
-                  {taskColVis.isVisible('category') && <th className="py-3 px-3">Kategori</th>}
-                  {taskColVis.isVisible('severity') && <th className="py-3 px-3">Keparahan</th>}
-                  {taskColVis.isVisible('status') && <th className="py-3 px-3">Status</th>}
-                  {taskColVis.isVisible('deadline') && <th className="py-3 px-3">Terjadi &amp; Tenggat</th>}
-                  <th className="py-3 px-4 text-right">Aksi</th>
+                  <th className="py-3 px-4">
+                    {t('unexpectedEvents.view.columns.task')}
+                  </th>
+                  {taskColVis.isVisible('category') && (
+                    <th className="py-3 px-3">
+                      {t('unexpectedEvents.view.columns.category')}
+                    </th>
+                  )}
+                  {taskColVis.isVisible('severity') && (
+                    <th className="py-3 px-3">
+                      {t('unexpectedEvents.view.columns.severity')}
+                    </th>
+                  )}
+                  {taskColVis.isVisible('status') && (
+                    <th className="py-3 px-3">{t('unexpectedEvents.view.columns.status')}</th>
+                  )}
+                  {taskColVis.isVisible('deadline') && (
+                    <th className="py-3 px-3">
+                      {t('unexpectedEvents.view.columns.deadline')}
+                    </th>
+                  )}
+                  <th className="py-3 px-4 text-right">
+                    {t('unexpectedEvents.view.columns.actions')}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--app-border)]">
@@ -4007,12 +4323,14 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                                 tone={parentEv.source === 'AI' ? 'violet' : 'neutral'}
                                 icon={parentEv.source === 'AI' ? <Bot className="w-3 h-3" /> : undefined}
                               >
-                                {parentEv.source === 'AI' ? 'Ditulis AI' : 'Templat'}
+                                {parentEv.source === 'AI'
+                                  ? t('eventInbox.events.sourceAiWritten')
+                                  : t('eventInbox.events.sourceTemplate')}
                               </StatusBadge>
                             )}
                             {parentEv?.isFollowUp && (
                               <StatusBadge tone="info" icon={<GitBranch className="w-3 h-3" />}>
-                                Lanjutan
+                                {t('unexpectedEventPopup.followUp')}
                               </StatusBadge>
                             )}
                           </div>
@@ -4032,17 +4350,46 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-bold text-rose-700 dark:text-rose-200 inline-flex items-center gap-1.5">
                                   <Stethoscope className="w-3.5 h-3.5" />
-                                  {formatUnexpectedInjuryDisplay(inj)}
+                                  {formatInjuryDisplayLabel(inj, t)}
                                 </span>
                                 <span className="text-[10px] px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-200 font-semibold">
-                                  {UNEXPECTED_INJURY_CAUSE_LABELS[inj.cause] || inj.cause} · {inj.injuryTypeName}
+                                  {inj.cause && UNEXPECTED_INJURY_CAUSE_KEYS[inj.cause]
+                                    ? t(UNEXPECTED_INJURY_CAUSE_KEYS[inj.cause])
+                                    : inj.cause}{' '}
+                                  · {inj.injuryTypeName}
                                 </span>
                               </div>
                               <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[var(--app-text-secondary)]">
-                                <span>Asli: <strong className="text-[var(--app-text)]">{inj.originalDurationDays} hr</strong></span>
-                                <span>Hemat: <strong className="text-emerald-600 dark:text-emerald-400">{inj.daysSaved} hr</strong></span>
-                                <span>Akhir: <strong className="text-[var(--club-accent-text)]">{inj.newDurationDays} hr</strong></span>
-                                <span>Kembali: <strong className="text-[var(--app-text)]">{formatGameDateLabel(inj.newReturnDate)}</strong></span>
+                                <span>
+                                  {t('unexpectedEvents.view.history.originalLabel')}{' '}
+                                  <strong className="text-[var(--app-text)]">
+                                    {t('unexpectedEvents.view.daysShort', {
+                                      days: inj.originalDurationDays,
+                                    })}
+                                  </strong>
+                                </span>
+                                <span>
+                                  {t('unexpectedEvents.view.history.savedLabel')}{' '}
+                                  <strong className="text-emerald-600 dark:text-emerald-400">
+                                    {t('unexpectedEvents.view.daysShort', {
+                                      days: inj.daysSaved,
+                                    })}
+                                  </strong>
+                                </span>
+                                <span>
+                                  {t('unexpectedEvents.view.history.finalLabel')}{' '}
+                                  <strong className="text-[var(--club-accent-text)]">
+                                    {t('unexpectedEvents.view.daysShort', {
+                                      days: inj.newDurationDays,
+                                    })}
+                                  </strong>
+                                </span>
+                                <span>
+                                  {t('unexpectedEvents.view.history.returnLabel')}{' '}
+                                  <strong className="text-[var(--app-text)]">
+                                    {formatGameDateLabel(inj.newReturnDate, t)}
+                                  </strong>
+                                </span>
                               </div>
                             </div>
                           )}
@@ -4065,14 +4412,22 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           {task.status === 'MISSED' && task.consequenceSummary && (
                             <div className="text-[11px] text-rose-600 dark:text-rose-300 flex items-center gap-1.5 break-words">
                               <History className="w-3.5 h-3.5 shrink-0" />
-                              <span>Konsekuensi: {task.consequenceSummary}</span>
+                              <span>
+                                {t('unexpectedEvents.view.task.consequence', {
+                                  text: task.consequenceSummary,
+                                })}
+                              </span>
                             </div>
                           )}
 
                           {parentEv?.completeEffectText && task.status !== 'MISSED' && (
                             <div className="text-[11px] text-[var(--club-accent-text)] flex items-center gap-1.5 break-words">
                               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                              <span>Jika selesai: {parentEv.completeEffectText}</span>
+                              <span>
+                                {t('unexpectedEvents.view.task.ifCompleted', {
+                                  text: parentEv.completeEffectText,
+                                })}
+                              </span>
                             </div>
                           )}
 
@@ -4090,13 +4445,13 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               {isDrawExpanded ? (
                                 <>
                                   <EyeOff className="w-3.5 h-3.5" />
-                                  <span>Sembunyikan detail undian</span>
+                                  <span>{t('eventInbox.events.hideDrawDetails')}</span>
                                   <ChevronUp className="w-3.5 h-3.5" />
                                 </>
                               ) : (
                                 <>
                                   <Dices className="w-3.5 h-3.5" />
-                                  <span>Lihat detail undian</span>
+                                  <span>{t('eventInbox.events.showDrawDetails')}</span>
                                   <ChevronDown className="w-3.5 h-3.5" />
                                 </>
                               )}
@@ -4107,7 +4462,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         {taskColVis.isVisible('category') && (
                           <td className={`${rowPad} align-top whitespace-nowrap`}>
                             <span className={`inline-block px-2 py-0.5 rounded-lg text-[10px] font-bold border ${catMeta.badgeCls}`}>
-                              {catMeta.label}
+                              {t(catMeta.labelKey)}
                             </span>
                           </td>
                         )}
@@ -4115,7 +4470,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                         {taskColVis.isVisible('severity') && (
                           <td className={`${rowPad} align-top whitespace-nowrap`}>
                             <span className={`inline-block px-2 py-0.5 rounded-lg text-[10px] font-bold border ${sevMeta.badgeCls}`}>
-                              {sevMeta.label}
+                              {t(sevMeta.labelKey)}
                             </span>
                           </td>
                         )}
@@ -4132,10 +4487,10 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               }
                             >
                               {task.status === 'PENDING'
-                                ? 'Tertunda'
+                                ? t('unexpectedEvents.view.task.statusPending')
                                 : task.status === 'COMPLETED'
-                                ? 'Selesai'
-                                : 'Terlewat'}
+                                ? t('unexpectedEvents.view.task.statusCompleted')
+                                : t('unexpectedEvents.view.task.statusMissed')}
                             </StatusBadge>
                           </td>
                         )}
@@ -4144,14 +4499,19 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                           <td className={`${rowPad} align-top whitespace-nowrap tabular-nums space-y-1`}>
                             <div className="flex items-center gap-1 text-[var(--app-text-muted)]">
                               <Calendar className="w-3.5 h-3.5 shrink-0" />
-                              <span>{formatGameDateLabel(task.createdGameDate)}</span>
+                              <span>{formatGameDateLabel(task.createdGameDate, t)}</span>
                             </div>
                             <div className="font-semibold text-[var(--app-text)]">
-                              Tenggat: {formatGameDateLabel(task.deadlineDate)}
+                              {t('unexpectedEvents.view.task.deadline')}{' '}
+                              {formatGameDateLabel(task.deadlineDate, t)}
                             </div>
                             {task.status === 'PENDING' && daysLeft !== null && (
                               <div className={daysLeft <= 5 ? 'text-amber-600 dark:text-amber-300 font-bold' : 'text-[var(--app-text-muted)]'}>
-                                {daysLeft >= 0 ? `Sisa ${daysLeft} hari` : 'Lewat tenggat'}
+                                {daysLeft >= 0
+                                  ? t('unexpectedEvents.view.task.remainingDays', {
+                                      days: daysLeft,
+                                    })
+                                  : t('unexpectedEvents.view.task.pastDeadline')}
                               </div>
                             )}
                           </td>
@@ -4169,7 +4529,9 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               >
                                 <Check className="w-3.5 h-3.5" />
                                 <span>
-                                  {task.status === 'COMPLETED' ? 'Selesai' : 'Terapkan'}
+                                  {task.status === 'COMPLETED'
+                                    ? t('unexpectedEvents.view.task.statusCompleted')
+                                    : t('unexpectedEvents.view.task.apply')}
                                 </span>
                               </AppButton>
                             )}
@@ -4182,12 +4544,12 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                               {copiedTaskId === task.id ? (
                                 <>
                                   <Check className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                                  <span>Tersalin</span>
+                                  <span>{t('unexpectedEvents.view.task.copied')}</span>
                                 </>
                               ) : (
                                 <>
                                   <Copy className="w-3.5 h-3.5" />
-                                  <span>Salin</span>
+                                  <span>{t('unexpectedEvents.view.task.copy')}</span>
                                 </>
                               )}
                             </AppButton>
@@ -4201,53 +4563,73 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
                             <div className="p-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] text-[11px] text-[var(--app-text-secondary)] space-y-2">
                               <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
                                 <span>
-                                  Sumber:{' '}
+                                  {t('unexpectedEvents.view.history.source')}{' '}
                                   <strong className="text-[var(--app-text)]">
                                     {parentEv.source === 'AI'
-                                      ? `Ditulis AI (${parentEv.drawDetails.aiModelUsed || 'Gemini'})`
-                                      : 'Templat Lokal'}
+                                      ? t('unexpectedEvents.view.history.aiWrittenWithModel', {
+                                          model: parentEv.drawDetails.aiModelUsed || 'Gemini',
+                                        })
+                                      : t('unexpectedEvents.view.history.templateLocal')}
                                   </strong>
                                 </span>
                                 {parentEv.drawDetails.sliceStartDate ? (
                                   <span>
-                                    Irisan 7 Hari:{' '}
+                                    {t('eventInbox.draw.sliceDays', { days: 7 })}{' '}
                                     <strong className="text-[var(--app-text)]">
-                                      #{parentEv.drawDetails.sliceIndex || 1} (
-                                      {formatGameDateLabel(parentEv.drawDetails.sliceStartDate)} –{' '}
-                                      {formatGameDateLabel(
-                                        parentEv.drawDetails.sliceEndDate ||
-                                          parentEv.drawDetails.sliceStartDate
-                                      )}
-                                      )
+                                      {t('eventInbox.draw.sliceRange', {
+                                        index: parentEv.drawDetails.sliceIndex || 1,
+                                        start: formatGameDateLabel(
+                                          parentEv.drawDetails.sliceStartDate,
+                                          t
+                                        ),
+                                        end: formatGameDateLabel(
+                                          parentEv.drawDetails.sliceEndDate ||
+                                            parentEv.drawDetails.sliceStartDate,
+                                          t
+                                        ),
+                                      })}
                                     </strong>
                                   </span>
                                 ) : (
                                   <span>
-                                    Bulan:{' '}
+                                    {t('unexpectedEvents.view.task.month')}{' '}
                                     <strong className="text-[var(--app-text)]">
                                       {parentEv.drawDetails.monthKey}
                                     </strong>
                                   </span>
                                 )}
                                 <span>
-                                  Dasar/bln: <strong className="text-[var(--app-text)]">{parentEv.drawDetails.baseChancePercent}%</strong>
+                                  {t('unexpectedEvents.view.task.basePerMonth')}{' '}
+                                  <strong className="text-[var(--app-text)]">
+                                    {parentEv.drawDetails.baseChancePercent}%
+                                  </strong>
                                 </span>
                                 <span>
-                                  Efektif: <strong className="text-[var(--club-accent-text)]">{parentEv.drawDetails.effectiveChancePercent}%</strong>
+                                  {t('unexpectedEvents.view.task.effective')}{' '}
+                                  <strong className="text-[var(--club-accent-text)]">
+                                    {parentEv.drawDetails.effectiveChancePercent}%
+                                  </strong>
                                 </span>
                                 <span>
-                                  Undian: <strong className="text-[var(--app-text)]">{parentEv.drawDetails.lotteryRoll}</strong>
+                                  {t('unexpectedEvents.view.task.draw')}{' '}
+                                  <strong className="text-[var(--app-text)]">
+                                    {parentEv.drawDetails.lotteryRoll}
+                                  </strong>
                                 </span>
                               </div>
                               {parentEv.plausibilityReason && (
                                 <div className="break-words">
-                                  <strong className="text-[var(--app-text)]">Mengapa masuk akal:</strong>{' '}
+                                  <strong className="text-[var(--app-text)]">
+                                    {t('unexpectedEventPopup.whyPlausible')}
+                                  </strong>{' '}
                                   {parentEv.plausibilityReason}
                                 </div>
                               )}
                               {parentEv.drawDetails.aiContextSummary && (
                                 <div className="text-violet-600 dark:text-violet-300 break-words">
-                                  Konteks AI: {parentEv.drawDetails.aiContextSummary}
+                                  {t('unexpectedEvents.view.history.contextAi', {
+                                    text: parentEv.drawDetails.aiContextSummary,
+                                  })}
                                 </div>
                               )}
                             </div>
@@ -4266,7 +4648,7 @@ export const UnexpectedEventsView: React.FC<UnexpectedEventsViewProps> = ({
             visibleCount={visibleTaskCount}
             step={20}
             onLoadMore={setVisibleTaskCount}
-            itemLabel="tugas kejadian"
+            itemLabel={t('unexpectedEvents.view.task.loadMore')}
           />
         </div>
       )}
