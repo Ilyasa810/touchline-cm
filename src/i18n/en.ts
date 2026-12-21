@@ -1219,6 +1219,7 @@ export const en = {
       addDayManual: 'Add Day Manually',
       matchCount: '{count} Matches',
       pointsEarned: '+{points} Points',
+      pointsShort: '+{points}Pts',
       addOpponent: 'Add Opponent',
       editDayName: 'Edit day name',
       deleteDayTitle: 'Day "{day}" along with all its opponents and matches',
@@ -1460,6 +1461,7 @@ export const en = {
       goalsInactiveHint: 'Goal points are only counted for forwards',
       assistsActiveHint: 'Assist points apply to midfielders',
       assistsInactiveHint: 'Assist points are only counted for midfielders',
+      pointsShort: '+{points} Pts',
     },
     deleteModal: {
       title: 'Confirm Deletion',

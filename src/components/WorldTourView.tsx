@@ -3117,7 +3117,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                                         </span>
                                       )}
                                       <span className="text-[11px] text-[var(--club-accent-text)] font-mono font-bold shrink-0">
-                                        +{recordedMatch.teamPointsEarned}P
+                                        {t('worldTour.schedule.pointsShort', { points: recordedMatch.teamPointsEarned })}
                                       </span>
                                     </div>
                                   ) : (
@@ -3276,7 +3276,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                               isOpen: true,
                               type: 'MATCH',
                               id: m.id,
-                              title: `Laga vs "${m.opponentClub}"`,
+                              title: t('worldTour.matches.deleteMatchTitle', { opponent: m.opponentClub }),
                             })
                           }
                           className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
@@ -4377,7 +4377,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                             )}
                           </div>
                           <span className="font-mono font-bold text-xs text-[var(--club-accent-text)] shrink-0">
-                            +{stat.performancePoints.toFixed(1)} P
+                            {t('worldTour.matchModal.pointsShort', { points: stat.performancePoints.toFixed(1) })}
                           </span>
                         </div>
 
@@ -4448,7 +4448,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                               onChange={(e) => handleUpdatePlayerStat(stat.playerId, 'motm', e.target.checked)}
                               className="w-4 h-4 rounded accent-amber-500 cursor-pointer"
                             />
-                            <span>MOTM</span>
+                            <span>{t('worldTour.columns.motm')}</span>
                           </label>
                         </div>
                       </div>
@@ -5170,7 +5170,7 @@ export const WorldTourView: React.FC<WorldTourViewProps> = ({ currentSave, onNav
                     size="sm"
                     onClick={handleCancelAiOpponents}
                   >
-                    Batalkan
+                    {t('common.cancel')}
                   </AppButton>
                 </div>
               )}

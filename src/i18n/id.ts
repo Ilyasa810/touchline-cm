@@ -1219,6 +1219,7 @@ export const id = {
       addDayManual: 'Tambah Hari Manual',
       matchCount: '{count} Laga',
       pointsEarned: '+{points} Poin',
+      pointsShort: '+{points}P',
       addOpponent: 'Tambah Lawan',
       editDayName: 'Edit nama hari',
       deleteDayTitle: 'Hari "{day}" beserta seluruh lawan dan laganya',
@@ -1460,6 +1461,7 @@ export const id = {
       goalsInactiveHint: 'Poin gol hanya dihitung untuk penyerang',
       assistsActiveHint: 'Poin assist berlaku untuk gelandang',
       assistsInactiveHint: 'Poin assist hanya dihitung untuk gelandang',
+      pointsShort: '+{points} P',
     },
     deleteModal: {
       title: 'Konfirmasi Penghapusan',
