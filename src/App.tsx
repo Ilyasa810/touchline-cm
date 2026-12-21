@@ -813,6 +813,7 @@ const MainApp: React.FC = () => {
             players,
             previousGameDate: prevDate,
             newGameDate: cleanNewDate,
+            t,
           });
           setEventInboxData(res.inboxData);
           if (res.unexpectedData) {

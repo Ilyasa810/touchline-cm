@@ -696,24 +696,30 @@ function pickRandomSubset<T>(arr: T[], count: number): T[] {
 
 function buildDefaultRightValue(
   item: AffiliateCatalogClauseItem,
-  levelConfig: AffiliateLevelConfig
+  levelConfig: AffiliateLevelConfig,
+  t?: AffiliateTranslator
 ): string {
   if (item.id === 'right_purchase_discount') {
     return `${levelConfig.discountPercent}%`;
   }
   if (item.id === 'right_free_loan') {
-    return `Maks. ${levelConfig.loanQuotaPerSeason} pemain/musim`;
+    return t
+      ? t('affiliate.rights.freeLoan', { value: levelConfig.loanQuotaPerSeason })
+      : `Maks. ${levelConfig.loanQuotaPerSeason} pemain/musim`;
   }
   if (item.id === 'right_scouting_quota') {
     return `${Math.max(1, levelConfig.scoutingAllowance)} slot`;
   }
   if (item.id === 'right_first_refusal') {
-    return 'Aktif';
+    return t ? t('common.active') : 'Aktif';
   }
   return 'Sesuai kesepakatan';
 }
 
-function buildDefaultObligationValue(item: AffiliateCatalogClauseItem): string {
+function buildDefaultObligationValue(
+  item: AffiliateCatalogClauseItem,
+  t?: AffiliateTranslator
+): string {
   if (item.id === 'obl_min_loan_quota') {
     return `${randomInt(1, 2)}`;
   }
@@ -730,7 +736,7 @@ function buildDefaultObligationValue(item: AffiliateCatalogClauseItem): string {
     return `${randomInt(1, 3) * 5}%`;
   }
   if (item.id === 'obl_buyback') {
-    return 'Klausul aktif';
+    return t ? t('affiliate.obligations.activeClause') : 'Klausul aktif';
   }
   if (item.id === 'obl_salary_contrib') {
     return `${randomInt(3, 7) * 10}%`;
@@ -746,6 +752,7 @@ export function generateRandomAffiliateOffers(params: {
   currentSaveClubName: string;
   activeSeasonYear: string;
   offerCount?: number;
+  t?: AffiliateTranslator;
 }): RandomOfferDraft[] {
   const {
     settings,
@@ -754,6 +761,7 @@ export function generateRandomAffiliateOffers(params: {
     existingAffiliates,
     currentSaveClubName,
     activeSeasonYear,
+    t,
   } = params;
 
   const excludedNames = new Set<string>();
@@ -854,7 +862,7 @@ export function generateRandomAffiliateOffers(params: {
       id: `off_r_${Date.now()}_${i}_${rIdx}`,
       catalogId: r.id,
       name: r.name,
-      value: buildDefaultRightValue(r, levelCfg),
+      value: buildDefaultRightValue(r, levelCfg, t),
       notes: '',
     }));
 
@@ -865,7 +873,7 @@ export function generateRandomAffiliateOffers(params: {
       id: `off_o_${Date.now()}_${i}_${oIdx}`,
       catalogId: o.id,
       name: o.name,
-      value: buildDefaultObligationValue(o),
+      value: buildDefaultObligationValue(o, t),
       notes: '',
     }));
 

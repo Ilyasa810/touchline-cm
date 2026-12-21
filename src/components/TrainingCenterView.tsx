@@ -936,6 +936,7 @@ export const TrainingCenterView: React.FC<TrainingCenterViewProps> = ({
           players,
           previousGameDate: prevDate,
           newGameDate: cleanNewDate,
+          t,
         });
         onEventInboxUpdated?.(
           res.unreadCount,

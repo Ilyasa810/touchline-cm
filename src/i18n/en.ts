@@ -2394,10 +2394,12 @@ export const en = {
     rights: {
       title: 'Partnership Rights ({count})',
       empty: 'No special rights recorded.',
+      freeLoan: 'Max. {value} players/season',
     },
     obligations: {
       title: 'Obligations & Clauses ({count})',
       empty: 'No special obligations recorded.',
+      activeClause: 'Active clause',
     },
     legacyTable: {
       title: 'Migrated Season Table History ({count} seasons)',

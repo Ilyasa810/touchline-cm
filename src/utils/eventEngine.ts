@@ -49,6 +49,7 @@ import {
   generateRandomAffiliateOffers,
   getEffectiveMinRelationship,
   resolveAffiliateStatus,
+  AffiliateTranslator,
 } from './affiliateClubs';
 import { formatGameDateLabel } from './medicalCenter';
 import {
@@ -1015,6 +1016,7 @@ export interface RunEventEngineParams {
   players: Player[];
   previousGameDate: string;
   newGameDate: string;
+  t?: AffiliateTranslator;
 }
 
 export interface RunEventEngineResult {
@@ -1073,6 +1075,7 @@ export async function runEventEngineForDateAdvance(
     players,
     previousGameDate,
     newGameDate,
+    t,
   } = params;
 
   const existingInbox = await getEventInbox(saveId);
@@ -1998,6 +2001,7 @@ export async function runEventEngineForDateAdvance(
         currentSaveClubName: currentSave.club,
         activeSeasonYear: currentSeason.seasonYear,
         offerCount: 1,
+        t,
       });
       if (offers.length === 0) continue;
 

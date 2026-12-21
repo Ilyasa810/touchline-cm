@@ -2394,10 +2394,12 @@ export const id = {
     rights: {
       title: 'Hak Kemitraan ({count})',
       empty: 'Tidak ada hak khusus tercatat.',
+      freeLoan: 'Maks. {value} pemain/musim',
     },
     obligations: {
       title: 'Kewajiban & Klausul ({count})',
       empty: 'Tidak ada kewajiban khusus tercatat.',
+      activeClause: 'Klausul aktif',
     },
     legacyTable: {
       title: 'Riwayat Tabel Season Migrasi ({count} musim)',

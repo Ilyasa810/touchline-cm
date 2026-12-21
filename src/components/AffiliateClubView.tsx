@@ -1193,6 +1193,7 @@ export const AffiliateClubView: React.FC<AffiliateClubViewProps> = ({
       existingAffiliates: affiliates,
       currentSaveClubName: currentSave.club,
       activeSeasonYear: currentSeason.seasonYear,
+      t,
     });
     setOffers(generated);
     setOfferManualClubInputs({});
