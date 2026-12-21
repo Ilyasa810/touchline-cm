@@ -27,12 +27,17 @@ export function getContrastTextColor(hex: string): string {
   return L > 0.42 ? '#0f172a' : '#ffffff';
 }
 
-export async function processLogoFile(file: File): Promise<string> {
+export async function processLogoFile(
+  file: File,
+  t?: (key: string, params?: Record<string, string | number>) => string
+): Promise<string> {
   if (!ALLOWED_MIME_TYPES.has(file.type)) {
-    throw new Error('Format file harus PNG, JPG, SVG, atau WebP.');
+    throw new Error(
+      t ? t('logo.errors.format') : 'Format file harus PNG, JPG, SVG, atau WebP.'
+    );
   }
   if (file.size > MAX_INPUT_BYTES) {
-    throw new Error('Ukuran file maksimal 2 MB.');
+    throw new Error(t ? t('logo.errors.size') : 'Ukuran file maksimal 2 MB.');
   }
 
   const objectUrl = URL.createObjectURL(file);
@@ -40,7 +45,7 @@ export async function processLogoFile(file: File): Promise<string> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Gagal membaca gambar logo.'));
+      el.onerror = () => reject(new Error(t ? t('logo.errors.read') : 'Gagal membaca gambar logo.'));
       el.src = objectUrl;
     });
 
@@ -54,7 +59,7 @@ export async function processLogoFile(file: File): Promise<string> {
     canvas.width = targetW;
     canvas.height = targetH;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas tidak didukung di browser ini.');
+    if (!ctx) throw new Error(t ? t('logo.errors.canvas') : 'Canvas tidak didukung di browser ini.');
 
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
@@ -66,7 +71,11 @@ export async function processLogoFile(file: File): Promise<string> {
       dataUrl = canvas.toDataURL('image/webp', 0.65);
     }
     if (dataUrl.length > MAX_OUTPUT_BYTES * 1.37) {
-      throw new Error('Hasil kompresi logo masih melebihi 60 KB. Gunakan gambar yang lebih sederhana.');
+      throw new Error(
+        t
+          ? t('logo.errors.tooLarge')
+          : 'Hasil kompresi logo masih melebihi 60 KB. Gunakan gambar yang lebih sederhana.'
+      );
     }
     return dataUrl;
   } finally {
@@ -75,12 +84,14 @@ export async function processLogoFile(file: File): Promise<string> {
 }
 
 export async function extractDominantColorsFromLogo(
-  dataUrl: string
+  dataUrl: string,
+  t?: (key: string, params?: Record<string, string | number>) => string
 ): Promise<{ primary: string; secondary: string }> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
     el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error('Gagal memuat logo untuk ekstraksi warna.'));
+    el.onerror = () =>
+      reject(new Error(t ? t('logo.errors.colorLoad') : 'Gagal memuat logo untuk ekstraksi warna.'));
     el.src = dataUrl;
   });
 

@@ -5259,6 +5259,23 @@ export const id = {
       defaultPeriod: 'Periode bawaan: {start} s.d. Akhir Musim {season}',
     },
   },
+  age: {
+    errors: {
+      invalidFormat: 'Format tanggal lahir "{value}" tidak valid (gunakan YYYY-MM-DD atau DD/MM/YYYY).',
+      invalidCalendar: 'Tanggal lahir "{value}" tidak valid di kalender.',
+      future: 'Tanggal lahir "{value}" tidak boleh di masa depan.',
+    },
+  },
+  logo: {
+    errors: {
+      format: 'Format file harus PNG, JPG, SVG, atau WebP.',
+      size: 'Ukuran file maksimal 2 MB.',
+      read: 'Gagal membaca gambar logo.',
+      canvas: 'Canvas tidak didukung di browser ini.',
+      tooLarge: 'Hasil kompresi logo masih melebihi 60 KB. Gunakan gambar yang lebih sederhana.',
+      colorLoad: 'Gagal memuat logo untuk ekstraksi warna.',
+    },
+  },
 } as const;
 
 export type I18nDict = typeof id;

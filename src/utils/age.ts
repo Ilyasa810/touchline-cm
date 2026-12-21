@@ -69,7 +69,10 @@ export function isValidIsoDate(dateStr: string): boolean {
  * Mengurai input tanggal lahir berformat YYYY-MM-DD atau DD/MM/YYYY.
  * Memvalidasi kebenaran kalender serta memastikan tidak di masa depan.
  */
-export function parseBirthDateInput(raw: string): {
+export function parseBirthDateInput(
+  raw: string,
+  t?: (key: string, params?: Record<string, string | number>) => string
+): {
   isoDate: string | null;
   error: string | null;
 } {
@@ -96,14 +99,18 @@ export function parseBirthDateInput(raw: string): {
   } else {
     return {
       isoDate: null,
-      error: `Format tanggal lahir "${trimmed}" tidak valid (gunakan YYYY-MM-DD atau DD/MM/YYYY).`,
+      error: t
+        ? t('age.errors.invalidFormat', { value: trimmed })
+        : `Format tanggal lahir "${trimmed}" tidak valid (gunakan YYYY-MM-DD atau DD/MM/YYYY).`,
     };
   }
 
   if (!isValidIsoDate(normalized)) {
     return {
       isoDate: null,
-      error: `Tanggal lahir "${trimmed}" tidak valid di kalender.`,
+      error: t
+        ? t('age.errors.invalidCalendar', { value: trimmed })
+        : `Tanggal lahir "${trimmed}" tidak valid di kalender.`,
     };
   }
 
@@ -111,7 +118,9 @@ export function parseBirthDateInput(raw: string): {
   if (normalized > today) {
     return {
       isoDate: null,
-      error: `Tanggal lahir "${trimmed}" tidak boleh di masa depan.`,
+      error: t
+        ? t('age.errors.future', { value: trimmed })
+        : `Tanggal lahir "${trimmed}" tidak boleh di masa depan.`,
     };
   }
 

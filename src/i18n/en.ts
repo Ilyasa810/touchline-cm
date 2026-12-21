@@ -5259,4 +5259,21 @@ export const en = {
       defaultPeriod: 'Default period: {start} to End of Season {season}',
     },
   },
+  age: {
+    errors: {
+      invalidFormat: 'Invalid birth date format "{value}" (use YYYY-MM-DD or DD/MM/YYYY).',
+      invalidCalendar: 'Birth date "{value}" is not valid on the calendar.',
+      future: 'Birth date "{value}" cannot be in the future.',
+    },
+  },
+  logo: {
+    errors: {
+      format: 'File format must be PNG, JPG, SVG, or WebP.',
+      size: 'File size maximum 2 MB.',
+      read: 'Failed to read logo image.',
+      canvas: 'Canvas not supported in this browser.',
+      tooLarge: 'Logo compression result still exceeds 60 KB. Use a simpler image.',
+      colorLoad: 'Failed to load logo for color extraction.',
+    },
+  },
 } as const;

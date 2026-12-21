@@ -137,7 +137,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
   if (!isOpen) return null;
 
   const todayIso = getTodayIsoDate();
-  const parsedBirthCheck = birthDate.trim() ? parseBirthDateInput(birthDate.trim()) : null;
+  const parsedBirthCheck = birthDate.trim() ? parseBirthDateInput(birthDate.trim(), t) : null;
   const calculatedPreviewAge =
     parsedBirthCheck?.isoDate ? calculateAgeOnDate(parsedBirthCheck.isoDate, ageReferenceDate) : null;
   const hasOutOfRangeAgeWarning =
@@ -156,7 +156,7 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
 
     let cleanBirthDate = '';
     if (birthDate.trim()) {
-      const check = parseBirthDateInput(birthDate.trim());
+      const check = parseBirthDateInput(birthDate.trim(), t);
       if (check.error || !check.isoDate) {
         setError(check.error || t('playerModal.errorBirthDateInvalid'));
         return;

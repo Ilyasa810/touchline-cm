@@ -123,7 +123,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     setLogoError(null);
     setLogoBusy(true);
     try {
-      const dataUrl = await processLogoFile(file);
+      const dataUrl = await processLogoFile(file, t);
       scheduleIdentitySave({ ...identityDraft, logoDataUrl: dataUrl });
       showToast(t('settings.toastLogoUpdated'), 'success');
     } catch (err) {
@@ -466,7 +466,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       onClick={async () => {
                         if (!identityDraft.logoDataUrl) return;
                         const { primary, secondary } = await extractDominantColorsFromLogo(
-                          identityDraft.logoDataUrl
+                          identityDraft.logoDataUrl,
+                          t
                         );
                         setPrimaryDraft(primary);
                         setSecondaryDraft(secondary);

@@ -326,7 +326,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       let ageWarning: string | null = null;
 
       if (birthDateRaw) {
-        const parsedBirth = parseBirthDateInput(birthDateRaw);
+        const parsedBirth = parseBirthDateInput(birthDateRaw, t);
         if (parsedBirth.error || !parsedBirth.isoDate) {
           errors.push(
             parsedBirth.error ||
