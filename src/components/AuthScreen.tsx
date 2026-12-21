@@ -13,7 +13,9 @@ import {
   Loader2,
 } from 'lucide-react';
 
-function mapFirebaseError(err: unknown): string {
+type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
+
+function mapFirebaseError(err: unknown, t: TranslateFn): string {
   const code = (err as { code?: string })?.code || '';
   const msg = err instanceof Error ? err.message : String(err);
 
@@ -25,37 +27,37 @@ function mapFirebaseError(err: unknown): string {
     msg.includes('wrong-password') ||
     msg.includes('invalid-credential')
   ) {
-    return 'Email atau kata sandi salah. Periksa kembali data Anda.';
+    return t('auth.errWrongCredentials');
   }
   if (code === 'auth/email-already-in-use' || msg.includes('email-already-in-use')) {
-    return 'Email sudah dipakai oleh akun lain. Silakan masuk atau gunakan email berbeda.';
+    return t('auth.errEmailInUse');
   }
   if (code === 'auth/weak-password' || msg.includes('weak-password')) {
-    return 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter dengan kombinasi huruf dan angka.';
+    return t('auth.errWeakPassword');
   }
   if (code === 'auth/invalid-email' || msg.includes('invalid-email')) {
-    return 'Format alamat email tidak valid.';
+    return t('auth.errInvalidEmail');
   }
   if (code === 'auth/too-many-requests' || msg.includes('too-many-requests')) {
-    return 'Terlalu banyak percobaan masuk. Tunggu beberapa saat sebelum mencoba lagi.';
+    return t('auth.errTooManyRequests');
   }
   if (
     code === 'auth/popup-closed-by-user' ||
     code === 'auth/cancelled-popup-request' ||
     msg.includes('popup-closed-by-user')
   ) {
-    return 'Jendela masuk Google ditutup sebelum selesai. Silakan coba lagi.';
+    return t('auth.errPopupClosed');
   }
   if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
-    return `Domain ini (${window.location.hostname}) belum diizinkan di Firebase Authentication. Tambahkan ke Authorized domains di Firebase Console.`;
+    return t('auth.errUnauthorizedDomain', { host: window.location.hostname });
   }
   if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
-    return 'Metode masuk ini belum diaktifkan di Firebase Console.';
+    return t('auth.errOperationNotAllowed');
   }
   if (code === 'auth/network-request-failed' || msg.includes('network-request-failed')) {
-    return 'Koneksi jaringan bermasalah. Periksa internet Anda dan coba lagi.';
+    return t('auth.errNetwork');
   }
-  return 'Terjadi kendala saat memproses permintaan. Silakan coba lagi.';
+  return t('auth.errGeneric');
 }
 
 const FOCUS_RING_CLS =
@@ -120,7 +122,7 @@ export const AuthScreen: React.FC = () => {
         await signInWithEmail(email.trim(), password);
       }
     } catch (err: unknown) {
-      triggerError(mapFirebaseError(err));
+      triggerError(mapFirebaseError(err, t));
     } finally {
       setLoading(false);
     }
@@ -140,7 +142,7 @@ export const AuthScreen: React.FC = () => {
       await resetPassword(email.trim());
       setSuccessMsg(t('auth.resetSent', { email: email.trim() }));
     } catch (err: unknown) {
-      triggerError(mapFirebaseError(err));
+      triggerError(mapFirebaseError(err, t));
     } finally {
       setLoading(false);
     }
@@ -153,7 +155,7 @@ export const AuthScreen: React.FC = () => {
     try {
       await signInWithGoogle();
     } catch (err: unknown) {
-      triggerError(mapFirebaseError(err));
+      triggerError(mapFirebaseError(err, t));
     } finally {
       setLoading(false);
     }
@@ -165,7 +167,7 @@ export const AuthScreen: React.FC = () => {
       <div className="fixed top-5 right-5 z-20 flex items-center gap-2">
         <div
           role="group"
-          aria-label="Language"
+          aria-label={t('auth.languageAria')}
           className="flex items-center rounded-full bg-[var(--app-surface-2)] border border-[var(--app-border)] p-0.5"
         >
           <button
@@ -195,7 +197,7 @@ export const AuthScreen: React.FC = () => {
         <button
           type="button"
           onClick={toggleThemeMode}
-          aria-label={themeMode === 'dark' ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
+          aria-label={themeMode === 'dark' ? t('auth.themeToggleToLight') : t('auth.themeToggleToDark')}
           className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-[var(--app-surface-2)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-[var(--app-text-secondary)] cursor-pointer transition-colors motion-reduce:transition-none ${FOCUS_RING_CLS}`}
         >
           {themeMode === 'dark' ? (
@@ -258,7 +260,7 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setError(null)}
-                aria-label="Tutup pesan error"
+                aria-label={t('auth.closeErrorAria')}
                 className={`shrink-0 p-1 rounded-lg hover:bg-rose-500/20 cursor-pointer ${FOCUS_RING_CLS}`}
               >
                 <X className="w-4 h-4" />
@@ -276,7 +278,7 @@ export const AuthScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSuccessMsg(null)}
-                aria-label="Tutup pesan sukses"
+                aria-label={t('auth.closeSuccessAria')}
                 className={`shrink-0 p-1 rounded-lg hover:bg-emerald-500/20 cursor-pointer ${FOCUS_RING_CLS}`}
               >
                 <X className="w-4 h-4" />
@@ -291,7 +293,7 @@ export const AuthScreen: React.FC = () => {
                   htmlFor="auth-name"
                   className="block text-xs font-medium text-[var(--app-text-secondary)] mb-1.5"
                 >
-                  Nama
+                  {t('auth.nameLabel')}
                 </label>
                 <input
                   id="auth-name"
@@ -299,7 +301,7 @@ export const AuthScreen: React.FC = () => {
                   autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Nama Lengkap"
+                  placeholder={t('auth.namePlaceholder')}
                   disabled={loading}
                   className={INPUT_CLS}
                 />
@@ -311,7 +313,7 @@ export const AuthScreen: React.FC = () => {
                 htmlFor="auth-email"
                 className="block text-xs font-medium text-[var(--app-text-secondary)] mb-1.5"
               >
-                Email
+                {t('auth.emailLabel')}
               </label>
               <input
                 id="auth-email"
@@ -319,7 +321,7 @@ export const AuthScreen: React.FC = () => {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@email.com"
+                placeholder={t('auth.emailPlaceholder')}
                 disabled={loading}
                 className={INPUT_CLS}
                 required
@@ -331,7 +333,7 @@ export const AuthScreen: React.FC = () => {
                 htmlFor="auth-password"
                 className="block text-xs font-medium text-[var(--app-text-secondary)] mb-1.5"
               >
-                Kata sandi
+                {t('auth.passwordLabel')}
               </label>
               <div className="relative">
                 <input
@@ -340,7 +342,7 @@ export const AuthScreen: React.FC = () => {
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Masukkan kata sandi"
+                  placeholder={t('auth.passwordPlaceholder')}
                   disabled={loading}
                   className={`${INPUT_CLS} pr-11`}
                   required
@@ -348,7 +350,7 @@ export const AuthScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                   disabled={loading}
                   className={`absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer ${FOCUS_RING_CLS}`}
                 >
@@ -363,7 +365,7 @@ export const AuthScreen: React.FC = () => {
                   htmlFor="auth-confirm-password"
                   className="block text-xs font-medium text-[var(--app-text-secondary)] mb-1.5"
                 >
-                  Konfirmasi kata sandi
+                  {t('auth.confirmPasswordLabel')}
                 </label>
                 <div className="relative">
                   <input
@@ -372,7 +374,7 @@ export const AuthScreen: React.FC = () => {
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi kata sandi"
+                    placeholder={t('auth.confirmPasswordPlaceholder')}
                     disabled={loading}
                     className={`${INPUT_CLS} pr-11`}
                     required
@@ -382,8 +384,8 @@ export const AuthScreen: React.FC = () => {
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
                     aria-label={
                       showConfirmPassword
-                        ? 'Sembunyikan konfirmasi kata sandi'
-                        : 'Tampilkan konfirmasi kata sandi'
+                        ? t('auth.hideConfirmPassword')
+                        : t('auth.showConfirmPassword')
                     }
                     disabled={loading}
                     className={`absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer ${FOCUS_RING_CLS}`}

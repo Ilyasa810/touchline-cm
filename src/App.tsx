@@ -513,13 +513,13 @@ const MainApp: React.FC = () => {
       }
     } catch (err) {
       console.error('Gagal memuat save:', err);
-      const msg = 'Gagal memuat daftar save dari Firestore. Periksa koneksi Anda.';
+      const msg = t('app.loadSavesError');
       setSavesError(msg);
       showToast(msg, 'error');
     } finally {
       setLoadingData(false);
     }
-  }, [userId, showToast]);
+  }, [userId, showToast, t]);
 
   useEffect(() => {
     if (userId) {
@@ -1053,13 +1053,13 @@ const MainApp: React.FC = () => {
         setSaves((prev) =>
           prev.map((s) => (s.id === updatedSave.id ? updatedSave : s))
         );
-        showToast('Pengaturan fitur save berhasil disimpan.', 'success');
+        showToast(t('app.featuresSaved'), 'success');
       } catch (err) {
         console.error('Gagal memperbarui fitur save:', err);
-        showToast('Gagal menyimpan pengaturan fitur ke Firestore.', 'error');
+        showToast(t('app.featuresSaveError'), 'error');
       }
     },
-    [currentSave, showToast]
+    [currentSave, showToast, t]
   );
 
   useEffect(() => {
@@ -1098,13 +1098,13 @@ const MainApp: React.FC = () => {
         setSaves((prev) =>
           prev.map((s) => (s.id === updatedSave.id ? updatedSave : s))
         );
-        showToast('Identitas klub berhasil disimpan.', 'success');
+        showToast(t('app.identitySaved'), 'success');
       } catch (err) {
         console.error('Gagal menyimpan identitas klub:', err);
-        showToast('Gagal menyimpan identitas klub ke Firestore.', 'error');
+        showToast(t('app.identitySaveError'), 'error');
       }
     },
-    [currentSave, showToast]
+    [currentSave, showToast, t]
   );
 
   const handleUpdateSaveClubColors = useCallback(
@@ -1121,9 +1121,9 @@ const MainApp: React.FC = () => {
         prev.map((s) => (s.id === currentSave.id ? updatedSave : s))
       );
       setActiveClubColors(primary, secondary);
-      showToast('Warna klub berhasil diperbarui.', 'success');
+      showToast(t('app.clubColorsUpdated'), 'success');
     },
-    [currentSave, setActiveClubColors, showToast]
+    [currentSave, setActiveClubColors, showToast, t]
   );
 
   // Handler: Save creation success
@@ -1142,7 +1142,7 @@ const MainApp: React.FC = () => {
     setSeasons([initialSeason]);
     setCurrentSeason(initialSeason);
     setPlayers([]);
-    showToast(`Save "${newSave.club}" berhasil dibuat.`, 'success');
+    showToast(t('app.saveCreated', { club: newSave.club }), 'success');
   };
 
   // Handler: New season created (Rule 4 & 5)
@@ -1153,7 +1153,7 @@ const MainApp: React.FC = () => {
     if (currentSave) {
       setCurrentSave((prev) => (prev ? { ...prev, currentSeasonId: newSeason.id } : null));
     }
-    showToast(`Musim ${newSeason.seasonYear} berhasil dimulai.`, 'success');
+    showToast(t('app.seasonStarted', { season: newSeason.seasonYear }), 'success');
   };
 
   // Handler: Rules updated
@@ -1164,7 +1164,7 @@ const MainApp: React.FC = () => {
       setSeasons((prev) =>
         prev.map((s) => (s.id === currentSeason.id ? updated : s))
       );
-      showToast('Aturan liga berhasil diperbarui.', 'success');
+      showToast(t('app.leagueRulesUpdated'), 'success');
     }
   };
 
@@ -1226,13 +1226,13 @@ const MainApp: React.FC = () => {
     notes: string;
   }) => {
     if (!user && !isGuest) {
-      throw new Error('Pengguna belum login. Silakan login terlebih dahulu.');
+      throw new Error(t('app.errNotLoggedIn'));
     }
     if (!currentSave) {
-      throw new Error('Save karier belum dipilih. Silakan buat atau pilih save.');
+      throw new Error(t('app.errNoSave'));
     }
     if (!currentSeason) {
-      throw new Error('Musim belum aktif pada save ini.');
+      throw new Error(t('app.errNoSeason'));
     }
 
     const sanitizedData = {
@@ -1259,7 +1259,7 @@ const MainApp: React.FC = () => {
           p.id === playerToEdit.id ? { ...p, ...sanitizedData, updatedAt: new Date().toISOString() } : p
         )
       );
-      showToast(`Data ${sanitizedData.name} diperbarui.`, 'success');
+      showToast(t('app.playerUpdated', { name: sanitizedData.name }), 'success');
     } else {
       // Create new player into saves/{saveId}/seasons/{seasonId}/players
       const created = await addPlayer(currentSave.id, currentSeason.id, user?.uid ?? 'guest', {
@@ -1270,7 +1270,7 @@ const MainApp: React.FC = () => {
         isRegisteredEuropean: false,
       });
       setPlayers((prev) => [...prev, created]);
-      showToast(`${sanitizedData.name} ditambahkan ke skuad.`, 'success');
+      showToast(t('app.playerAdded', { name: sanitizedData.name }), 'success');
     }
   };
 
@@ -1312,10 +1312,10 @@ const MainApp: React.FC = () => {
     try {
       await deletePlayer(currentSave.id, currentSeason.id, deleteConfirm.playerId);
       setPlayers((prev) => prev.filter((p) => p.id !== deleteConfirm.playerId));
-      showToast(`"${deleteConfirm.playerName}" dihapus dari skuad.`, 'info');
+      showToast(t('app.playerRemoved', { name: deleteConfirm.playerName }), 'info');
     } catch (e) {
       console.error('Gagal menghapus pemain:', e);
-      showToast('Gagal menghapus pemain.', 'error');
+      showToast(t('app.playerRemoveError'), 'error');
     }
   };
 
@@ -1451,7 +1451,7 @@ const MainApp: React.FC = () => {
       <div className="min-h-screen stadium-backdrop text-[var(--app-text)]">
         <div aria-hidden="true" className="stadium-pitch-overlay" />
         <div className="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-6 py-8">
-          <WorkspaceSkeleton label="Memuat sesi pengguna" />
+          <WorkspaceSkeleton label={t('app.loadingUserSession')} />
         </div>
       </div>
     );
@@ -1470,7 +1470,7 @@ const MainApp: React.FC = () => {
           className="relative z-30 bg-amber-500/15 border-b border-amber-500/30 text-[var(--app-text)] px-4 py-2 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"
         >
           <span className="font-medium">
-            Mode Tamu: data hanya di perangkat ini
+            {t('app.guestBanner')}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -1478,14 +1478,14 @@ const MainApp: React.FC = () => {
               onClick={exitGuestMode}
               className="px-2.5 py-1 rounded-lg bg-[var(--club-primary)] text-[var(--club-primary-fg)] font-semibold text-xs hover:opacity-90 transition-opacity cursor-pointer"
             >
-              Buat akun
+              {t('app.createAccount')}
             </button>
             <button
               type="button"
               onClick={exitGuestMode}
               className="px-2.5 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text-secondary)] font-medium text-xs hover:bg-[var(--app-surface-hover)] transition-colors cursor-pointer"
             >
-              Keluar dari mode tamu
+              {t('app.exitGuestMode')}
             </button>
           </div>
         </div>
@@ -1545,9 +1545,9 @@ const MainApp: React.FC = () => {
         )}
 
         <main className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-28 md:pb-8 px-safe">
-          <Suspense fallback={<WorkspaceSkeleton label="Memuat halaman" />}>
+          <Suspense fallback={<WorkspaceSkeleton label={t('app.loadingPage')} />}>
             {loadingData ? (
-              <WorkspaceSkeleton label="Memuat data karier" />
+              <WorkspaceSkeleton label={t('app.loadingCareer')} />
             ) : saves.length === 0 ? (
               <EmptySavesView onOpenNewSaveModal={() => setIsNewSaveOpen(true)} />
             ) : showSaveSelector || !currentSave ? (
@@ -1568,10 +1568,10 @@ const MainApp: React.FC = () => {
                           : s
                       )
                     );
-                    showToast('Nama save berhasil diperbarui.', 'success');
+                    showToast(t('app.saveRenamed'), 'success');
                   } catch (err) {
                     console.error('Gagal mengganti nama save:', err);
-                    showToast('Gagal mengganti nama save di Firestore.', 'error');
+                    showToast(t('app.saveRenameError'), 'error');
                   }
                 }}
                 onDeleteSave={async (saveId) => {
@@ -1594,31 +1594,31 @@ const MainApp: React.FC = () => {
                       }
                       void setUserActiveSaveId(userId, null);
                     }
-                    showToast('Save karier berhasil dihapus.', 'success');
+                    showToast(t('app.saveDeleted'), 'success');
                   } catch (err) {
                     console.error('Gagal menghapus save:', err);
-                    showToast('Gagal menghapus save dari Firestore.', 'error');
+                    showToast(t('app.saveDeleteError'), 'error');
                   }
                 }}
               />
             ) : !currentSeason ? (
               <AppEmptyState
                 icon={<Calendar className="w-6 h-6" />}
-                title="Belum ada musim aktif"
-                description="Save ini belum memiliki musim yang aktif. Mulai musim pertama untuk mengelola skuad dan jadwal."
+                title={t('app.noActiveSeasonTitle')}
+                description={t('app.noActiveSeasonDesc')}
                 action={
                   <AppButton
                     type="button"
                     variant="primary"
                     onClick={() => setIsNewSeasonOpen(true)}
                   >
-                    Tambah Musim Perdana
+                    {t('app.addFirstSeason')}
                   </AppButton>
                 }
               />
             ) : loadingPlayers && loadedPlayersSeasonId !== currentSeason.id ? (
               <WorkspaceSkeleton
-                label={`Memuat skuad Musim ${currentSeason.seasonYear}`}
+                label={t('app.loadingSquadSeason', { season: currentSeason.seasonYear })}
               />
             ) : (
               <div key={activeTab} className="app-page-enter">
@@ -1699,7 +1699,7 @@ const MainApp: React.FC = () => {
             ) : activeTab === 'ACADEMY' ? (
               <YouthCategoryView
                 category="ACADEMY"
-                title="Akademi"
+                title={t('nav.academy')}
                 currentSeason={currentSeason}
                 seasons={seasons}
                 players={players}
@@ -1846,10 +1846,10 @@ const MainApp: React.FC = () => {
               setSaves((prev) =>
                 prev.map((s) => (s.id === saveId ? updated : s))
               );
-              showToast('Nama save berhasil diperbarui.', 'success');
+              showToast(t('app.saveRenamed'), 'success');
             } catch (err) {
               console.error('Gagal mengganti nama save:', err);
-              showToast('Gagal mengganti nama save di Firestore.', 'error');
+              showToast(t('app.saveRenameError'), 'error');
             }
           }}
           onOpenSaveSelector={() => setShowSaveSelector(true)}
@@ -1927,9 +1927,9 @@ const MainApp: React.FC = () => {
           setDeleteConfirm({ isOpen: false, playerId: '', playerName: '' })
         }
         onConfirm={handleConfirmDeletePlayer}
-        title="Hapus Pemain dari Skuad"
-        message={`Apakah Anda yakin ingin menghapus "${deleteConfirm.playerName}" dari skuad musim ini? Data yang dihapus tidak dapat dipulihkan.`}
-        confirmLabel="Hapus Pemain"
+        title={t('app.deletePlayerTitle')}
+        message={t('app.deletePlayerMessage', { name: deleteConfirm.playerName })}
+        confirmLabel={t('squad.deletePlayer')}
         isDestructive={true}
       />
 
@@ -1964,7 +1964,7 @@ const MainApp: React.FC = () => {
               <Bell className="w-4 h-4" />
             </div>
             <span className="text-xs font-bold text-[var(--app-text)] truncate">
-              {eventToast.count} kejadian baru
+              {t('app.newEventsCount', { count: eventToast.count })}
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1977,12 +1977,12 @@ const MainApp: React.FC = () => {
               }}
               className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[var(--club-primary)] hover:bg-[var(--club-primary-hover)] text-[var(--club-primary-fg)] text-xs font-bold transition-colors cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--club-primary)]"
             >
-              Buka
+              {t('common.open')}
             </button>
             <button
               type="button"
               onClick={dismissEventToast}
-              aria-label="Tutup pemberitahuan"
+              aria-label={t('app.closeNotificationAria')}
               className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />

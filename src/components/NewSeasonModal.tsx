@@ -12,6 +12,17 @@ import {
 import { Calendar, ArrowRight, CheckSquare, Square, AlertCircle, Sparkles } from 'lucide-react';
 import { APP_INPUT_CLS, AppButton, ResponsiveModal } from './ui/DesignSystem';
 
+const TOKEN_A = '\u0000';
+const TOKEN_B = '\u0001';
+
+function renderTokens(text: string, nodes: Record<string, React.ReactNode>): React.ReactNode {
+  const tokens = Object.keys(nodes);
+  const parts = text.split(new RegExp(`(${tokens.join('|')})`));
+  return parts.map((part, idx) =>
+    part in nodes ? <React.Fragment key={idx}>{nodes[part]}</React.Fragment> : part
+  );
+}
+
 interface NewSeasonModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -31,6 +42,7 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
   saveId,
   onSuccess,
 }) => {
+  const t = useT();
   const calculateNextSeasonYear = (curr: string) => {
     const parts = curr.split('/');
     if (parts.length === 2) {
@@ -86,7 +98,7 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
 
   const handleConfirm = async () => {
     if (!nextSeasonYear.trim()) {
-      setError('Masukkan label musim berikutnya (contoh: 27/28).');
+      setError(t('newSeason.errNextSeasonRequired'));
       return;
     }
 
@@ -125,8 +137,8 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
       onClose={onClose}
       closeDisabled={loading}
       maxWidthClass="md:max-w-xl"
-      title="Tambah Musim Baru"
-      subtitle={`Memulai musim baru dari musim ${currentSeason.seasonYear}`}
+      title={t('newSeason.title')}
+      subtitle={t('newSeason.subtitle', { season: currentSeason.seasonYear })}
       icon={
         <div className="w-9 h-9 rounded-xl bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[var(--club-accent-text)] flex items-center justify-center">
           <Calendar className="w-4 h-4" />
@@ -141,7 +153,7 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
             disabled={loading}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('common.cancel')}
           </AppButton>
           <AppButton
             type="button"
@@ -150,7 +162,7 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
             disabled={loading}
             className="w-full sm:w-auto"
           >
-            {loading ? 'Menyiapkan Musim...' : 'Konfirmasi & Buat Musim Baru'}
+            {loading ? t('newSeason.preparing') : t('newSeason.confirmBtn')}
           </AppButton>
         </div>
       }
@@ -165,21 +177,24 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
       <div className="space-y-5">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              Label Musim Baru
+              {t('newSeason.labelNextSeason')}
             </label>
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
               <div className="px-3 py-2 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl text-sm text-[var(--app-text-muted)] whitespace-nowrap">
-                Musim Sekarang:{' '}
-                <strong className="text-[var(--app-text)] tabular-nums">
-                  {currentSeason.seasonYear}
-                </strong>
+                {renderTokens(t('newSeason.currentSeasonLabel', { season: TOKEN_A }), {
+                  [TOKEN_A]: (
+                    <strong className="text-[var(--app-text)] tabular-nums">
+                      {currentSeason.seasonYear}
+                    </strong>
+                  ),
+                })}
               </div>
               <ArrowRight className="w-4 h-4 text-[var(--app-text-muted)] hidden sm:block shrink-0" />
               <input
                 type="text"
                 value={nextSeasonYear}
                 onChange={(e) => handleYearChange(e.target.value)}
-                placeholder="Contoh: 27/28"
+                placeholder={t('newSeason.nextSeasonPlaceholder')}
                 className={`${APP_INPUT_CLS} flex-1 font-semibold tabular-nums`}
                 required
               />
@@ -191,24 +206,24 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[var(--club-accent-text)]" />
                 <h3 className="text-xs font-bold text-[var(--app-text)] uppercase tracking-wider">
-                  Pembaruan Status Homegrown (HGN / HGC)
+                  {t('newSeason.homegrownUpdatesTitle')}
                 </h3>
               </div>
               {promotions.length > 0 && (
                 <span className="text-xs font-bold text-[var(--club-accent-text)] tabular-nums">
-                  {promotions.length} Terdeteksi
+                  {t('newSeason.detectedCount', { count: promotions.length })}
                 </span>
               )}
             </div>
 
             {promotions.length === 0 ? (
               <p className="text-sm text-[var(--app-text-muted)]">
-                Tidak ada pemain yang tanggal naik statusnya terlewati pada pergantian musim ini.
+                {t('newSeason.noPromotions')}
               </p>
             ) : (
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 <p className="text-xs text-[var(--app-text-secondary)] mb-2">
-                  Pemain di bawah ini telah melewati tanggal target pemenuhan syarat homegrown. Konfirmasi perubahan status untuk musim baru:
+                  {t('newSeason.promotionsHint')}
                 </p>
                 {promotions.map((p) => {
                   const isChecked = selectedPromotions[p.playerId] ?? true;
@@ -238,12 +253,12 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
                             </span>
                           </div>
                           <div className="text-xs text-[var(--app-text-muted)] flex items-center gap-1.5 mt-0.5 tabular-nums">
-                            <span>Status: {p.oldStatus}</span>
+                            <span>{t('newSeason.statusLine', { status: p.oldStatus })}</span>
                             <ArrowRight className="w-3 h-3 text-[var(--club-accent-text)]" />
                             <span className="font-bold text-[var(--club-accent-text)]">
                               {p.newStatus}
                             </span>
-                            <span>(Target: {p.promotionDate})</span>
+                            <span>{t('newSeason.targetDate', { date: p.promotionDate })}</span>
                           </div>
                         </div>
                       </div>
@@ -255,11 +270,18 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
           </div>
 
           <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs sm:text-sm text-[var(--app-text-muted)] space-y-1.5 leading-relaxed">
-            <p className="font-semibold text-[var(--app-text)]">Yang akan dilakukan:</p>
+            <p className="font-semibold text-[var(--app-text)]">
+              {t('newSeason.whatWillHappen')}
+            </p>
             <ul className="list-disc pl-4 space-y-1">
               <li>
-                Menyalin seluruh skuad (Skuad Utama, U21, dan Akademi) ke musim{' '}
-                <strong className="text-[var(--app-text)]">{nextSeasonYear || 'baru'}</strong>.
+                {renderTokens(t('newSeason.copySquad', { season: TOKEN_A }), {
+                  [TOKEN_A]: (
+                    <strong className="text-[var(--app-text)]">
+                      {nextSeasonYear || t('newSeason.newSeasonWord')}
+                    </strong>
+                  ),
+                })}
               </li>
               {(() => {
                 const currRefDate = getEffectiveAgeReferenceDate(currentSeason);
@@ -278,32 +300,82 @@ export const NewSeasonModal: React.FC<NewSeasonModalProps> = ({
                 return (
                   <>
                     <li>
-                      Tanggal acuan usia otomatis maju 1 tahun dari{' '}
-                      <strong className="text-[var(--app-text)]">{formatBirthDateDisplay(currRefDate)}</strong> ke{' '}
-                      <strong className="text-[var(--club-accent-text)]">{formatBirthDateDisplay(nextRefDate)}</strong>{' '}
-                      (usia {birthDateCount} pemain dengan tanggal lahir akan dihitung otomatis).
+                      {renderTokens(
+                        t('newSeason.ageRefAdvance', {
+                          from: TOKEN_A,
+                          to: TOKEN_B,
+                          count: birthDateCount,
+                        }),
+                        {
+                          [TOKEN_A]: (
+                            <strong className="text-[var(--app-text)]">
+                              {formatBirthDateDisplay(currRefDate)}
+                            </strong>
+                          ),
+                          [TOKEN_B]: (
+                            <strong className="text-[var(--club-accent-text)]">
+                              {formatBirthDateDisplay(nextRefDate)}
+                            </strong>
+                          ),
+                        }
+                      )}
                     </li>
                     <li>
-                      <strong className="text-[var(--club-accent-text)]">Penambahan usia manual +1 tahun</strong> hanya berlaku untuk{' '}
-                      {manualAgeCount} pemain dengan usia manual
-                      {emptyCount > 0 ? `; ${emptyCount} pemain tanpa tanggal lahir & usia tetap kosong.` : '.'}
+                      {renderTokens(
+                        t(
+                          emptyCount > 0
+                            ? 'newSeason.manualAgeWithEmpty'
+                            : 'newSeason.manualAgeOnly',
+                          {
+                            bold: TOKEN_A,
+                            manualCount: manualAgeCount,
+                            emptyCount,
+                          }
+                        ),
+                        {
+                          [TOKEN_A]: (
+                            <strong className="text-[var(--club-accent-text)]">
+                              {t('newSeason.manualAgeBold')}
+                            </strong>
+                          ),
+                        }
+                      )}
                     </li>
                   </>
                 );
               })()}
               <li>
-                <strong className="text-amber-700 dark:text-amber-300">
-                  Centang registrasi liga &amp; Eropa serta sakelar kompetisi Eropa direset
-                </strong>{' '}
-                (seluruh pemain berstatus belum terdaftar di musim baru).
+                {renderTokens(t('newSeason.registrationResetNote', { bold: TOKEN_A }), {
+                  [TOKEN_A]: (
+                    <strong className="text-amber-700 dark:text-amber-300">
+                      {t('newSeason.registrationResetBold')}
+                    </strong>
+                  ),
+                })}
               </li>
               <li>
-                Aturan liga, aturan kompetisi Eropa per ajang, dan data{' '}
-                <strong className="text-[var(--app-text)]">Klub Afiliasi</strong> disalin otomatis dari musim{' '}
-                <strong className="text-[var(--app-text)]">{currentSeason.seasonYear}</strong>.
+                {renderTokens(
+                  t('newSeason.copyRules', { affiliate: TOKEN_A, season: TOKEN_B }),
+                  {
+                    [TOKEN_A]: (
+                      <strong className="text-[var(--app-text)]">{t('nav.affiliate')}</strong>
+                    ),
+                    [TOKEN_B]: (
+                      <strong className="text-[var(--app-text)]">
+                        {currentSeason.seasonYear}
+                      </strong>
+                    ),
+                  }
+                )}
               </li>
               <li>
-                Data musim lama <strong className="text-[var(--app-text)]">{currentSeason.seasonYear}</strong> tetap tersimpan aman.
+                {renderTokens(t('newSeason.oldSeasonKept', { season: TOKEN_A }), {
+                  [TOKEN_A]: (
+                    <strong className="text-[var(--app-text)]">
+                      {currentSeason.seasonYear}
+                    </strong>
+                  ),
+                })}
               </li>
             </ul>
           </div>

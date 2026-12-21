@@ -49,3 +49,5 @@
 - [x] `src/components/UnexpectedEventPopupModal.tsx`
 - [x] `src/utils/eventEngine.ts`
 - [x] `src/components/LinimasaView.tsx`
+- [x] `src/App.tsx` (toast/error & teks UI diterjemahkan; hash URL, `console.*`, dan komentar sengaja dibiarkan)
+- [x] `src/context/ThemeContext.tsx` (aria tutup toast diterjemahkan; pesan invariant pengembang dibiarkan)

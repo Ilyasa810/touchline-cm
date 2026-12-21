@@ -12,7 +12,7 @@ import {
   Check,
 } from 'lucide-react';
 import { CareerSave } from '../types';
-import { useT } from '../context/LanguageContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   APP_CARD_CLS,
   APP_CARD_INTERACTIVE_CLS,
@@ -34,16 +34,7 @@ interface SaveSelectorViewProps {
   onDeleteSave: (saveId: string) => Promise<void>;
 }
 
-function formatUpdatedAt(iso?: string): string {
-  if (!iso) return 'Baru saja';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
+const DELETE_NAME_TOKEN = '\u0000';
 
 export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
   saves,
@@ -55,7 +46,8 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
   onRenameSave,
   onDeleteSave,
 }) => {
-  const t = useT();
+  const { t, formatDate } = useLanguage();
+  const formatUpdatedAt = (iso?: string) => (iso ? formatDate(iso) : t('saveSelector.justNow'));
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [renameBusy, setRenameBusy] = useState(false);
@@ -99,8 +91,12 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
     }
   };
 
+  const deletePromptParts = deleteTarget
+    ? t('saveSelector.deletePrompt', { name: DELETE_NAME_TOKEN }).split(DELETE_NAME_TOKEN)
+    : [];
+
   if (loading) {
-    return <WorkspaceSkeleton label="Memuat daftar save karier" />;
+    return <WorkspaceSkeleton label={t('saveSelector.loading')} />;
   }
 
   return (
@@ -108,10 +104,10 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--app-text)]">
-            Pilih Save Karier
+            {t('saveSelector.title')}
           </h1>
           <p className="text-sm text-[var(--app-text-secondary)] mt-1">
-            Lanjutkan karier yang tersimpan atau buat save baru.
+            {t('saveSelector.subtitle')}
           </p>
         </div>
 
@@ -122,7 +118,7 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
           className="shrink-0"
         >
           <Plus className="w-4 h-4" />
-          <span>Save Baru</span>
+          <span>{t('saveSelector.newSaveBtn')}</span>
         </AppButton>
       </div>
 
@@ -174,7 +170,7 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
                               type="button"
                               onClick={() => handleConfirmRename(save.id)}
                               disabled={renameBusy}
-                              aria-label="Simpan nama"
+                              aria-label={t('saveSelector.confirmRenameAria')}
                               className="p-1.5 rounded-lg bg-[var(--club-primary)] text-[var(--club-primary-fg)] cursor-pointer"
                             >
                               <Check className="w-4 h-4" />
@@ -182,7 +178,7 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setRenamingId(null)}
-                              aria-label="Batal ganti nama"
+                              aria-label={t('saveSelector.cancelRenameAria')}
                               className="p-1.5 rounded-lg bg-[var(--app-surface-2)] text-[var(--app-text-muted)] cursor-pointer"
                             >
                               <X className="w-4 h-4" />
@@ -206,8 +202,8 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleStartRename(save)}
-                          title="Ganti Nama"
-                          aria-label={`Ganti nama ${displayName}`}
+                          title={t('saveSelector.renameTitle')}
+                          aria-label={t('saveSelector.renameAria', { name: displayName })}
                           className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer transition-colors"
                         >
                           <Pencil className="w-4 h-4" />
@@ -218,8 +214,8 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
                             setDeleteTarget(save);
                             setDeleteConfirmText('');
                           }}
-                          title="Hapus Save"
-                          aria-label={`Hapus ${displayName}`}
+                          title={t('saveSelector.deleteTitle')}
+                          aria-label={t('saveSelector.deleteAria', { name: displayName })}
                           className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -236,12 +232,18 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
                     <div className="flex items-center gap-1.5 truncate">
                       <Calendar className="w-3.5 h-3.5 text-[var(--app-text-muted)] shrink-0" />
                       <span className="truncate">
-                        {save.currentSeasonId ? 'Musim aktif' : 'Belum ada musim'}
+                        {save.currentSeasonId
+                          ? t('saveSelector.activeSeason')
+                          : t('saveSelector.noSeason')}
                       </span>
                     </div>
                     <div className="col-span-2 flex items-center gap-1.5 text-[var(--app-text-muted)]">
                       <Clock className="w-3.5 h-3.5 shrink-0" />
-                      <span>Diubah: {formatUpdatedAt(save.updatedAt || save.createdAt)}</span>
+                      <span>
+                        {t('saveSelector.updatedAt', {
+                          date: formatUpdatedAt(save.updatedAt || save.createdAt),
+                        })}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -254,7 +256,7 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
                   className="w-full justify-center"
                 >
                   <Play className="w-4 h-4" />
-                  <span>Lanjutkan</span>
+                  <span>{t('saveSelector.continueBtn')}</span>
                 </AppButton>
               </div>
             </StaggerItem>
@@ -272,14 +274,14 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
         >
           <div className={`${APP_CARD_CLS} w-full max-w-md p-6 space-y-4 shadow-[var(--app-shadow-lg)]`}>
             <h3 id="delete-save-title" className="text-lg font-bold text-[var(--app-text)]">
-              Hapus Save Karier?
+              {t('saveSelector.deleteModalTitle')}
             </h3>
             <p className="text-sm text-[var(--app-text-secondary)]">
-              Tindakan ini akan menghapus save{' '}
+              {deletePromptParts[0]}
               <strong className="text-[var(--app-text)]">
                 {deleteTarget.name || deleteTarget.club}
-              </strong>{' '}
-              beserta seluruh musim di dalamnya. Ketik nama save untuk konfirmasi:
+              </strong>
+              {deletePromptParts[1]}
             </p>
             <input
               type="text"
@@ -296,7 +298,7 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
                 onClick={() => setDeleteTarget(null)}
                 disabled={deleteBusy}
               >
-                Batal
+                {t('common.cancel')}
               </AppButton>
               <AppButton
                 type="button"
@@ -307,7 +309,7 @@ export const SaveSelectorView: React.FC<SaveSelectorViewProps> = ({
                   deleteConfirmText.trim() !== (deleteTarget.name || deleteTarget.club).trim()
                 }
               >
-                {deleteBusy ? 'Menghapus...' : 'Hapus Permanen'}
+                {deleteBusy ? t('saveSelector.deleting') : t('saveSelector.deletePermanent')}
               </AppButton>
             </div>
           </div>

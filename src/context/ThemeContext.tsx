@@ -14,6 +14,7 @@ import {
   normalizeHexColor,
 } from '../utils/theme';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { useT } from './LanguageContext';
 
 const THEME_STORAGE_KEY = 'eafc_theme_mode';
 
@@ -60,6 +61,7 @@ function readInitialThemeMode(): ThemeMode {
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const t = useT();
   const [themeMode, setThemeModeState] = useState<ThemeMode>(readInitialThemeMode);
   const [clubPrimaryColor, setClubPrimaryColor] = useState<string>(
     DEFAULT_CLUB_PRIMARY_COLOR
@@ -219,7 +221,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
                 <button
                   type="button"
                   onClick={() => dismissToast(toast.id)}
-                  aria-label="Tutup notifikasi"
+                  aria-label={t('app.closeToastAria')}
                   className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />

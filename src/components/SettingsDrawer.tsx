@@ -46,28 +46,32 @@ interface SettingsDrawerProps {
 
 const FEATURE_GROUPS: ReadonlyArray<{
   group: string;
-  items: ReadonlyArray<{ key: EnabledFeatureKey; label: string }>;
+  groupKey: string;
+  items: ReadonlyArray<{ key: EnabledFeatureKey; labelKey: string }>;
 }> = [
   {
     group: 'Fasilitas',
+    groupKey: 'navGroups.facilities',
     items: [
-      { key: 'nutritionist', label: 'Nutritionist' },
-      { key: 'trainingCenter', label: 'Training Center' },
-      { key: 'medicalCenter', label: 'Medical Center' },
+      { key: 'nutritionist', labelKey: 'nav.nutritionist' },
+      { key: 'trainingCenter', labelKey: 'nav.trainingCenter' },
+      { key: 'medicalCenter', labelKey: 'nav.medicalCenter' },
     ],
   },
   {
     group: 'Klub & Turnamen',
+    groupKey: 'newSave.groupClubTournament',
     items: [
-      { key: 'affiliateClub', label: 'Klub Afiliasi' },
-      { key: 'worldTour', label: 'World Tour' },
+      { key: 'affiliateClub', labelKey: 'nav.affiliate' },
+      { key: 'worldTour', labelKey: 'nav.worldTour' },
     ],
   },
   {
     group: 'Objektif',
+    groupKey: 'navGroups.objectives',
     items: [
-      { key: 'ownerObjectives', label: 'Objektif Owner' },
-      { key: 'managerObjectives', label: 'Objektif Asisten Manager' },
+      { key: 'ownerObjectives', labelKey: 'nav.ownerObjectives' },
+      { key: 'managerObjectives', labelKey: 'nav.assistantObjectives' },
     ],
   },
 ];
@@ -121,9 +125,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     try {
       const dataUrl = await processLogoFile(file);
       scheduleIdentitySave({ ...identityDraft, logoDataUrl: dataUrl });
-      showToast('Logo klub berhasil diperbarui.', 'success');
+      showToast(t('settings.toastLogoUpdated'), 'success');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal memproses logo.';
+      const msg = err instanceof Error ? err.message : t('settings.toastLogoProcessError');
       setLogoError(msg);
       showToast(msg, 'error');
     } finally {
@@ -250,7 +254,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup pengaturan"
+            aria-label={t('settings.closeDrawerAria')}
             className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer transition-colors"
           >
             <X className="w-5 h-5" />
@@ -328,7 +332,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               {/* Logo Upload Dropzone */}
               <div className="space-y-2">
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-muted)]">
-                  Logo Klub
+                  {t('settings.logoLabel')}
                 </label>
                 <input
                   ref={fileInputRef}
@@ -344,7 +348,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 <div
                   role="button"
                   tabIndex={0}
-                  aria-label="Unggah logo klub"
+                  aria-label={t('settings.uploadLogoAria')}
                   onClick={() => !logoBusy && fileInputRef.current?.click()}
                   onKeyDown={(e) => {
                     if ((e.key === 'Enter' || e.key === ' ') && !logoBusy) {
@@ -374,7 +378,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     const files = e.dataTransfer?.files;
                     if (!files || files.length === 0) return;
                     if (files.length > 1) {
-                      showToast('Hanya 1 file logo yang diproses.', 'info');
+                      showToast(t('settings.toastSingleLogoOnly'), 'info');
                     }
                     void handleLogoFile(files[0]);
                   }}
@@ -387,7 +391,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   {logoBusy ? (
                     <div className="py-3 flex flex-col items-center gap-2 text-sm text-[var(--app-text-secondary)]">
                       <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none text-[var(--club-accent-text)]" />
-                      <span>Memproses logo...</span>
+                      <span>{t('settings.logoProcessing')}</span>
                     </div>
                   ) : identityDraft.logoDataUrl ? (
                     <div className="flex items-center justify-between gap-3">
@@ -399,10 +403,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         />
                         <div className="text-left min-w-0">
                           <div className="text-sm font-semibold text-[var(--app-text)]">
-                            {isDragging ? 'Lepaskan untuk mengganti' : 'Logo terpasang'}
+                            {isDragging ? t('settings.logoDropToReplace') : t('settings.logoUploaded')}
                           </div>
                           <div className="text-xs text-[var(--app-text-muted)]">
-                            Seret file baru atau klik untuk ganti
+                            {t('settings.logoReplaceHint')}
                           </div>
                         </div>
                       </div>
@@ -416,7 +420,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                           variant="outline"
                           onClick={() => fileInputRef.current?.click()}
                         >
-                          Ganti
+                          {t('settings.replaceBtn')}
                         </AppButton>
                         <AppButton
                           type="button"
@@ -425,7 +429,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                           onClick={() =>
                             scheduleIdentitySave({ ...identityDraft, logoDataUrl: '' })
                           }
-                          aria-label="Hapus logo"
+                          aria-label={t('settings.removeLogoAria')}
                         >
                           <Trash2 className="w-4 h-4 text-rose-500" />
                         </AppButton>
@@ -436,11 +440,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       <Upload className="w-5 h-5 text-[var(--club-accent-text)]" />
                       <p className="text-sm font-semibold text-[var(--app-text)]">
                         {isDragging
-                          ? 'Lepaskan untuk mengunggah'
-                          : 'Seret logo ke sini atau klik untuk memilih'}
+                          ? t('settings.logoDropToUpload')
+                          : t('settings.logoDropHint')}
                       </p>
                       <p className="text-xs text-[var(--app-text-muted)]">
-                        PNG, JPG, SVG, WebP. Maks 2 MB.
+                        {t('settings.logoFormatsHint')}
                       </p>
                     </div>
                   )}
@@ -454,7 +458,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-muted)]">
-                    Palet Warna
+                    {t('settings.paletteTitle')}
                   </span>
                   {identityDraft.logoDataUrl && (
                     <button
@@ -473,13 +477,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--club-accent-text)] hover:underline cursor-pointer"
                     >
                       <Palette className="w-3.5 h-3.5" />
-                      <span>Ambil warna dari logo</span>
+                      <span>{t('settings.pickColorFromLogo')}</span>
                     </button>
                   )}
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <label className="flex flex-col gap-1 text-xs text-[var(--app-text-secondary)]">
-                    <span>Primer</span>
+                    <span>{t('settings.colorPrimary')}</span>
                     <input
                       type="color"
                       value={primaryDraft}
@@ -494,7 +498,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-[var(--app-text-secondary)]">
-                    <span>Sekunder</span>
+                    <span>{t('settings.colorSecondary')}</span>
                     <input
                       type="color"
                       value={secondaryDraft}
@@ -509,7 +513,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-[var(--app-text-secondary)]">
-                    <span>Aksen</span>
+                    <span>{t('settings.colorAccent')}</span>
                     <input
                       type="color"
                       value={identityDraft.accentColor || primaryDraft}
@@ -529,7 +533,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1 text-xs text-[var(--app-text-secondary)]">
                   <span className="font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
-                    Tema Vibe
+                    {t('settings.themeVibeLabel')}
                   </span>
                   <select
                     value={identityDraft.theme || 'stadium'}
@@ -541,16 +545,16 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     }
                     className={`${APP_INPUT_CLS} !min-h-[38px] text-xs`}
                   >
-                    <option value="stadium">Stadion Malam</option>
-                    <option value="broadcast">Broadcast</option>
-                    <option value="classic">Klasik</option>
-                    <option value="minimal">Minimal</option>
+                    <option value="stadium">{t('settings.themeStadiumNight')}</option>
+                    <option value="broadcast">{t('settings.themeBroadcast')}</option>
+                    <option value="classic">{t('settings.themeClassic')}</option>
+                    <option value="minimal">{t('settings.themeMinimal')}</option>
                   </select>
                 </label>
 
                 <label className="flex flex-col gap-1 text-xs text-[var(--app-text-secondary)]">
                   <span className="font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
-                    Pola Hero
+                    {t('settings.heroPatternLabel')}
                   </span>
                   <select
                     value={identityDraft.heroPattern || 'pitch'}
@@ -562,10 +566,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     }
                     className={`${APP_INPUT_CLS} !min-h-[38px] text-xs`}
                   >
-                    <option value="pitch">Garis Lapangan</option>
-                    <option value="stripes">Strip Vertikal</option>
-                    <option value="diagonal">Diagonal</option>
-                    <option value="plain">Polos</option>
+                    <option value="pitch">{t('settings.patternPitch')}</option>
+                    <option value="stripes">{t('settings.patternStripes')}</option>
+                    <option value="diagonal">{t('settings.patternDiagonal')}</option>
+                    <option value="plain">{t('settings.patternPlain')}</option>
                   </select>
                 </label>
               </div>
@@ -573,7 +577,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               {/* Club Details */}
               <div className="space-y-2.5">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-muted)]">
-                  Detail Identitas
+                  {t('settings.identityDetailsTitle')}
                 </div>
                 <input
                   type="text"
@@ -581,7 +585,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   onChange={(e) =>
                     scheduleIdentitySave({ ...identityDraft, stadium: e.target.value })
                   }
-                  placeholder="Nama Stadion (mis. Emirates Stadium)"
+                  placeholder={t('settings.stadiumPlaceholder')}
                   className={`${APP_INPUT_CLS} !min-h-[38px] text-sm`}
                 />
                 <input
@@ -590,7 +594,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   onChange={(e) =>
                     scheduleIdentitySave({ ...identityDraft, nickname: e.target.value })
                   }
-                  placeholder="Julukan (mis. The Gunners)"
+                  placeholder={t('settings.nicknamePlaceholder')}
                   className={`${APP_INPUT_CLS} !min-h-[38px] text-sm`}
                 />
                 <input
@@ -599,7 +603,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   onChange={(e) =>
                     scheduleIdentitySave({ ...identityDraft, motto: e.target.value })
                   }
-                  placeholder="Moto Klub"
+                  placeholder={t('settings.mottoPlaceholder')}
                   className={`${APP_INPUT_CLS} !min-h-[38px] text-sm`}
                 />
                 <input
@@ -608,7 +612,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   onChange={(e) =>
                     scheduleIdentitySave({ ...identityDraft, founded: e.target.value })
                   }
-                  placeholder="Tahun Berdiri (mis. 1886)"
+                  placeholder={t('settings.foundedPlaceholder')}
                   className={`${APP_INPUT_CLS} !min-h-[38px] text-sm`}
                 />
               </div>
@@ -636,7 +640,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 className="w-full justify-center"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>Atur ulang ke default</span>
+                <span>{t('settings.resetToDefault')}</span>
               </AppButton>
             </div>
           ) : (
@@ -648,7 +652,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 id="settings-fitur-karier"
                 className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-muted)]"
               >
-                Fitur Karier
+                {t('settings.careerFeatures')}
               </h3>
               <div className="flex items-center gap-1.5">
                 <button
@@ -657,7 +661,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   onClick={() => handleSetAll(true)}
                   className="text-xs font-semibold text-[var(--club-accent-text)] hover:underline cursor-pointer disabled:opacity-50"
                 >
-                  Aktifkan semua
+                  {t('settings.enableAll')}
                 </button>
                 <span className="text-xs text-[var(--app-text-muted)]">·</span>
                 <button
@@ -666,7 +670,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   onClick={() => setConfirmDisableAll(true)}
                   className="text-xs font-semibold text-[var(--app-text-secondary)] hover:underline cursor-pointer disabled:opacity-50"
                 >
-                  Nonaktifkan semua
+                  {t('settings.disableAll')}
                 </button>
               </div>
             </div>
@@ -674,7 +678,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             {confirmDisableAll && (
               <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-2 text-sm">
                 <p className="text-[var(--app-text)]">
-                  Nonaktifkan semua fitur opsional? Data tetap tersimpan, hanya disembunyikan.
+                  {t('settings.disableAllConfirm')}
                 </p>
                 <div className="flex items-center justify-end gap-2">
                   <AppButton
@@ -684,7 +688,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     onClick={() => setConfirmDisableAll(false)}
                     disabled={busy}
                   >
-                    Batal
+                    {t('common.cancel')}
                   </AppButton>
                   <AppButton
                     type="button"
@@ -693,20 +697,20 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     onClick={() => handleSetAll(false)}
                     disabled={busy}
                   >
-                    Nonaktifkan Semua
+                    {t('settings.disableAllConfirmBtn')}
                   </AppButton>
                 </div>
               </div>
             )}
 
             <div className="space-y-3">
-              {FEATURE_GROUPS.map(({ group, items }) => (
+              {FEATURE_GROUPS.map(({ group, groupKey, items }) => (
                 <div key={group} className="space-y-1.5">
                   <div className="text-xs font-bold text-[var(--app-text-secondary)]">
-                    {group}
+                    {t(groupKey)}
                   </div>
                   <div className="space-y-1.5">
-                    {items.map(({ key, label }) => {
+                    {items.map(({ key, labelKey }) => {
                       const active = isFeatureEnabled(currentSave, key);
                       return (
                         <button
@@ -722,10 +726,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                               : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-muted)]'
                           }`}
                         >
-                          <span className="text-sm font-semibold truncate">{label}</span>
+                          <span className="text-sm font-semibold truncate">{t(labelKey)}</span>
                           <span className="flex items-center gap-2 shrink-0">
                             <span className="text-xs font-semibold">
-                              {active ? 'Aktif' : 'Nonaktif'}
+                              {active ? t('common.active') : t('common.inactive')}
                             </span>
                             <span
                               className={`w-9 h-5 rounded-full p-0.5 transition-colors ${
@@ -754,7 +758,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               id="settings-save"
               className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-muted)]"
             >
-              Save
+              {t('settings.saveSection')}
             </h3>
 
             {isRenaming ? (
@@ -805,7 +809,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsRenaming(true)}
-                  aria-label="Ganti nama save"
+                  aria-label={t('settings.renameSaveAria')}
                   className="p-2 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-hover)] cursor-pointer"
                 >
                   <Pencil className="w-4 h-4" />
@@ -823,7 +827,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               className="w-full justify-center"
             >
               <FolderOpen className="w-4 h-4" />
-              <span>Ganti Save</span>
+              <span>{t('settings.switchSave')}</span>
             </AppButton>
           </section>
 
@@ -833,7 +837,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               id="settings-tampilan"
               className="text-xs font-extrabold uppercase tracking-wider text-[var(--app-text-muted)]"
             >
-              Tampilan
+              {t('settings.appearance')}
             </h3>
             <button
               type="button"
@@ -846,10 +850,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 ) : (
                   <Sun className="w-4 h-4 text-amber-500" />
                 )}
-                <span>{themeMode === 'dark' ? 'Mode Gelap' : 'Mode Terang'}</span>
+                <span>{themeMode === 'dark' ? t('settings.darkMode') : t('settings.lightMode')}</span>
               </span>
               <span className="text-xs font-semibold text-[var(--club-accent-text)]">
-                Ubah
+                {t('settings.change')}
               </span>
             </button>
           </section>

@@ -10,6 +10,7 @@ interface EmptySavesViewProps {
 export const EmptySavesView: React.FC<EmptySavesViewProps> = ({
   onOpenNewSaveModal,
 }) => {
+  const t = useT();
   return (
     <div className="app-page-enter max-w-2xl mx-auto py-12 px-4 text-center">
       <div className="w-16 h-16 rounded-2xl bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[var(--club-accent-text)] flex items-center justify-center mx-auto mb-6 shadow-[var(--app-shadow)]">
@@ -17,10 +18,10 @@ export const EmptySavesView: React.FC<EmptySavesViewProps> = ({
       </div>
 
       <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--app-text)] tracking-tight mb-3">
-        Mulai Karier Manajerial Anda
+        {t('emptySaves.title')}
       </h1>
       <p className="text-sm text-[var(--app-text-muted)] max-w-lg mx-auto mb-8 leading-relaxed">
-        Belum ada save karier yang aktif di akun ini. Buat save baru untuk memilih liga, klub, dan mengatur skuad musim perdana.
+        {t('emptySaves.subtitle')}
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8 text-left">
@@ -29,10 +30,10 @@ export const EmptySavesView: React.FC<EmptySavesViewProps> = ({
             <CheckCircle className="w-4 h-4" />
           </div>
           <h2 className="text-sm font-bold text-[var(--app-text)] mb-1">
-            Registrasi Liga Akurat
+            {t('emptySaves.feature1Title')}
           </h2>
           <p className="text-xs text-[var(--app-text-muted)] leading-relaxed">
-            Perhitungan otomatis kuota skuad, batas Non-EU, kuota HGN &amp; binaan klub (HGC).
+            {t('emptySaves.feature1Desc')}
           </p>
         </StaggerItem>
 
@@ -41,10 +42,10 @@ export const EmptySavesView: React.FC<EmptySavesViewProps> = ({
             <Calendar className="w-4 h-4" />
           </div>
           <h2 className="text-sm font-bold text-[var(--app-text)] mb-1">
-            Manajemen Multi-Musim
+            {t('emptySaves.feature2Title')}
           </h2>
           <p className="text-xs text-[var(--app-text-muted)] leading-relaxed">
-            Salin skuad &amp; aturan ke musim berikutnya dengan riwayat musim lama tetap tersimpan.
+            {t('emptySaves.feature2Desc')}
           </p>
         </StaggerItem>
 
@@ -53,10 +54,10 @@ export const EmptySavesView: React.FC<EmptySavesViewProps> = ({
             <Sparkles className="w-4 h-4" />
           </div>
           <h2 className="text-sm font-bold text-[var(--app-text)] mb-1">
-            Pelacakan Homegrown
+            {t('emptySaves.feature3Title')}
           </h2>
           <p className="text-xs text-[var(--app-text-muted)] leading-relaxed">
-            Pembaruan otomatis status pemain muda yang telah melewati tanggal pemenuhan syarat.
+            {t('emptySaves.feature3Desc')}
           </p>
         </StaggerItem>
       </div>
@@ -68,7 +69,7 @@ export const EmptySavesView: React.FC<EmptySavesViewProps> = ({
         onClick={onOpenNewSaveModal}
       >
         <Plus className="w-5 h-5" />
-        <span>Buat Save Karier Pertama</span>
+        <span>{t('emptySaves.cta')}</span>
       </AppButton>
     </div>
   );

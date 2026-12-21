@@ -102,7 +102,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
       setNewCustomClubName('');
       setShowAddCustomClub(false);
     } catch {
-      setError('Gagal menambahkan klub kustom.');
+      setError(t('newSave.errAddCustomClub'));
     }
   };
 
@@ -111,15 +111,15 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
     setError(null);
 
     if (!name.trim()) {
-      setError('Nama save karier wajib diisi.');
+      setError(t('newSave.errNameRequired'));
       return;
     }
     if (!club.trim()) {
-      setError('Pilih klub untuk save ini.');
+      setError(t('newSave.errClubRequired'));
       return;
     }
     if (!initialSeason.trim()) {
-      setError('Musim awal wajib diisi (contoh: 26/27).');
+      setError(t('newSave.errSeasonRequired'));
       return;
     }
 
@@ -136,7 +136,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
       onSuccess(result.save, result.season);
       onClose();
     } catch {
-      setError('Gagal membuat save baru. Silakan coba lagi.');
+      setError(t('newSave.errCreateFailed'));
     } finally {
       setSaving(false);
     }
@@ -148,8 +148,8 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
       onClose={onClose}
       closeDisabled={saving}
       maxWidthClass="md:max-w-xl"
-      title="Buat Save Karier Baru"
-      subtitle="Atur save baru untuk klub dan liga pilihan Anda"
+      title={t('newSave.title')}
+      subtitle={t('newSave.subtitle')}
       icon={
         <div className="w-9 h-9 rounded-xl bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[var(--club-accent-text)] flex items-center justify-center">
           <Shield className="w-4 h-4" />
@@ -164,7 +164,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('common.cancel')}
           </AppButton>
           <AppButton
             type="submit"
@@ -173,7 +173,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            {saving ? 'Membuat Save...' : 'Buat Save Karier'}
+            {saving ? t('newSave.creating') : t('newSave.createBtn')}
           </AppButton>
         </div>
       }
@@ -188,13 +188,13 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
       <form id="new-save-modal-form" onSubmit={handleCreateSave} className="space-y-5">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              1. Nama Save
+              {t('newSave.stepName')}
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: Karier Arsenal Rebuild, Madrid Dynasty"
+              placeholder={t('newSave.namePlaceholder')}
               className={APP_INPUT_CLS}
               required
             />
@@ -202,7 +202,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              2. Pilih Edisi Game
+              {t('newSave.stepGameEdition')}
             </label>
             <div className="grid grid-cols-3 gap-2.5">
               <button
@@ -215,20 +215,20 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
                 }`}
               >
                 <span className="text-base font-bold">FC27</span>
-                <span className="text-xs font-medium mt-0.5">Aktif</span>
+                <span className="text-xs font-medium mt-0.5">{t('common.active')}</span>
               </button>
 
               <div className="flex flex-col items-center justify-center p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] opacity-45 cursor-not-allowed select-none">
                 <span className="text-base font-bold text-[var(--app-text-muted)]">FC26</span>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] mt-0.5">
-                  Segera
+                  {t('newSave.comingSoon')}
                 </span>
               </div>
 
               <div className="flex flex-col items-center justify-center p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] opacity-45 cursor-not-allowed select-none">
                 <span className="text-base font-bold text-[var(--app-text-muted)]">FC25</span>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)] mt-0.5">
-                  Segera
+                  {t('newSave.comingSoon')}
                 </span>
               </div>
             </div>
@@ -236,7 +236,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              3. Pilih Liga
+              {t('newSave.stepLeague')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {LEAGUES.map((l) => (
@@ -260,7 +260,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider">
-                4. Pilih Klub ({league})
+                {t('newSave.stepClub', { league })}
               </label>
               <button
                 type="button"
@@ -268,7 +268,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
                 className="text-xs text-[var(--club-accent-text)] hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Tambah Klub Manual</span>
+                <span>{t('newSave.addCustomClub')}</span>
               </button>
             </div>
 
@@ -278,7 +278,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
                   type="text"
                   value={newCustomClubName}
                   onChange={(e) => setNewCustomClubName(e.target.value)}
-                  placeholder="Masukkan nama klub kustom..."
+                  placeholder={t('newSave.customClubPlaceholder')}
                   className={`${APP_INPUT_CLS} flex-1`}
                 />
                 <AppButton
@@ -287,7 +287,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
                   size="sm"
                   onClick={handleAddCustomClubSubmit}
                 >
-                  Simpan
+                  {t('common.save')}
                 </AppButton>
                 <AppButton
                   type="button"
@@ -295,7 +295,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
                   size="sm"
                   onClick={() => setShowAddCustomClub(false)}
                 >
-                  Batal
+                  {t('common.cancel')}
                 </AppButton>
               </div>
             )}
@@ -307,7 +307,7 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
             >
               {allClubs.map((c) => (
                 <option key={c} value={c}>
-                  {c} {customClubsList.includes(c) ? '(Kustom)' : ''}
+                  {c} {customClubsList.includes(c) ? t('newSave.customTag') : ''}
                 </option>
               ))}
             </select>
@@ -315,87 +315,87 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-1.5">
-              5. Musim Awal
+              {t('newSave.stepInitialSeason')}
             </label>
             <input
               type="text"
               value={initialSeason}
               onChange={(e) => setInitialSeason(e.target.value)}
-              placeholder="Contoh: 26/27"
+              placeholder={t('newSave.seasonPlaceholder')}
               className={`${APP_INPUT_CLS} tabular-nums`}
               required
             />
             <p className="text-xs text-[var(--app-text-muted)] mt-1">
-              Musim perdana untuk melacak skuad dan registrasi liga (misal: 26/27).
+              {t('newSave.seasonHelp')}
             </p>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] uppercase tracking-wider mb-2">
-              6. Fitur Opsional
+              {t('newSave.stepOptionalFeatures')}
             </label>
             <div className="space-y-3">
               {(
                 [
                   {
-                    group: 'Fasilitas',
+                    group: t('navGroups.facilities'),
                     items: [
                       {
                         key: 'nutritionist' as EnabledFeatureKey,
-                        label: 'Nutritionist',
-                        desc: 'Pantau bonus nutrisi dan kondisi fisik skuad.',
+                        label: t('nav.nutritionist'),
+                        desc: t('newSave.descNutritionist'),
                         Icon: Utensils,
                       },
                       {
                         key: 'trainingCenter' as EnabledFeatureKey,
-                        label: 'Training Center',
-                        desc: 'Atur jadwal latihan dan perkembangan pemain.',
+                        label: t('nav.trainingCenter'),
+                        desc: t('newSave.descTrainingCenter'),
                         Icon: Dumbbell,
                       },
                       {
                         key: 'medicalCenter' as EnabledFeatureKey,
-                        label: 'Medical Center',
-                        desc: 'Catat cedera aktif dan estimasi pemulihan.',
+                        label: t('nav.medicalCenter'),
+                        desc: t('newSave.descMedicalCenter'),
                         Icon: Stethoscope,
                       },
                     ],
                   },
                   {
-                    group: 'Klub & Turnamen',
+                    group: t('newSave.groupClubTournament'),
                     items: [
                       {
                         key: 'affiliateClub' as EnabledFeatureKey,
-                        label: 'Klub Afiliasi',
-                        desc: 'Kelola klub mitra dan peminjaman pemain.',
+                        label: t('nav.affiliate'),
+                        desc: t('newSave.descAffiliateClub'),
                         Icon: Handshake,
                       },
                       {
                         key: 'worldTour' as EnabledFeatureKey,
-                        label: 'World Tour',
-                        desc: 'Catat tur pramusim, laga uji coba, dan hadiah.',
+                        label: t('nav.worldTour'),
+                        desc: t('newSave.descWorldTour'),
                         Icon: Globe,
                       },
                       {
                         key: 'timeline' as EnabledFeatureKey,
-                        label: 'Linimasa',
-                        desc: 'Lihat agenda harian dan jadwal 7 hari ke depan.',
+                        label: t('nav.timeline'),
+                        desc: t('newSave.descTimeline'),
                         Icon: CalendarDays,
                       },
                     ],
                   },
                   {
-                    group: 'Objektif',
+                    group: t('navGroups.objectives'),
                     items: [
                       {
                         key: 'ownerObjectives' as EnabledFeatureKey,
-                        label: 'Objektif Owner',
-                        desc: 'Target jangka pendek & panjang dari pemilik klub.',
+                        label: t('nav.ownerObjectives'),
+                        desc: t('newSave.descOwnerObjectives'),
                         Icon: Target,
                       },
                       {
                         key: 'managerObjectives' as EnabledFeatureKey,
-                        label: 'Objektif Asisten Manager',
-                        desc: 'Target taktis dan rotasi dari asisten manajer.',
+                        label: t('nav.assistantObjectives'),
+                        desc: t('newSave.descManagerObjectives'),
                         Icon: Briefcase,
                       },
                     ],
