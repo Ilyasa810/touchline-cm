@@ -51,13 +51,13 @@ import {
   isAssistantObjectiveOverdue,
   pickRandomSponsorForObjective,
 } from '../utils/assistantObjectives';
-import { OBJECTIVE_STATUS_LABELS } from '../utils/ownerObjectives';
 import {
   AssistantObjectiveDraftPayload,
   AssistantObjectiveFormModal,
 } from './AssistantObjectiveFormModal';
 import { AssistantMatchModal } from './AssistantMatchModal';
 import { DatePicker } from './DatePicker';
+import { useT } from '../context/LanguageContext';
 import { ConfirmModal } from './ConfirmModal';
 import {
   ClipboardList,
@@ -116,18 +116,22 @@ import {
   useTableDensity,
 } from './ui/DesignSystem';
 
-const ASSISTANT_MATCH_COLUMNS: ColumnDef[] = [
-  { id: 'matchDate', label: 'Tanggal & Lawan', locked: true },
-  { id: 'seasonYear', label: 'Musim', defaultVisible: true },
-  { id: 'playersCount', label: 'Pemain Bermain', defaultVisible: true },
-  { id: 'actions', label: 'Aksi', locked: true },
+const getAssistantMatchColumns = (
+  t: (key: string, params?: Record<string, string | number>) => string
+): ColumnDef[] => [
+  { id: 'matchDate', label: t('assistantObjectivesView.columns.matchDateOpponent'), locked: true },
+  { id: 'seasonYear', label: t('ownerObjectives.columns.season'), defaultVisible: true },
+  { id: 'playersCount', label: t('assistantObjectivesView.columns.playersPlaying'), defaultVisible: true },
+  { id: 'actions', label: t('assistantObjectivesView.columns.actions'), locked: true },
 ];
 
-const ASSISTANT_STATUS_COLUMNS: ColumnDef[] = [
-  { id: 'objective', label: 'Objektif', locked: true },
-  { id: 'transition', label: 'Perubahan Status', defaultVisible: true },
-  { id: 'gameDate', label: 'Tanggal Game', defaultVisible: true },
-  { id: 'seasonYear', label: 'Musim', defaultVisible: true },
+const getAssistantStatusColumns = (
+  t: (key: string, params?: Record<string, string | number>) => string
+): ColumnDef[] => [
+  { id: 'objective', label: t('ownerObjectives.columns.objective'), locked: true },
+  { id: 'transition', label: t('assistantObjectivesView.columns.statusChange'), defaultVisible: true },
+  { id: 'gameDate', label: t('ownerObjectives.columns.gameDate'), defaultVisible: true },
+  { id: 'seasonYear', label: t('ownerObjectives.columns.season'), defaultVisible: true },
 ];
 
 interface AssistantObjectivesViewProps {
@@ -155,6 +159,27 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
   dateSyncVersion,
   onEventInboxUpdated,
 }) => {
+  const t = useT();
+  const assistantMatchColumns = useMemo(
+    () => getAssistantMatchColumns(t),
+    [t]
+  );
+  const assistantStatusColumns = useMemo(
+    () => getAssistantStatusColumns(t),
+    [t]
+  );
+  const objectiveStatusLabelMap: Record<OwnerObjectiveStatus, string> = useMemo(
+    () => ({
+      ACTIVE: t('ownerObjectives.status.active'),
+      SUCCEEDED: t('ownerObjectives.status.succeeded'),
+      FAILED: t('ownerObjectives.status.failed'),
+      CANCELLED: t('ownerObjectives.status.cancelled'),
+    }),
+    [t]
+  );
+  const objectiveStatusLabel = (status: OwnerObjectiveStatus) =>
+    objectiveStatusLabelMap[status];
+
   const fallbackGameDate = useMemo(
     () => getEffectiveAgeReferenceDate(currentSeason),
     [currentSeason]
@@ -182,14 +207,14 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
     toggleColumn: toggleMatchCol,
     resetColumns: resetMatchCols,
     hiddenCount: hiddenMatchColsCount,
-  } = useColumnVisibility('assistant_match_history', ASSISTANT_MATCH_COLUMNS);
+  } = useColumnVisibility('assistant_match_history', assistantMatchColumns);
 
   const {
     isVisible: isStatusColVisible,
     toggleColumn: toggleStatusCol,
     resetColumns: resetStatusCols,
     hiddenCount: hiddenStatusColsCount,
-  } = useColumnVisibility('assistant_status_history', ASSISTANT_STATUS_COLUMNS);
+  } = useColumnVisibility('assistant_status_history', assistantStatusColumns);
 
   const {
     density: assistantDensity,
@@ -306,7 +331,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
     type: 'DELETE_OBJECTIVE',
     title: '',
     message: '',
-    confirmLabel: 'Konfirmasi',
+    confirmLabel: t('common.confirm'),
   });
 
   const syncSettingsDrafts = useCallback((s: AssistantObjectivesSettings) => {
@@ -375,7 +400,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           syncSettingsDrafts(savedClosed.settings);
           onEventInboxUpdated?.(inboxRes.unreadCount);
           setSuccessMsg(
-            `${autoRes.closedEvents.length} objektif asisten manager ditutup otomatis oleh sistem.`
+            t('assistantObjectivesView.toast.autoClosedSystem', {
+              count: autoRes.closedEvents.length,
+            })
           );
         } else {
           setData(assistantDoc);
@@ -405,6 +432,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
     currentSave.userId,
     fallbackGameDate,
     syncSettingsDrafts,
+    t,
     currentSeason,
     seasons,
     onEventInboxUpdated,
@@ -470,7 +498,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           );
           setData(updated);
           onEventInboxUpdated?.(inboxRes.unreadCount);
-          const autoNote = `${closedCount} objektif ditutup otomatis oleh sistem.`;
+          const autoNote = t('assistantObjectivesView.toast.autoClosedShort', {
+            count: closedCount,
+          });
           setSuccessMsg(feedback ? `${feedback} ${autoNote}` : autoNote);
           return;
         }
@@ -611,7 +641,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
     setLimitRejectedMsg(null);
     if (activeObjectivesCount >= settings.maxActiveObjectives) {
       setLimitRejectedMsg(
-        `Batas ${settings.maxActiveObjectives} objektif aktif tercapai. Selesaikan atau batalkan objektif yang ada terlebih dahulu.`
+        t('assistantObjectivesView.limitRejected', {
+          max: settings.maxActiveObjectives,
+        })
       );
       return false;
     }
@@ -635,9 +667,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
       players,
       currentSeason,
       seasons,
+      t,
     });
     if (res.error || !res.draft) {
-      setError(res.error || 'Tidak dapat mengacak objektif.');
+      setError(res.error || t('assistantObjectivesView.errors.randomFailed'));
       return;
     }
     setRandomDraft(res.draft);
@@ -654,9 +687,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
       currentSeason,
       seasons,
       previousSponsorName: randomDraft?.sponsorName || '',
+      t,
     });
     if (res.error || !res.draft) {
-      setRandomError(res.error || 'Tidak dapat mengacak ulang objektif.');
+      setRandomError(res.error || t('assistantObjectivesView.errors.rerollFailed'));
       return;
     }
     setRandomDraft(res.draft);
@@ -747,13 +781,15 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
       );
       await persistUpdate(
         { objectives: nextObjectives },
-        `Objektif "${payload.title}" berhasil diperbarui.`,
+        t('assistantObjectivesView.toast.objectiveUpdated', { title: payload.title }),
         { runAutoClose: true }
       );
     } else {
       if (activeObjectivesCount >= settings.maxActiveObjectives) {
         throw new Error(
-          `Batas ${settings.maxActiveObjectives} objektif aktif tercapai.`
+          t('assistantObjectivesView.limitReachedShort', {
+            max: settings.maxActiveObjectives,
+          })
         );
       }
       const newObj: AssistantObjective = {
@@ -770,7 +806,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
       };
       await persistUpdate(
         { objectives: [newObj, ...objectives] },
-        `Objektif "${payload.title}" berhasil ditambahkan.`,
+        t('assistantObjectivesView.toast.objectiveAdded', { title: payload.title }),
         { runAutoClose: true }
       );
     }
@@ -816,7 +852,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
       );
       await persistUpdate(
         { matches: nextMatches },
-        'Catatan pertandingan berhasil diperbarui dan progres dihitung ulang.',
+        t('assistantObjectivesView.toast.matchUpdated'),
         { runAutoClose: true }
       );
     } else {
@@ -831,7 +867,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
       };
       await persistUpdate(
         { matches: [newMatch, ...matches] },
-        'Catatan pertandingan disimpan dan progres objektif diperbarui.',
+        t('assistantObjectivesView.toast.matchSaved'),
         { runAutoClose: true }
       );
     }
@@ -946,7 +982,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           objectives: nextObjectives,
           statusHistory: [historyEntry, ...statusHistory],
         },
-        `Objektif "${closeModalObj.title}" ditutup dengan status ${OBJECTIVE_STATUS_LABELS[closeStatusChoice]}.`
+        t('assistantObjectivesView.toast.objectiveClosedWithStatus', {
+          title: closeModalObj.title,
+          status: objectiveStatusLabel(closeStatusChoice),
+        })
       );
       setCloseModalObj(null);
     } catch {
@@ -1035,7 +1074,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
         setTimeout(() => setCopiedPenalties(false), 2000);
       }
     } catch {
-      setError('Gagal menyalin daftar ke clipboard browser.');
+      setError(t('assistantObjectivesView.errors.copyFailed'));
     }
   };
 
@@ -1049,7 +1088,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           return;
         }
         const next = objectives.filter((o) => o.id !== targetId);
-        await persistUpdate({ objectives: next }, 'Objektif berhasil dihapus.');
+        await persistUpdate(
+          { objectives: next },
+          t('assistantObjectivesView.toast.objectiveDeleted')
+        );
       } else if (type === 'CANCEL_OBJECTIVE' && targetId) {
         const targetObj = objectives.find((o) => o.id === targetId);
         if (!targetObj) return;
@@ -1084,7 +1126,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             objectives: nextObjectives,
             statusHistory: [historyEntry, ...statusHistory],
           },
-          `Objektif "${targetObj.title}" dibatalkan.`
+          t('assistantObjectivesView.toast.objectiveCancelled', {
+            title: targetObj.title,
+          })
         );
       } else if (type === 'REMOVE_GROUP_MEMBER' && targetId && memberId) {
         const now = new Date().toISOString();
@@ -1099,14 +1143,14 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
         );
         await persistUpdate(
           { objectives: next },
-          'Anggota dikeluarkan dan progres objektif dihitung ulang.',
+          t('assistantObjectivesView.toast.memberRemoved'),
           { runAutoClose: true }
         );
       } else if (type === 'DELETE_MATCH' && targetId) {
         const nextMatches = matches.filter((m) => m.id !== targetId);
         await persistUpdate(
           { matches: nextMatches },
-          'Catatan pertandingan dihapus dan progres dihitung ulang.',
+          t('assistantObjectivesView.toast.matchDeleted'),
           { runAutoClose: true }
         );
       } else if (type === 'UNDO_STATUS' && statusHistory.length > 0) {
@@ -1138,7 +1182,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           objectives: nextObjectives,
           statusHistory: remainingHistory,
         },
-        `Status "${latest.objectiveTitle}" dikembalikan ke ${OBJECTIVE_STATUS_LABELS[latest.previousStatus]}.`
+        t('assistantObjectivesView.toast.statusReverted', {
+          title: latest.objectiveTitle,
+          status: objectiveStatusLabel(latest.previousStatus),
+        })
       );
       }
     } catch {
@@ -1155,7 +1202,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
         (m) => m.name.toLowerCase() === clean.toLowerCase()
       )
     ) {
-      setSettingsError(`Metrik "${clean}" sudah ada di katalog.`);
+      setSettingsError(
+        t('assistantObjectivesView.settingsError.duplicateMetric', { name: clean })
+      );
       return;
     }
     setSettingsMetricsDraft((prev) => [
@@ -1372,14 +1421,18 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
   const handleSaveTemplateDraft = () => {
     if (!tplName.trim()) {
-      setSettingsError('Nama templat wajib diisi.');
+      setSettingsError(
+        t('assistantObjectivesView.settingsError.templateNameRequired')
+      );
       return;
     }
     const validTiers = tplTiers
       .filter((t) => Number(t.targetValue) > 0)
       .sort((a, b) => a.targetValue - b.targetValue);
     if (validTiers.length === 0) {
-      setSettingsError('Templat wajib punya minimal 1 tingkatan target.');
+      setSettingsError(
+        t('assistantObjectivesView.settingsError.templateTierRequired')
+      );
       return;
     }
 
@@ -1425,7 +1478,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
   const handleSaveSettings = async () => {
     const parsedMax = parseInt(settingsMaxActiveInput, 10);
     if (isNaN(parsedMax) || parsedMax < 1) {
-      setSettingsError('Batas objektif aktif harus angka minimal 1.');
+      setSettingsError(
+        t('assistantObjectivesView.settingsError.maxActiveMin')
+      );
       return;
     }
     setSettingsError(null);
@@ -1442,13 +1497,13 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           randomTemplates: settingsTemplatesDraft,
         },
       },
-      'Pengaturan Objektif Asisten Manager berhasil disimpan.'
+      t('assistantObjectivesView.toast.settingsSaved')
     );
     setShowSettings(false);
   };
 
   if (loading) {
-    return <WorkspaceSkeleton label="Memuat Objektif Asisten Manager..." />;
+    return <WorkspaceSkeleton label={t('assistantObjectivesView.loading')} />;
   }
 
   const getStatusBadge = (status: OwnerObjectiveStatus) => {
@@ -1456,25 +1511,25 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
       case 'ACTIVE':
         return (
           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-            Aktif
+            {objectiveStatusLabelMap.ACTIVE}
           </span>
         );
       case 'SUCCEEDED':
         return (
           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">
-            Berhasil
+            {objectiveStatusLabelMap.SUCCEEDED}
           </span>
         );
       case 'FAILED':
         return (
           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
-            Gagal
+            {objectiveStatusLabelMap.FAILED}
           </span>
         );
       case 'CANCELLED':
         return (
           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border border-[var(--app-border)]">
-            Dibatalkan
+            {objectiveStatusLabelMap.CANCELLED}
           </span>
         );
     }
@@ -1486,35 +1541,44 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
     <div className="space-y-6">
       <PageHeroBand
         moduleGroup="objectives"
-        eyebrow={`Data Save · Musim aktif ${currentSeason.seasonYear}`}
-        title="Objektif Asisten Manager"
-        subtitle={`Target performa perorangan & kelompok pemain lintas musim · Tanggal game: ${formatShortIdDate(currentGameDate)}`}
+        eyebrow={t('ownerObjectives.eyebrow', { season: currentSeason.seasonYear })}
+        title={t('assistantObjectivesView.title')}
+        subtitle={t('assistantObjectivesView.subtitle', {
+          date: formatShortIdDate(currentGameDate),
+        })}
         icon={<ClipboardList className="w-5 h-5" />}
         stats={[
           {
-            label: 'Objektif Aktif',
+            label: t('ownerObjectives.stats.activeLabel'),
             value: `${activeObjectivesCount} / ${settings.maxActiveObjectives}`,
             numericValue: activeObjectivesCount,
             formatValue: (n) => `${Math.round(n)} / ${settings.maxActiveObjectives}`,
             hint:
               activeObjectivesCount >= settings.maxActiveObjectives
-                ? 'Slot objektif aktif penuh'
-                : `Tersisa ${settings.maxActiveObjectives - activeObjectivesCount} slot`,
+                ? t('assistantObjectivesView.stats.slotsFull')
+                : t('assistantObjectivesView.stats.slotsLeft', {
+                    count: settings.maxActiveObjectives - activeObjectivesCount,
+                  }),
             tone: activeObjectivesCount >= settings.maxActiveObjectives ? 'warning' : 'accent',
           },
           {
-            label: 'Hadiah / Hukuman Pending',
+            label: t('assistantObjectivesView.stats.pendingRewardsPenalties'),
             value: `${pendingRewards.length} / ${pendingPenalties.length}`,
             numericValue: pendingRewards.length,
             formatValue: (n) => `${Math.round(n)} / ${pendingPenalties.length}`,
-            hint: `${pendingRewards.length} diklaim · ${pendingPenalties.length} diterapkan`,
+            hint: t('assistantObjectivesView.stats.pendingHint', {
+              claimed: pendingRewards.length,
+              applied: pendingPenalties.length,
+            }),
             tone: pendingPenalties.length > 0 ? 'danger' : 'success',
           },
           {
-            label: 'Catatan Pertandingan',
+            label: t('assistantObjectivesView.stats.matchRecords'),
             value: `${matches.length}`,
             numericValue: matches.length,
-            hint: `${objectives.length} total objektif tercatat`,
+            hint: t('assistantObjectivesView.stats.totalObjectivesHint', {
+              count: objectives.length,
+            }),
           },
         ]}
         actions={
@@ -1526,7 +1590,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
               onClick={handleOpenNewObjective}
             >
               <Plus className="w-4 h-4" />
-              <span>Tambah Objektif</span>
+              <span>{t('ownerObjectives.actions.addObjective')}</span>
             </AppButton>
 
             <AppButton
@@ -1537,7 +1601,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
               className="text-amber-700 dark:text-amber-300"
             >
               <Dices className="w-4 h-4" />
-              <span>Acak Objektif</span>
+              <span>{t('assistantObjectivesView.actions.randomObjective')}</span>
             </AppButton>
 
             <AppButton
@@ -1551,7 +1615,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
               className="text-sky-700 dark:text-sky-300"
             >
               <Calendar className="w-4 h-4" />
-              <span>Catat Pertandingan</span>
+              <span>{t('assistantMatchModal.titleNew')}</span>
             </AppButton>
 
             <AppButton
@@ -1567,7 +1631,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
               className={showSettings ? 'border-amber-500/40 text-amber-600 dark:text-amber-300' : ''}
             >
               <Settings className="w-4 h-4" />
-              <span>Pengaturan</span>
+              <span>{t('ownerObjectives.actions.settings')}</span>
             </AppButton>
           </div>
         }
@@ -1584,7 +1648,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 type="button"
                 onClick={() => setLimitRejectedMsg(null)}
                 className="p-1 rounded-lg hover:bg-black/10 cursor-pointer"
-                aria-label="Tutup peringatan"
+                aria-label={t('ownerObjectives.aria.closeWarning')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1611,7 +1675,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 type="button"
                 onClick={() => setSuccessMsg(null)}
                 className="p-1 rounded-lg hover:bg-black/10 cursor-pointer"
-                aria-label="Tutup pemberitahuan"
+                aria-label={t('assistantObjectivesView.aria.closeNotification')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1629,7 +1693,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-[var(--club-accent-text)]" />
               <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-                Pengaturan Objektif Asisten Manager (Per Save)
+                {t('assistantObjectivesView.settings.title')}
               </h2>
             </div>
             <button
@@ -1651,7 +1715,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-4">
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Batas Objektif Aktif Maksimal
+                {t('ownerObjectives.settings.maxActiveLabel')}
               </label>
               <input
                 type="number"
@@ -1665,7 +1729,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Mode Hadiah Bertingkat Bawaan
+                {t('assistantObjectivesView.settings.defaultTierMode')}
               </label>
               <select
                 value={settingsTierMode}
@@ -1674,8 +1738,8 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 }
                 className={APP_SELECT_CLS}
               >
-                <option value="HIGHEST_ONLY">Tertinggi saja</option>
-                <option value="STACKING">Menumpuk</option>
+                <option value="HIGHEST_ONLY">{t('assistantObjectivesView.settings.tierHighestOnly')}</option>
+                <option value="STACKING">{t('assistantObjectivesView.settings.tierStacking')}</option>
               </select>
             </div>
 
@@ -1689,10 +1753,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 />
                 <span>
                   <strong className="block text-[var(--app-text)]">
-                    Satu pemain hanya satu objektif aktif
+                    {t('assistantObjectivesView.settings.onePlayerRuleTitle')}
                   </strong>
                   <span className="text-[11px] text-[var(--app-text-muted)]">
-                    Hanya berlaku untuk objektif Perorangan (Kelompok tetap boleh tumpang tindih).
+                    {t('assistantObjectivesView.settings.onePlayerRuleDesc')}
                   </span>
                 </span>
               </label>
@@ -1702,7 +1766,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           {/* Katalog Metrik */}
           <div className="space-y-3 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-4">
             <h3 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-              Katalog Metrik Statistik
+              {t('assistantObjectivesView.settings.metricCatalogTitle')}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {settingsMetricsDraft.map((m) => (
@@ -1731,11 +1795,11 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     )}
                     <div className="text-[10px] text-[var(--app-text-muted)] mt-0.5">
                       {m.valueType === 'DECIMAL'
-                        ? 'Desimal'
+                        ? t('assistantObjectiveForm.rules.typeDecimal')
                         : m.valueType === 'BOOLEAN'
-                        ? 'Ya / Tidak'
-                        : 'Angka bulat'}
-                      {m.isCore ? ' • Wajib di tabel laga' : ''}
+                        ? t('assistantObjectivesView.settings.metricTypeBoolean')
+                        : t('assistantObjectivesView.settings.metricTypeInteger')}
+                      {m.isCore ? t('assistantObjectivesView.settings.coreMetricSuffix') : ''}
                     </div>
                   </div>
                   {!m.isCore && (
@@ -1747,7 +1811,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         )
                       }
                       className="text-[var(--app-text-muted)] hover:text-rose-500 p-1 cursor-pointer shrink-0"
-                      title="Hapus metrik"
+                      title={t('assistantObjectivesView.settings.deleteMetricTitle')}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1761,7 +1825,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 type="text"
                 value={newMetricName}
                 onChange={(e) => setNewMetricName(e.target.value)}
-                placeholder="Nama metrik baru (mis. Intersep, Shot on Target)"
+                placeholder={t('assistantObjectivesView.settings.newMetricPlaceholder')}
                 className={`${APP_INPUT_CLS} flex-1 min-w-0`}
               />
               <select
@@ -1771,9 +1835,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 }
                 className={`${APP_SELECT_CLS} sm:w-40`}
               >
-                <option value="INTEGER">Angka bulat</option>
-                <option value="DECIMAL">Desimal</option>
-                <option value="BOOLEAN">Ya / Tidak</option>
+                <option value="INTEGER">{t('assistantObjectivesView.settings.metricTypeInteger')}</option>
+                <option value="DECIMAL">{t('assistantObjectiveForm.rules.typeDecimal')}</option>
+                <option value="BOOLEAN">{t('assistantObjectivesView.settings.metricTypeBoolean')}</option>
               </select>
               <AppButton
                 type="button"
@@ -1782,7 +1846,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 onClick={handleAddMetric}
                 className="shrink-0"
               >
-                + Tambah Metrik
+                {t('assistantObjectivesView.settings.addMetric')}
               </AppButton>
             </div>
           </div>
@@ -1792,7 +1856,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-3 border-b border-[var(--app-border)]">
               <div>
                 <label className="block text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider mb-1">
-                  Sumber Sponsor Acak (Acak Objektif)
+                  {t('assistantObjectivesView.settings.randomSponsorSourceLabel')}
                 </label>
                 <select
                   value={settingsRandomSponsorSource}
@@ -1803,26 +1867,26 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   }
                   className={APP_SELECT_CLS}
                 >
-                  <option value="GENERATOR">Generator (dari Bank Kata Sponsor)</option>
-                  <option value="MY_LIST">Daftar saya (dari Daftar Sponsor)</option>
-                  <option value="MIXED">Campuran (Generator &amp; Daftar saya)</option>
+                  <option value="GENERATOR">{t('assistantObjectivesView.settings.sourceGenerator')}</option>
+                  <option value="MY_LIST">{t('assistantObjectivesView.settings.sourceMyList')}</option>
+                  <option value="MIXED">{t('assistantObjectivesView.settings.sourceMixed')}</option>
                 </select>
                 <p className="text-[11px] text-[var(--app-text-muted)] mt-1">
-                  Mengatur asal nama sponsor saat menekan tombol Acak Objektif.
+                  {t('assistantObjectivesView.settings.randomSponsorSourceHint')}
                 </p>
               </div>
               <div className="flex items-center text-[11px] text-[var(--app-text-muted)] bg-[var(--app-surface)] border border-[var(--app-border)] rounded-xl px-3 py-2">
-                Sponsor disimpan sebagai teks pada masing-masing objektif. Mengubah daftar sponsor atau bank kata di sini tidak mengubah objektif yang sudah ada.
+                {t('assistantObjectivesView.settings.sponsorNote')}
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
                 <h3 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-                  Daftar Sponsor Saya (Opsional)
+                  {t('assistantObjectivesView.settings.sponsorListTitle')}
                 </h3>
                 <p className="text-[11px] text-[var(--app-text-muted)]">
-                  Digunakan untuk saran ketik dan sumber acak "Daftar saya" / "Campuran". Boleh dikosongkan sama sekali.
+                  {t('assistantObjectivesView.settings.sponsorListDesc')}
                 </p>
               </div>
               {settingsSponsorsDraft.length > 0 && (
@@ -1833,14 +1897,14 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   onClick={() => setSettingsSponsorsDraft([])}
                   className="text-rose-600 dark:text-rose-300"
                 >
-                  Kosongkan semua
+                  {t('assistantObjectivesView.settings.clearAll')}
                 </AppButton>
               )}
             </div>
 
             {settingsSponsorsDraft.length === 0 ? (
               <div className="text-xs text-[var(--app-text-muted)] italic">
-                Daftar sponsor kosong. Saran akan tetap mengambil dari riwayat sponsor yang pernah dipakai pada objektif sebelumnya.
+                {t('assistantObjectivesView.settings.sponsorListEmpty')}
               </div>
             ) : (
               <div className="flex flex-wrap gap-1.5">
@@ -1856,7 +1920,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         setSettingsSponsorsDraft((prev) => prev.filter((x) => x !== sp))
                       }
                       className="text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer"
-                      title="Hapus dari daftar"
+                      title={t('assistantObjectivesView.settings.removeSponsor')}
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1876,7 +1940,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     handleAddSponsor();
                   }
                 }}
-                placeholder="Tambah nama sponsor ke daftar..."
+                placeholder={t('assistantObjectivesView.settings.addSponsorPlaceholder')}
                 className={`${APP_INPUT_CLS} flex-1`}
               />
               <AppButton
@@ -1886,7 +1950,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 onClick={handleAddSponsor}
                 className="shrink-0"
               >
-                + Tambah Sponsor
+                {t('assistantObjectivesView.settings.addSponsor')}
               </AppButton>
             </div>
           </div>
@@ -1896,10 +1960,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
                 <h3 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-                  Bank Kata Sponsor (Generator Lokal)
+                  {t('assistantObjectivesView.settings.wordBankTitle')}
                 </h3>
                 <p className="text-[11px] text-[var(--app-text-muted)]">
-                  Digunakan tombol "Acak" di form objektif maupun generator Acak Objektif secara instan tanpa AI.
+                  {t('assistantObjectivesView.settings.wordBankDesc')}
                 </p>
               </div>
               <AppButton
@@ -1912,14 +1976,16 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   )
                 }
               >
-                Pulihkan Bawaan Bank Kata
+                {t('assistantObjectivesView.settings.restoreWordBank')}
               </AppButton>
             </div>
 
             {/* Awalan */}
             <div className="space-y-2 p-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)]">
               <div className="text-xs font-bold text-[var(--app-text)]">
-                Daftar Awalan ({settingsWordBankDraft.prefixes.length})
+                {t('assistantObjectivesView.settings.prefixesTitle', {
+                  count: settingsWordBankDraft.prefixes.length,
+                })}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {settingsWordBankDraft.prefixes.map((p, idx) =>
@@ -1968,7 +2034,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         type="button"
                         onClick={() => setEditingPrefix({ idx, val: p })}
                         className="text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
-                        title="Edit awalan"
+                        title={t('assistantObjectivesView.settings.editPrefix')}
                       >
                         <Edit2 className="w-2.5 h-2.5" />
                       </button>
@@ -1981,7 +2047,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           }))
                         }
                         className="text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer"
-                        title="Hapus awalan"
+                        title={t('assistantObjectivesView.settings.deletePrefix')}
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -2000,7 +2066,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       handleAddPrefix();
                     }
                   }}
-                  placeholder="Tambah awalan baru (mis. Aether)..."
+                  placeholder={t('assistantObjectivesView.settings.addPrefixPlaceholder')}
                   className={`${APP_INPUT_CLS} flex-1`}
                 />
                 <AppButton
@@ -2010,7 +2076,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   onClick={handleAddPrefix}
                   className="shrink-0"
                 >
-                  + Awalan
+                  {t('assistantObjectivesView.settings.addPrefix')}
                 </AppButton>
               </div>
             </div>
@@ -2018,7 +2084,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             {/* Kata inti per sektor */}
             <div className="space-y-2.5 p-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)]">
               <div className="text-xs font-bold text-[var(--app-text)]">
-                Kata Inti per Sektor ({settingsWordBankDraft.sectors.length})
+                {t('assistantObjectivesView.settings.coreWordsTitle', {
+                  count: settingsWordBankDraft.sectors.length,
+                })}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {settingsWordBankDraft.sectors.map((sec) => (
@@ -2049,7 +2117,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           }))
                         }
                         className="p-1 text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer"
-                        title="Hapus sektor"
+                        title={t('assistantObjectivesView.settings.deleteSector')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -2106,7 +2174,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                 })
                               }
                               className="text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
-                              title="Edit kata inti"
+                              title={t('assistantObjectivesView.settings.editCoreWord')}
                             >
                               <Edit2 className="w-2.5 h-2.5" />
                             </button>
@@ -2128,7 +2196,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                 }))
                               }
                               className="text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer"
-                              title="Hapus kata inti"
+                              title={t('assistantObjectivesView.settings.deleteCoreWord')}
                             >
                               <X className="w-2.5 h-2.5" />
                             </button>
@@ -2153,7 +2221,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                             handleAddCoreWordToSector(sec.id);
                           }
                         }}
-                        placeholder="Tambah kata inti..."
+                        placeholder={t('assistantObjectivesView.settings.addCoreWordPlaceholder')}
                         className="flex-1 bg-[var(--app-surface)] border border-[var(--app-border)] rounded px-2 py-1 text-[11px] text-[var(--app-text)] focus:outline-none focus:border-[var(--club-primary)]"
                       />
                       <button
@@ -2161,7 +2229,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         onClick={() => handleAddCoreWordToSector(sec.id)}
                         className="px-2 py-1 rounded bg-[var(--app-surface)] hover:bg-[var(--app-surface-hover)] border border-[var(--app-border)] text-[11px] text-[var(--app-text)] cursor-pointer shrink-0"
                       >
-                        + Kata
+                        {t('assistantObjectivesView.settings.addCoreWord')}
                       </button>
                     </div>
                   </div>
@@ -2173,14 +2241,14 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   type="text"
                   value={newSectorNameInput}
                   onChange={(e) => setNewSectorNameInput(e.target.value)}
-                  placeholder="Nama sektor baru (mis. Telekomunikasi)..."
+                  placeholder={t('assistantObjectivesView.settings.newSectorNamePlaceholder')}
                   className={`${APP_INPUT_CLS} flex-1`}
                 />
                 <input
                   type="text"
                   value={newSectorWordsInput}
                   onChange={(e) => setNewSectorWordsInput(e.target.value)}
-                  placeholder="Kata inti pisah koma (mis. Telecom, Connect, Fiber)..."
+                  placeholder={t('assistantObjectivesView.settings.newSectorWordsPlaceholder')}
                   className={`${APP_INPUT_CLS} flex-1`}
                 />
                 <AppButton
@@ -2190,7 +2258,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   onClick={handleAddSector}
                   className="shrink-0"
                 >
-                  + Sektor
+                  {t('assistantObjectivesView.settings.addSector')}
                 </AppButton>
               </div>
             </div>
@@ -2199,11 +2267,28 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             <div className="space-y-2 p-3 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)]">
               <div>
                 <div className="text-xs font-bold text-[var(--app-text)]">
-                  Bentuk Penggabungan ({settingsWordBankDraft.patterns.length})
+                  {t('assistantObjectivesView.settings.patternsTitle', {
+                    count: settingsWordBankDraft.patterns.length,
+                  })}
                 </div>
                 <div className="text-[10px] text-[var(--app-text-muted)]">
-                  Gunakan penanda <code className="text-[var(--club-accent-text)]">[Awalan]</code> dan{' '}
-                  <code className="text-[var(--club-accent-text)]">[Kata inti]</code>.
+                  {t('assistantObjectivesView.settings.patternsHint', {
+                    prefix: '[Awalan]',
+                    core: '[Kata inti]',
+                  })
+                    .split('**')
+                    .map((part, idx) =>
+                      idx % 2 === 1 ? (
+                        <code
+                          key={idx}
+                          className="text-[var(--club-accent-text)]"
+                        >
+                          {part}
+                        </code>
+                      ) : (
+                        <React.Fragment key={idx}>{part}</React.Fragment>
+                      )
+                    )}
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -2253,7 +2338,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         type="button"
                         onClick={() => setEditingPattern({ idx, val: pat })}
                         className="text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
-                        title="Edit pola"
+                        title={t('assistantObjectivesView.settings.editPattern')}
                       >
                         <Edit2 className="w-2.5 h-2.5" />
                       </button>
@@ -2266,7 +2351,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           }))
                         }
                         className="text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer"
-                        title="Hapus pola"
+                        title={t('assistantObjectivesView.settings.deletePattern')}
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -2285,7 +2370,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       handleAddPattern();
                     }
                   }}
-                  placeholder="Tambah pola (mis. [Awalan] [Kata inti] Group)..."
+                  placeholder={t('assistantObjectivesView.settings.addPatternPlaceholder')}
                   className={`${APP_INPUT_CLS} flex-1`}
                 />
                 <AppButton
@@ -2295,7 +2380,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   onClick={handleAddPattern}
                   className="shrink-0"
                 >
-                  + Pola
+                  {t('assistantObjectivesView.settings.addPattern')}
                 </AppButton>
               </div>
             </div>
@@ -2305,7 +2390,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           <div className="space-y-3 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h3 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-                Pustaka Templat Acak Objektif
+                {t('assistantObjectivesView.settings.templatesTitle')}
               </h3>
               <AppButton
                 type="button"
@@ -2313,21 +2398,23 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 size="sm"
                 onClick={startNewTemplateDraft}
               >
-                + Tambah Templat
+                {t('assistantObjectivesView.settings.addTemplate')}
               </AppButton>
             </div>
 
             {editingTplId && (
               <div className="p-3.5 rounded-xl bg-[var(--app-surface)] border border-[var(--club-primary-border)] space-y-3 text-xs">
                 <div className="font-bold text-[var(--club-accent-text)]">
-                  {editingTplId === 'NEW' ? 'Templat Baru' : 'Edit Templat'}
+                  {editingTplId === 'NEW'
+                    ? t('assistantObjectivesView.settings.newTemplate')
+                    : t('assistantObjectivesView.settings.editTemplate')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <input
                     type="text"
                     value={tplName}
                     onChange={(e) => setTplName(e.target.value)}
-                    placeholder="Nama templat..."
+                    placeholder={t('assistantObjectivesView.settings.templateNamePlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                   <select
@@ -2339,8 +2426,8 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     }
                     className={APP_SELECT_CLS}
                   >
-                    <option value="INDIVIDUAL">Perorangan</option>
-                    <option value="GROUP">Kelompok</option>
+                    <option value="INDIVIDUAL">{t('assistantObjectivesView.labels.individual')}</option>
+                    <option value="GROUP">{t('assistantObjectivesView.labels.group')}</option>
                   </select>
                   <select
                     value={tplRuleMode}
@@ -2353,8 +2440,8 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     }
                     className={APP_SELECT_CLS}
                   >
-                    <option value="ACCUMULATION">Akumulasi Statistik</option>
-                    <option value="QUALIFYING_MATCH">Laga Memenuhi Syarat</option>
+                    <option value="ACCUMULATION">{t('assistantObjectiveForm.rules.accumulationTitle')}</option>
+                    <option value="QUALIFYING_MATCH">{t('assistantObjectivesView.settings.ruleQualifyingMatch')}</option>
                   </select>
                 </div>
 
@@ -2367,9 +2454,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       }
                       className={APP_SELECT_CLS}
                     >
-                      <option value="NONE">Kelompok Acak Umum</option>
-                      <option value="SAME_NATIONALITY">Satu Bangsa (Kebangsaan sama)</option>
-                      <option value="SAME_PREVIOUS_CLUB">Satu Klub Asal</option>
+                      <option value="NONE">{t('assistantObjectivesView.settings.groupKindRandom')}</option>
+                      <option value="SAME_NATIONALITY">{t('assistantObjectivesView.settings.groupKindSameNationality')}</option>
+                      <option value="SAME_PREVIOUS_CLUB">{t('assistantObjectivesView.settings.groupKindSamePreviousClub')}</option>
                     </select>
                     <input
                       type="number"
@@ -2377,7 +2464,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       min="2"
                       value={tplMinMembers}
                       onChange={(e) => setTplMinMembers(e.target.value)}
-                      placeholder="Min anggota (3)"
+                      placeholder={t('assistantObjectivesView.settings.minMembersPlaceholder')}
                       className={`${APP_INPUT_CLS} tabular-nums`}
                     />
                   </div>
@@ -2391,20 +2478,25 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   >
                     {settingsMetricsDraft.map((m) => (
                       <option key={m.id} value={m.id}>
-                        Metrik Akumulasi: {m.name}
+                        {t('assistantObjectivesView.settings.accumulationMetricOption', {
+                          metric: m.name,
+                        })}
                       </option>
                     ))}
                   </select>
                 ) : (
                   <div className="space-y-2 p-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                     <div className="text-[11px] text-[var(--app-text-muted)]">
-                      Blok Syarat Templat (blok digabung DAN):
+                      {t('assistantObjectivesView.settings.templateConditionBlocks')}
                     </div>
                     {tplCondGroups.map((cg, idx) => (
                       <div key={cg.id} className="space-y-1.5 border-b border-[var(--app-border)] pb-2">
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold text-[var(--app-text)]">
-                            Blok #{idx + 1} ({cg.logic})
+                            {t('assistantObjectivesView.settings.templateBlockLabel', {
+                              index: idx + 1,
+                              logic: cg.logic,
+                            })}
                           </span>
                           <select
                             value={cg.logic}
@@ -2422,8 +2514,8 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                             }
                             className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded px-2 py-0.5 text-[10px] text-[var(--app-text)]"
                           >
-                            <option value="AND">DAN</option>
-                            <option value="OR">ATAU</option>
+                            <option value="AND">{t('assistantCommon.rule.and')}</option>
+                            <option value="OR">{t('assistantCommon.rule.or')}</option>
                           </select>
                         </div>
                         {cg.conditions.map((c) => {
@@ -2503,7 +2595,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                     Object.keys(OPERATOR_LABELS) as AssistantRuleOperator[]
                                   ).map((op) => (
                                     <option key={op} value={op}>
-                                      {OPERATOR_LABELS[op]}
+                                      {t(OPERATOR_LABELS[op])}
                                     </option>
                                   ))}
                                 </select>
@@ -2532,8 +2624,8 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                   }
                                   className="sm:col-span-6 bg-[var(--app-surface)] border border-[var(--app-border)] rounded px-2 py-1 text-[var(--app-text)]"
                                 >
-                                  <option value="true">Ya</option>
-                                  <option value="false">Tidak</option>
+                                  <option value="true">{t('common.yes')}</option>
+                                  <option value="false">{t('common.no')}</option>
                                 </select>
                               ) : (
                                 <input
@@ -2591,7 +2683,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           }
                           className="text-[10px] text-[var(--club-accent-text)] cursor-pointer"
                         >
-                          + Kondisi
+                          {t('assistantObjectivesView.settings.addConditionShort')}
                         </button>
                       </div>
                     ))}
@@ -2617,7 +2709,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       }
                       className="text-[11px] text-sky-600 dark:text-sky-400 cursor-pointer"
                     >
-                      + Blok Syarat
+                      {t('assistantObjectivesView.settings.addConditionBlock')}
                     </button>
                     {tplTargetType === 'GROUP' && (
                       <input
@@ -2626,7 +2718,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         min="1"
                         value={tplMinQualPerMatch}
                         onChange={(e) => setTplMinQualPerMatch(e.target.value)}
-                        placeholder="Min. anggota memenuhi syarat per laga (opsional)"
+                        placeholder={t('assistantObjectivesView.settings.minQualMembersPlaceholder')}
                         className={APP_INPUT_CLS}
                       />
                     )}
@@ -2634,18 +2726,20 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 )}
 
                 <div className="space-y-1.5">
-                  <div className="text-[11px] text-[var(--app-text-muted)]">Tingkatan Target:</div>
-                  {tplTiers.map((t) => (
-                    <div key={t.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                  <div className="text-[11px] text-[var(--app-text-muted)]">
+                    {t('assistantObjectivesView.settings.tiersLabel')}
+                  </div>
+                  {tplTiers.map((tier) => (
+                    <div key={tier.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                       <input
                         type="number"
                         inputMode="decimal"
                         step="any"
-                        value={t.targetValue}
+                        value={tier.targetValue}
                         onChange={(e) =>
                           setTplTiers((prev) =>
                             prev.map((x) =>
-                              x.id === t.id
+                              x.id === tier.id
                                 ? { ...x, targetValue: Number(e.target.value) }
                                 : x
                             )
@@ -2655,22 +2749,22 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       />
                       <input
                         type="text"
-                        value={t.rewardText}
+                        value={tier.rewardText}
                         onChange={(e) =>
                           setTplTiers((prev) =>
                             prev.map((x) =>
-                              x.id === t.id ? { ...x, rewardText: e.target.value } : x
+                              x.id === tier.id ? { ...x, rewardText: e.target.value } : x
                             )
                           )
                         }
-                        placeholder="Hadiah..."
+                        placeholder={t('assistantObjectivesView.settings.rewardPlaceholder')}
                         className="sm:col-span-8 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded px-2 py-1 text-[var(--app-text)]"
                       />
                       {tplTiers.length > 1 && (
                         <button
                           type="button"
                           onClick={() =>
-                            setTplTiers((prev) => prev.filter((x) => x.id !== t.id))
+                            setTplTiers((prev) => prev.filter((x) => x.id !== tier.id))
                           }
                           className="sm:col-span-1 text-[var(--app-text-muted)] hover:text-rose-500 flex justify-end cursor-pointer"
                         >
@@ -2689,7 +2783,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     }
                     className="text-[11px] text-[var(--club-accent-text)] cursor-pointer"
                   >
-                    + Tingkatan
+                    {t('assistantObjectivesView.settings.addTierShort')}
                   </button>
                 </div>
 
@@ -2698,14 +2792,14 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     type="text"
                     value={tplPenaltyText}
                     onChange={(e) => setTplPenaltyText(e.target.value)}
-                    placeholder="Hukuman jika gagal..."
+                    placeholder={t('assistantObjectivesView.settings.penaltyPlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                   <input
                     type="text"
                     value={tplNotes}
                     onChange={(e) => setTplNotes(e.target.value)}
-                    placeholder="Catatan templat..."
+                    placeholder={t('assistantObjectivesView.settings.templateNotesPlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                 </div>
@@ -2717,7 +2811,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     size="sm"
                     onClick={() => setEditingTplId(null)}
                   >
-                    Batal
+                    {t('common.cancel')}
                   </AppButton>
                   <AppButton
                     type="button"
@@ -2725,7 +2819,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     size="sm"
                     onClick={handleSaveTemplateDraft}
                   >
-                    Simpan Templat
+                    {t('assistantObjectivesView.settings.saveTemplate')}
                   </AppButton>
                 </div>
               </div>
@@ -2741,7 +2835,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-bold text-[var(--app-text)] break-words">{tpl.name}</span>
                       <span className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--app-surface-2)] text-[var(--app-text-secondary)]">
-                        {tpl.targetType === 'GROUP' ? 'Kelompok' : 'Perorangan'}
+                        {tpl.targetType === 'GROUP'
+                          ? t('assistantObjectivesView.labels.group')
+                          : t('assistantObjectivesView.labels.individual')}
                       </span>
                     </div>
                     <div className="text-[11px] text-[var(--app-text-muted)] mt-1 break-words">
@@ -2754,11 +2850,14 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           minQualifyingMembersPerMatch:
                             tpl.minQualifyingMembersPerMatch,
                         },
-                        settingsMetricsDraft
+                        settingsMetricsDraft,
+                        t
                       )}
                     </div>
                     <div className="text-[10px] text-[var(--club-accent-text)] mt-1 tabular-nums">
-                      Target: {tpl.tiers.map((t) => t.targetValue).join(' / ')}
+                      {t('assistantObjectivesView.settings.templateTargetSummary', {
+                        targets: tpl.tiers.map((tier) => tier.targetValue).join(' / '),
+                      })}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -2794,7 +2893,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
               onClick={() => setShowSettings(false)}
               className="w-full sm:w-auto"
             >
-              Tutup
+              {t('common.close')}
             </AppButton>
             <AppButton
               type="button"
@@ -2804,7 +2903,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
               disabled={saving}
               className="w-full sm:w-auto"
             >
-              {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
+              {saving ? t('common.saving') : t('ownerObjectives.settings.save')}
             </AppButton>
           </div>
         </div>
@@ -2814,11 +2913,13 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
       <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-[var(--app-text)] uppercase tracking-wider">
-            Daftar Objektif Asisten
+            {t('assistantObjectivesView.list.title')}
           </h2>
           <span className="text-xs text-[var(--app-text-muted)] tabular-nums">
-            Menampilkan {Math.min(visibleObjectivesCount, filteredAndSortedObjectives.length)} dari{' '}
-            {filteredAndSortedObjectives.length} objektif
+            {t('ownerObjectives.list.showing', {
+              shown: Math.min(visibleObjectivesCount, filteredAndSortedObjectives.length),
+              total: filteredAndSortedObjectives.length,
+            })}
           </span>
         </div>
 
@@ -2832,8 +2933,8 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 setObjectiveSearch(e.target.value);
                 setVisibleObjectivesCount(20);
               }}
-              placeholder="Cari judul, sponsor, pemain, atau kelompok..."
-              aria-label="Cari objektif asisten manager"
+              placeholder={t('assistantObjectivesView.list.searchPlaceholder')}
+              aria-label={t('assistantObjectivesView.list.searchAria')}
               className={`${APP_INPUT_CLS} pl-9`}
             />
           </div>
@@ -2851,12 +2952,24 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             <div className="flex items-center gap-1 p-1 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl overflow-x-auto">
               {(
                 [
-                  { id: 'ACTIVE', label: `Aktif (${activeObjectivesCount})` },
+                  {
+                    id: 'ACTIVE',
+                    label: t('assistantObjectivesView.filters.activeCount', {
+                      count: activeObjectivesCount,
+                    }),
+                  },
                   {
                     id: 'FINISHED',
-                    label: `Selesai (${objectives.length - activeObjectivesCount})`,
+                    label: t('assistantObjectivesView.filters.finishedCount', {
+                      count: objectives.length - activeObjectivesCount,
+                    }),
                   },
-                  { id: 'ALL', label: `Semua (${objectives.length})` },
+                  {
+                    id: 'ALL',
+                    label: t('assistantObjectivesView.filters.allCount', {
+                      count: objectives.length,
+                    }),
+                  },
                 ] as { id: StatusFilter; label: string }[]
               ).map((f) => (
                 <button
@@ -2878,16 +2991,18 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             </div>
 
             <div className="flex items-center gap-2 text-xs min-w-0">
-              <span className="text-[var(--app-text-muted)] shrink-0">Urutkan:</span>
+              <span className="text-[var(--app-text-muted)] shrink-0">
+                {t('assistantObjectivesView.list.sortLabel')}
+              </span>
               <select
                 value={sortOption}
                 onChange={(e) => setSortOption(e.target.value as SortOption)}
                 className={`${APP_SELECT_CLS} min-w-0`}
               >
-                <option value="DATE_DESC">Terbaru dimulai</option>
-                <option value="DATE_ASC">Terlama dimulai</option>
-                <option value="DEADLINE_ASC">Batas waktu terdekat</option>
-                <option value="DEADLINE_DESC">Batas waktu terjauh</option>
+                <option value="DATE_DESC">{t('assistantObjectivesView.list.sortDateDesc')}</option>
+                <option value="DATE_ASC">{t('assistantObjectivesView.list.sortDateAsc')}</option>
+                <option value="DEADLINE_ASC">{t('assistantObjectivesView.list.sortDeadlineAsc')}</option>
+                <option value="DEADLINE_DESC">{t('assistantObjectivesView.list.sortDeadlineDesc')}</option>
               </select>
             </div>
           </ResponsiveFilterControls>
@@ -2900,13 +3015,13 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           icon={<ClipboardList className="w-6 h-6" />}
           title={
             objectives.length === 0
-              ? 'Belum Ada Objektif Asisten Manager'
-              : 'Tidak ada objektif yang sesuai'
+              ? t('assistantObjectivesView.empty.noObjectivesTitle')
+              : t('ownerObjectives.empty.noMatchTitle')
           }
           description={
             objectives.length === 0
-              ? 'Buat objektif baru secara manual atau gunakan fitur Acak Objektif sponsor untuk menantang pemain maupun kelompok skuad Anda.'
-              : 'Coba ubah filter status atau kata kunci pencarian.'
+              ? t('assistantObjectivesView.empty.noObjectivesDesc')
+              : t('ownerObjectives.empty.noMatchDesc')
           }
           action={
             objectives.length === 0 || (statusFilter === 'ACTIVE' && !debouncedObjectiveSearch.trim()) ? (
@@ -2918,7 +3033,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   onClick={handleOpenNewObjective}
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Tambah Objektif</span>
+                  <span>{t('ownerObjectives.actions.addObjective')}</span>
                 </AppButton>
                 <AppButton
                   type="button"
@@ -2928,7 +3043,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   className="text-amber-700 dark:text-amber-300"
                 >
                   <Dices className="w-4 h-4" />
-                  <span>Acak Objektif</span>
+                  <span>{t('assistantObjectivesView.actions.randomObjective')}</span>
                 </AppButton>
               </div>
             ) : undefined
@@ -2959,7 +3074,8 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 : 0;
             const ruleSummary = formatObjectiveRuleSummary(
               obj,
-              settings.metricCatalog
+              settings.metricCatalog,
+              t
             );
             const isBreakdownOpen = Boolean(expandedBreakdownIds[obj.id]);
 
@@ -2983,27 +3099,35 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {getStatusBadge(obj.status)}
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[var(--app-surface-2)] text-[var(--app-text-secondary)] border border-[var(--app-border)]">
-                        {obj.source === 'RANDOM' ? 'Acak' : 'Manual'}
+                        {obj.source === 'RANDOM'
+                          ? t('assistantObjectivesView.source.random')
+                          : t('assistantObjectiveForm.source.manual')}
                       </span>
                       {obj.isAutoGenerated && (
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--club-primary-soft)] text-[var(--club-accent-text)] border border-[var(--club-primary-border)]">
-                          Otomatis
+                          {t('ownerObjectives.badge.automatic')}
                         </span>
                       )}
                       {obj.sponsorName && (
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                          Sponsor: {obj.sponsorName}
+                          {t('assistantObjectivesView.card.sponsor', {
+                            name: obj.sponsorName,
+                          })}
                         </span>
                       )}
                       {obj.targetType === 'GROUP' ? (
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 inline-flex items-center gap-1">
                           <Users className="w-3 h-3" />
-                          <span>Kelompok ({obj.groupMembers.length})</span>
+                          <span>
+                            {t('assistantObjectivesView.labels.groupWithCount', {
+                              count: obj.groupMembers.length,
+                            })}
+                          </span>
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 inline-flex items-center gap-1">
                           <User className="w-3 h-3" />
-                          <span>Perorangan</span>
+                          <span>{t('assistantObjectivesView.labels.individual')}</span>
                         </span>
                       )}
                     </div>
@@ -3014,11 +3138,13 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
                   <div className="md:hidden shrink-0">
                     <ResponsiveActionMenu
-                      ariaLabel={`Aksi objektif ${obj.title}`}
+                      ariaLabel={t('ownerObjectives.card.actionsAria', {
+                        title: obj.title,
+                      })}
                       items={[
                         {
                           id: 'edit-objective',
-                          label: 'Edit Objektif',
+                          label: t('ownerObjectives.actions.editObjective'),
                           icon: <Edit2 className="w-3.5 h-3.5" />,
                           onClick: () => {
                             setEditingObjective(obj);
@@ -3028,16 +3154,20 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         },
                         {
                           id: 'delete-objective',
-                          label: isAutoLocked ? 'Hapus (Terkunci)' : 'Hapus Objektif',
+                          label: isAutoLocked
+                            ? t('ownerObjectives.actions.deleteLocked')
+                            : t('ownerObjectives.actions.deleteObjective'),
                           icon: <Trash2 className="w-3.5 h-3.5" />,
                           onClick: () =>
                             setConfirmState({
                               isOpen: true,
                               type: 'DELETE_OBJECTIVE',
                               targetId: obj.id,
-                              title: 'Hapus Objektif Asisten Manager',
-                              message: `Hapus objektif "${obj.title}" secara permanen?`,
-                              confirmLabel: 'Hapus',
+                              title: t('assistantObjectivesView.confirm.deleteTitle'),
+                              message: t('ownerObjectives.confirm.deleteMessage', {
+                                title: obj.title,
+                              }),
+                              confirmLabel: t('common.delete'),
                               isDestructive: true,
                             }),
                           disabled: isAutoLocked,
@@ -3055,7 +3185,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         setPrefillDraft(null);
                         setIsObjectiveModalOpen(true);
                       }}
-                      title="Edit objektif"
+                      title={t('assistantObjectivesView.card.editTitle')}
                       className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
@@ -3068,16 +3198,18 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           isOpen: true,
                           type: 'DELETE_OBJECTIVE',
                           targetId: obj.id,
-                          title: 'Hapus Objektif Asisten Manager',
-                          message: `Hapus objektif "${obj.title}" secara permanen?`,
-                          confirmLabel: 'Hapus',
+                          title: t('assistantObjectivesView.confirm.deleteTitle'),
+                          message: t('ownerObjectives.confirm.deleteMessage', {
+                            title: obj.title,
+                          }),
+                          confirmLabel: t('common.delete'),
                           isDestructive: true,
                         })
                       }
                       title={
                         isAutoLocked
-                          ? "Objektif otomatis tidak bisa dihapus (aktifkan 'Izinkan membatalkan objektif otomatis' di Kotak Masuk jika diperlukan)."
-                          : 'Hapus objektif'
+                          ? t('ownerObjectives.card.autoDeleteLockedTitle')
+                          : t('assistantObjectivesView.card.deleteTitle')
                       }
                       className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                     >
@@ -3100,24 +3232,34 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         </span>
                       </div>
                       <span className="text-[11px] text-[var(--app-text-muted)] tabular-nums shrink-0">
-                        {prog.countedMatchesCount} laga dihitung
+                        {t('assistantObjectivesView.card.countedMatches', {
+                          count: prog.countedMatchesCount,
+                        })}
                       </span>
                     </div>
                   ) : (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="font-bold text-indigo-600 dark:text-indigo-300">
-                          Kelompok: {obj.groupLabel} ({obj.groupMembers.length} anggota)
+                          {t('assistantObjectivesView.card.groupInfo', {
+                            label: obj.groupLabel,
+                            count: obj.groupMembers.length,
+                          })}
                         </span>
                         <span className="text-[11px] text-[var(--app-text-muted)]">
-                          {obj.applyScope === 'GROUP_WHOLE'
-                            ? 'Hadiah: Kelompok keseluruhan'
-                            : 'Hadiah: Setiap anggota'}
                           {obj.minMemberContributionForReward !== null
-                            ? ` (min. kontribusi ${formatMetricNumber(
-                                obj.minMemberContributionForReward
-                              )})`
-                            : ''}
+                            ? t('assistantObjectivesView.card.rewardScopeWithMin', {
+                                scope:
+                                  obj.applyScope === 'GROUP_WHOLE'
+                                    ? t('assistantObjectivesView.card.rewardScopeGroup')
+                                    : t('assistantObjectivesView.card.rewardScopeMember'),
+                                min: formatMetricNumber(
+                                  obj.minMemberContributionForReward
+                                ),
+                              })
+                            : obj.applyScope === 'GROUP_WHOLE'
+                            ? t('assistantObjectivesView.card.rewardScopeGroup')
+                            : t('assistantObjectivesView.card.rewardScopeMember')}
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -3141,13 +3283,16 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                     type: 'REMOVE_GROUP_MEMBER',
                                     targetId: obj.id,
                                     memberId: m.playerId,
-                                    title: 'Keluarkan Anggota dari Kelompok',
-                                    message: `Keluarkan "${m.playerName}" dari kelompok "${obj.groupLabel}"? Progres objektif akan langsung dihitung ulang tanpa kontribusinya.`,
-                                    confirmLabel: 'Keluarkan',
+                                    title: t('assistantObjectivesView.card.removeMemberTitle'),
+                                    message: t('assistantObjectivesView.card.removeMemberMessage', {
+                                      player: m.playerName,
+                                      group: obj.groupLabel,
+                                    }),
+                                    confirmLabel: t('assistantObjectivesView.card.removeMemberConfirm'),
                                     isDestructive: true,
                                   })
                                 }
-                                title="Keluarkan anggota dari kelompok"
+                                title={t('assistantObjectivesView.card.removeMemberTooltip')}
                                 className="text-[var(--app-text-muted)] hover:text-rose-500 ml-0.5 cursor-pointer"
                               >
                                 <X className="w-3 h-3" />
@@ -3160,7 +3305,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   )}
 
                   <div className="text-[11px] text-[var(--app-text-secondary)] pt-1 border-t border-[var(--app-border)] break-words">
-                    <span className="text-[var(--app-text-muted)]">Aturan:</span> {ruleSummary}
+                    <span className="text-[var(--app-text-muted)]">{t('assistantObjectivesView.card.ruleLabel')}</span> {ruleSummary}
                   </div>
                 </div>
 
@@ -3168,7 +3313,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 <div className="space-y-2">
                   <div className="flex items-baseline justify-between text-xs tabular-nums">
                     <span className="text-[var(--app-text-muted)] font-medium">
-                      Progres Tercatat
+                      {t('assistantObjectivesView.card.recordedProgress')}
                     </span>
                     <span className="text-sm font-black text-[var(--app-text)]">
                       {formatMetricNumber(prog.totalProgress)} /{' '}
@@ -3189,18 +3334,21 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       }
                       heightClass="h-3"
                     />
-                    {prog.sortedTiers.map((t) => {
+                    {prog.sortedTiers.map((tier) => {
                       if (prog.highestTarget <= 0) return null;
                       const markerPct = Math.min(
                         100,
-                        (t.targetValue / prog.highestTarget) * 100
+                        (tier.targetValue / prog.highestTarget) * 100
                       );
                       return (
                         <div
-                          key={t.id}
+                          key={tier.id}
                           style={{ left: `${markerPct}%` }}
                           className="absolute top-0 bottom-0 w-0.5 bg-[var(--app-text)]/40 pointer-events-none"
-                          title={`Target ${formatMetricNumber(t.targetValue)}: ${t.rewardText}`}
+                          title={t('assistantObjectivesView.card.targetTitle', {
+                            target: formatMetricNumber(tier.targetValue),
+                            reward: tier.rewardText,
+                          })}
                         />
                       );
                     })}
@@ -3208,13 +3356,13 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
                   {/* Tier List Badges */}
                   <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {prog.sortedTiers.map((t, idx) => {
-                      const reached = prog.totalProgress + 1e-9 >= t.targetValue;
+                    {prog.sortedTiers.map((tier, idx) => {
+                      const reached = prog.totalProgress + 1e-9 >= tier.targetValue;
                       const isHighest =
-                        prog.highestAchievedTier?.id === t.id;
+                        prog.highestAchievedTier?.id === tier.id;
                       return (
                         <div
-                          key={t.id}
+                          key={tier.id}
                           className={`px-2 py-1 rounded-lg border text-[11px] flex items-center gap-1.5 tabular-nums ${
                             isHighest
                               ? 'bg-emerald-500/20 border-emerald-500 text-emerald-700 dark:text-emerald-200 font-bold'
@@ -3224,11 +3372,11 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           }`}
                         >
                           <span className="font-bold">
-                            T{idx + 1}: {formatMetricNumber(t.targetValue)}
+                            T{idx + 1}: {formatMetricNumber(tier.targetValue)}
                           </span>
-                          {t.rewardText && (
-                            <span className="truncate max-w-[160px]" title={t.rewardText}>
-                              • {t.rewardText}
+                          {tier.rewardText && (
+                            <span className="truncate max-w-[160px]" title={tier.rewardText}>
+                              • {tier.rewardText}
                             </span>
                           )}
                           {reached && <Check className="w-3 h-3 text-emerald-500 shrink-0" />}
@@ -3239,7 +3387,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
                   {obj.penaltyText && (
                     <div className="text-[11px] text-rose-600 dark:text-rose-300 break-words">
-                      <span className="font-semibold">Hukuman jika gagal:</span>{' '}
+                      <span className="font-semibold">{t('assistantObjectivesView.card.penaltyLabel')}</span>{' '}
                       {obj.penaltyText}
                     </div>
                   )}
@@ -3248,21 +3396,21 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 {/* Dates & Notes */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--app-text-muted)] pt-1 border-t border-[var(--app-border)] tabular-nums">
                   <span>
-                    Mulai:{' '}
+                    {t('assistantObjectivesView.card.startLabel')}{' '}
                     <strong className="text-[var(--app-text)]">
                       {formatShortIdDate(obj.startDate)}
                     </strong>
                   </span>
                   <span>
-                    Batas:{' '}
+                    {t('assistantObjectivesView.card.deadlineLabel')}{' '}
                     <strong className={overdue ? 'text-amber-600 dark:text-amber-300' : 'text-[var(--app-text)]'}>
-                      {formatAssistantObjectiveDeadline(obj)}
+                      {formatAssistantObjectiveDeadline(obj, t)}
                     </strong>
                   </span>
                 </div>
                 {obj.notes && (
                   <div className="text-[11px] text-[var(--app-text-muted)] italic break-words">
-                    Catatan: {obj.notes}
+                    {t('assistantObjectivesView.card.notes', { notes: obj.notes })}
                   </div>
                 )}
 
@@ -3279,7 +3427,11 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       }
                       className="w-full px-3 py-2 flex items-center justify-between text-xs font-semibold text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-hover)] cursor-pointer"
                     >
-                      <span>Rincian Kontribusi Anggota ({prog.memberContributions.length})</span>
+                      <span>
+                        {t('assistantObjectivesView.card.contributionBreakdown', {
+                          count: prog.memberContributions.length,
+                        })}
+                      </span>
                       {isBreakdownOpen ? (
                         <ChevronUp className="w-4 h-4 text-[var(--app-text-muted)]" />
                       ) : (
@@ -3308,9 +3460,13 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                 {obj.minMemberContributionForReward !== null && (
                                   <div className="mt-1">
                                     {mc.meetsMinForReward ? (
-                                      <StatusBadge tone="success">Memenuhi syarat</StatusBadge>
+                                      <StatusBadge tone="success">
+                                        {t('assistantObjectivesView.card.meetsRequirement')}
+                                      </StatusBadge>
                                     ) : (
-                                      <StatusBadge tone="warning">Kontribusi kurang</StatusBadge>
+                                      <StatusBadge tone="warning">
+                                        {t('assistantObjectivesView.card.insufficientContribution')}
+                                      </StatusBadge>
                                     )}
                                   </div>
                                 )}
@@ -3320,7 +3476,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                   {formatMetricNumber(mc.total)}
                                 </div>
                                 <div className="text-[10px] text-[var(--app-text-muted)]">
-                                  {mc.percentOfGroup}% grup
+                                  {t('assistantObjectivesView.card.percentOfGroup', {
+                                    percent: mc.percentOfGroup,
+                                  })}
                                 </div>
                               </div>
                             </div>
@@ -3332,11 +3490,17 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           <table className="w-full text-left text-[11px]">
                             <thead className="bg-[var(--app-surface)] text-[var(--app-text-muted)]">
                               <tr>
-                                <th className="py-1.5 px-3">Pemain</th>
-                                <th className="py-1.5 px-2 text-right">Kontribusi</th>
-                                <th className="py-1.5 px-2 text-right">% Grup</th>
+                                <th className="py-1.5 px-3">{t('common.player')}</th>
+                                <th className="py-1.5 px-2 text-right">
+                                  {t('assistantObjectivesView.card.contributionHeader')}
+                                </th>
+                                <th className="py-1.5 px-2 text-right">
+                                  {t('assistantObjectivesView.card.percentGroupHeader')}
+                                </th>
                                 {obj.minMemberContributionForReward !== null && (
-                                  <th className="py-1.5 px-3 text-right">Syarat Hadiah</th>
+                                  <th className="py-1.5 px-3 text-right">
+                                    {t('assistantObjectivesView.card.rewardRequirementHeader')}
+                                  </th>
                                 )}
                               </tr>
                             </thead>
@@ -3361,9 +3525,13 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                   {obj.minMemberContributionForReward !== null && (
                                     <td className="py-1.5 px-3 text-right">
                                       {mc.meetsMinForReward ? (
-                                        <StatusBadge tone="success">Memenuhi</StatusBadge>
+                                        <StatusBadge tone="success">
+                                          {t('assistantObjectivesView.card.meetsShort')}
+                                        </StatusBadge>
                                       ) : (
-                                        <StatusBadge tone="warning">Kontribusi kurang</StatusBadge>
+                                        <StatusBadge tone="warning">
+                                          {t('assistantObjectivesView.card.insufficientContribution')}
+                                        </StatusBadge>
                                       )}
                                     </td>
                                   )}
@@ -3385,16 +3553,16 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                         <div className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-200">
                           <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                           <div>
-                            <div className="font-bold">Tentukan hasilnya</div>
+                            <div className="font-bold">
+                              {t('assistantObjectivesView.decision.title')}
+                            </div>
                             <div className="text-[11px]">
                               {prog.allTiersCompleted
-                                ? 'Target tertinggi sudah tercapai. Saran: Tutup sebagai Berhasil.'
+                                ? t('assistantObjectivesView.decision.allTiersHint')
                                 : overdue
-                                ? `Batas waktu terlewati. Saran: ${
-                                    prog.anyTierAchieved
-                                      ? 'Tutup Berhasil (tier tercapai).'
-                                      : 'Tutup sebagai Gagal.'
-                                  }`
+                                ? prog.anyTierAchieved
+                                  ? t('assistantObjectivesView.decision.overdueAchieved')
+                                  : t('assistantObjectivesView.decision.overdueFailed')
                                 : ''}
                             </div>
                           </div>
@@ -3404,7 +3572,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           onClick={() => openCloseObjectiveModal(obj)}
                           className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shrink-0 cursor-pointer"
                         >
-                          Tutup objektif
+                          {t('assistantObjectivesView.decision.closeButton')}
                         </button>
                       </div>
                     )}
@@ -3417,7 +3585,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           size="sm"
                           onClick={() => openCloseObjectiveModal(obj)}
                         >
-                          Tutup objektif
+                          {t('assistantObjectivesView.decision.closeButton')}
                         </AppButton>
                       </div>
                     )}
@@ -3426,10 +3594,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   obj.status === 'ACTIVE' && (
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <span
-                        title="Objektif Asisten Manager ditutup otomatis oleh sistem saat tingkat terakhir tercapai atau batas waktu terlewati (nyalakan 'Izinkan penentuan manual' di Kotak Masuk jika ingin menentukan secara manual)."
+                        title={t('assistantObjectivesView.card.autoMeasureTitle')}
                         className="px-2.5 py-1 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px] font-semibold text-sky-600 dark:text-sky-300"
                       >
-                        Penutupan otomatis
+                        {t('ownerObjectives.card.autoClosure')}
                       </span>
                       <AppButton
                         type="button"
@@ -3441,20 +3609,22 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                             isOpen: true,
                             type: 'CANCEL_OBJECTIVE',
                             targetId: obj.id,
-                            title: 'Batalkan Objektif',
-                            message: `Batalkan objektif "${obj.title}"? Pembatalan tidak memberi hadiah atau hukuman.`,
-                            confirmLabel: 'Batalkan Objektif',
+                            title: t('ownerObjectives.confirm.cancelTitle'),
+                            message: t('assistantObjectivesView.confirm.cancelMessage', {
+                              title: obj.title,
+                            }),
+                            confirmLabel: t('ownerObjectives.confirm.cancelButton'),
                             isDestructive: true,
                           })
                         }
                         title={
                           isAutoLocked
-                            ? "Objektif otomatis tidak bisa dibatalkan (aktifkan 'Izinkan membatalkan objektif otomatis' di Kotak Masuk jika diperlukan)."
-                            : 'Batalkan objektif'
+                            ? t('ownerObjectives.card.autoCancelLockedTitle')
+                            : t('assistantObjectivesView.card.cancelObjectiveTitle')
                         }
                       >
                         <Ban className="w-3.5 h-3.5" />
-                        <span>Batalkan</span>
+                        <span>{t('ownerObjectives.actions.cancelButton')}</span>
                       </AppButton>
                     </div>
                   )
@@ -3462,7 +3632,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
                 {obj.status !== 'ACTIVE' && obj.completedGameDate && (
                   <div className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                    Ditutup pada{' '}
+                    {t('assistantObjectivesView.card.closedOnPrefix')}{' '}
                     <strong className="text-[var(--app-text)]">
                       {formatShortIdDate(obj.completedGameDate)}
                     </strong>{' '}
@@ -3480,7 +3650,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             visibleCount={visibleObjectivesCount}
             step={20}
             onLoadMore={() => setVisibleObjectivesCount((c) => c + 20)}
-            itemLabel="objektif"
+            itemLabel={t('ownerObjectives.list.itemLabel')}
           />
         </div>
       )}
@@ -3493,7 +3663,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             <div className="flex items-center gap-2">
               <Gift className="w-4 h-4 text-emerald-500" />
               <h2 className="text-sm font-bold text-[var(--app-text)] tabular-nums">
-                Perlu diklaim ({pendingRewards.length})
+                {t('ownerObjectives.claims.toClaim', { count: pendingRewards.length })}
               </h2>
             </div>
             <div className="flex items-center gap-2">
@@ -3503,8 +3673,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 className="text-[11px] text-[var(--app-text-muted)] hover:text-[var(--app-text)] underline cursor-pointer tabular-nums"
               >
                 {showCompletedClaims
-                  ? 'Sembunyikan selesai'
-                  : `Lihat selesai (${completedRewards.length})`}
+                  ? t('assistantObjectivesView.claims.hideCompleted')
+                  : t('assistantObjectivesView.claims.showCompletedCount', {
+                      count: completedRewards.length,
+                    })}
               </button>
               <AppButton
                 type="button"
@@ -3523,7 +3695,11 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
-                <span>{copiedRewards ? 'Tersalin' : 'Salin daftar'}</span>
+                <span>
+                  {copiedRewards
+                    ? t('assistantObjectivesView.claims.copied')
+                    : t('assistantObjectivesView.claims.copyList')}
+                </span>
               </AppButton>
             </div>
           </div>
@@ -3531,7 +3707,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           {pendingRewards.length === 0 &&
           (!showCompletedClaims || completedRewards.length === 0) ? (
             <p className="text-xs text-[var(--app-text-muted)] italic">
-              Belum ada hadiah yang perlu diklaim.
+              {t('assistantObjectivesView.claims.noRewards')}
             </p>
           ) : (
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
@@ -3574,7 +3750,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             <div className="flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-rose-500" />
               <h2 className="text-sm font-bold text-[var(--app-text)] tabular-nums">
-                Perlu diterapkan ({pendingPenalties.length})
+                {t('ownerObjectives.claims.toApply', { count: pendingPenalties.length })}
               </h2>
             </div>
             <div className="flex items-center gap-2">
@@ -3584,8 +3760,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 className="text-[11px] text-[var(--app-text-muted)] hover:text-[var(--app-text)] underline cursor-pointer tabular-nums"
               >
                 {showCompletedClaims
-                  ? 'Sembunyikan selesai'
-                  : `Lihat selesai (${completedPenalties.length})`}
+                  ? t('assistantObjectivesView.claims.hideCompleted')
+                  : t('assistantObjectivesView.claims.showCompletedCount', {
+                      count: completedPenalties.length,
+                    })}
               </button>
               <AppButton
                 type="button"
@@ -3604,7 +3782,11 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
-                <span>{copiedPenalties ? 'Tersalin' : 'Salin daftar'}</span>
+                <span>
+                  {copiedPenalties
+                    ? t('assistantObjectivesView.claims.copied')
+                    : t('assistantObjectivesView.claims.copyList')}
+                </span>
               </AppButton>
             </div>
           </div>
@@ -3612,7 +3794,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           {pendingPenalties.length === 0 &&
           (!showCompletedClaims || completedPenalties.length === 0) ? (
             <p className="text-xs text-[var(--app-text-muted)] italic">
-              Belum ada hukuman yang perlu diterapkan.
+              {t('assistantObjectivesView.claims.noPenalties')}
             </p>
           ) : (
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
@@ -3661,7 +3843,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-sky-500" />
               <h2 className="text-sm font-bold text-[var(--app-text)] tabular-nums">
-                Riwayat Pertandingan ({matches.length})
+                {t('assistantObjectivesView.history.matchTitle', {
+                  count: matches.length,
+                })}
               </h2>
             </div>
             <div className="flex items-center gap-2">
@@ -3672,7 +3856,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   </div>
                   <div className="hidden md:block">
                     <ColumnVisibilityControl
-                      columns={ASSISTANT_MATCH_COLUMNS}
+                      columns={assistantMatchColumns}
                       isVisible={isMatchColVisible}
                       onToggle={toggleMatchCol}
                       onReset={resetMatchCols}
@@ -3689,14 +3873,14 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 }}
                 className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
               >
-                + Catat Laga
+                {t('assistantObjectivesView.history.recordMatch')}
               </button>
             </div>
           </div>
 
           {matches.length === 0 ? (
             <p className="text-xs text-[var(--app-text-muted)] italic">
-              Belum ada pertandingan yang dicatat.
+              {t('assistantObjectivesView.history.noMatches')}
             </p>
           ) : (() => {
             const sortedMatches = [...matches].sort((a, b) =>
@@ -3719,15 +3903,20 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                             {m.opponent ? ` vs ${m.opponent}` : ''}
                           </div>
                           <div className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                            Musim {m.seasonYear || '-'} • {m.playerRows.length} pemain bermain (&gt;0 menit)
+                            {t('assistantObjectivesView.history.matchMeta', {
+                              season: m.seasonYear || '-',
+                              count: m.playerRows.length,
+                            })}
                           </div>
                         </div>
                         <ResponsiveActionMenu
-                          ariaLabel={`Aksi laga ${formatShortIdDate(m.matchDate)}`}
+                          ariaLabel={t('assistantObjectivesView.history.matchActionsAria', {
+                            date: formatShortIdDate(m.matchDate),
+                          })}
                           items={[
                             {
                               id: 'edit-match',
-                              label: 'Edit Pertandingan',
+                              label: t('assistantObjectivesView.history.editMatch'),
                               icon: <Edit2 className="w-3.5 h-3.5" />,
                               onClick: () => {
                                 setEditingMatch(m);
@@ -3736,18 +3925,18 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                             },
                             {
                               id: 'delete-match',
-                              label: 'Hapus Pertandingan',
+                              label: t('assistantObjectivesView.history.deleteMatch'),
                               icon: <Trash2 className="w-3.5 h-3.5" />,
                               onClick: () =>
                                 setConfirmState({
                                   isOpen: true,
                                   type: 'DELETE_MATCH',
                                   targetId: m.id,
-                                  title: 'Hapus Catatan Pertandingan',
-                                  message: `Hapus pertandingan tanggal ${formatShortIdDate(
-                                    m.matchDate
-                                  )}? Progres semua objektif akan dihitung ulang.`,
-                                  confirmLabel: 'Hapus',
+                                  title: t('assistantObjectivesView.history.deleteMatchTitle'),
+                                  message: t('assistantObjectivesView.history.deleteMatchMessage', {
+                                    date: formatShortIdDate(m.matchDate),
+                                  }),
+                                  confirmLabel: t('common.delete'),
                                   isDestructive: true,
                                 }),
                               tone: 'danger',
@@ -3765,16 +3954,20 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     <thead>
                       <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider">
                         {isMatchColVisible('matchDate') && (
-                          <th className="py-2 px-3">Tanggal &amp; Lawan</th>
+                          <th className="py-2 px-3">
+                            {t('assistantObjectivesView.columns.matchDateOpponent')}
+                          </th>
                         )}
                         {isMatchColVisible('seasonYear') && (
-                          <th className="py-2 px-3">Musim</th>
+                          <th className="py-2 px-3">{t('ownerObjectives.columns.season')}</th>
                         )}
                         {isMatchColVisible('playersCount') && (
-                          <th className="py-2 px-3 text-right">Pemain</th>
+                          <th className="py-2 px-3 text-right">{t('common.player')}</th>
                         )}
                         {isMatchColVisible('actions') && (
-                          <th className="py-2 px-3 text-right">Aksi</th>
+                          <th className="py-2 px-3 text-right">
+                            {t('assistantObjectivesView.columns.actions')}
+                          </th>
                         )}
                       </tr>
                     </thead>
@@ -3797,7 +3990,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           )}
                           {isMatchColVisible('playersCount') && (
                             <td className={`${assCell} text-right tabular-nums`}>
-                              {m.playerRows.length} pemain
+                              {t('assistantObjectivesView.history.playersCount', {
+                                count: m.playerRows.length,
+                              })}
                             </td>
                           )}
                           {isMatchColVisible('actions') && (
@@ -3810,7 +4005,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                     setIsMatchModalOpen(true);
                                   }}
                                   className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer"
-                                  title="Edit pertandingan"
+                                  title={t('assistantObjectivesView.history.editMatchTitle')}
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
@@ -3821,16 +4016,16 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                                       isOpen: true,
                                       type: 'DELETE_MATCH',
                                       targetId: m.id,
-                                      title: 'Hapus Catatan Pertandingan',
-                                      message: `Hapus pertandingan tanggal ${formatShortIdDate(
-                                        m.matchDate
-                                      )}? Progres semua objektif akan dihitung ulang.`,
-                                      confirmLabel: 'Hapus',
+                                      title: t('assistantObjectivesView.history.deleteMatchTitle'),
+                                      message: t('assistantObjectivesView.history.deleteMatchMessage', {
+                                        date: formatShortIdDate(m.matchDate),
+                                      }),
+                                      confirmLabel: t('common.delete'),
                                       isDestructive: true,
                                     })
                                   }
                                   className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                                  title="Hapus pertandingan"
+                                  title={t('assistantObjectivesView.history.deleteMatchTooltip')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -3848,7 +4043,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   visibleCount={visibleMatchesCount}
                   step={20}
                   onLoadMore={() => setVisibleMatchesCount((c) => c + 20)}
-                  itemLabel="pertandingan"
+                  itemLabel={t('assistantObjectivesView.history.matchItemLabel')}
                 />
               </div>
             );
@@ -3861,7 +4056,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             <div className="flex items-center gap-2">
               <History className="w-4 h-4 text-[var(--club-accent-text)]" />
               <h2 className="text-sm font-bold text-[var(--app-text)] tabular-nums">
-                Riwayat Status ({statusHistory.length})
+                {t('assistantObjectivesView.history.statusTitle', {
+                  count: statusHistory.length,
+                })}
               </h2>
             </div>
             <div className="flex items-center gap-2">
@@ -3869,7 +4066,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 <>
                   <div className="hidden md:block">
                     <ColumnVisibilityControl
-                      columns={ASSISTANT_STATUS_COLUMNS}
+                      columns={assistantStatusColumns}
                       isVisible={isStatusColVisible}
                       onToggle={toggleStatusCol}
                       onReset={resetStatusCols}
@@ -3884,16 +4081,18 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       setConfirmState({
                         isOpen: true,
                         type: 'UNDO_STATUS',
-                        title: 'Batalkan Perubahan Status Terakhir',
-                        message: `Kembalikan status "${statusHistory[0].objectiveTitle}" dari ${
-                          OBJECTIVE_STATUS_LABELS[statusHistory[0].newStatus]
-                        } ke ${OBJECTIVE_STATUS_LABELS[statusHistory[0].previousStatus]}?`,
-                        confirmLabel: 'Undo Terakhir',
+                        title: t('ownerObjectives.history.undoStatusTitle'),
+                        message: t('assistantObjectivesView.history.undoStatusMessage', {
+                          title: statusHistory[0].objectiveTitle,
+                          from: objectiveStatusLabel(statusHistory[0].newStatus),
+                          to: objectiveStatusLabel(statusHistory[0].previousStatus),
+                        }),
+                        confirmLabel: t('assistantObjectivesView.history.undoConfirm'),
                       })
                     }
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Undo Terakhir</span>
+                    <span>{t('assistantObjectivesView.history.undoConfirm')}</span>
                   </AppButton>
                 </>
               )}
@@ -3902,7 +4101,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
           {statusHistory.length === 0 ? (
             <p className="text-xs text-[var(--app-text-muted)] italic">
-              Belum ada riwayat penutupan atau perubahan status objektif.
+              {t('assistantObjectivesView.history.noStatusHistory')}
             </p>
           ) : (() => {
             const pagedStatus = statusHistory.slice(0, visibleStatusHistoryCount);
@@ -3921,9 +4120,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                             {sh.objectiveTitle}
                           </div>
                           <div className="text-[11px] text-[var(--app-text-muted)]">
-                            {OBJECTIVE_STATUS_LABELS[sh.previousStatus]} →{' '}
+                            {objectiveStatusLabel(sh.previousStatus)} →{' '}
                             <strong className="text-[var(--app-text)]">
-                              {OBJECTIVE_STATUS_LABELS[sh.newStatus]}
+                              {objectiveStatusLabel(sh.newStatus)}
                             </strong>
                           </div>
                         </div>
@@ -3942,16 +4141,20 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     <thead>
                       <tr className="bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text-muted)] uppercase tracking-wider">
                         {isStatusColVisible('objective') && (
-                          <th className="py-2 px-3">Objektif</th>
+                          <th className="py-2 px-3">{t('ownerObjectives.columns.objective')}</th>
                         )}
                         {isStatusColVisible('transition') && (
-                          <th className="py-2 px-3">Perubahan Status</th>
+                          <th className="py-2 px-3">
+                            {t('assistantObjectivesView.columns.statusChange')}
+                          </th>
                         )}
                         {isStatusColVisible('gameDate') && (
-                          <th className="py-2 px-3">Tanggal Game</th>
+                          <th className="py-2 px-3">{t('ownerObjectives.columns.gameDate')}</th>
                         )}
                         {isStatusColVisible('seasonYear') && (
-                          <th className="py-2 px-3 text-right">Musim</th>
+                          <th className="py-2 px-3 text-right">
+                            {t('ownerObjectives.columns.season')}
+                          </th>
                         )}
                       </tr>
                     </thead>
@@ -3968,9 +4171,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                           )}
                           {isStatusColVisible('transition') && (
                             <td className={assCell}>
-                              {OBJECTIVE_STATUS_LABELS[sh.previousStatus]} →{' '}
+                              {objectiveStatusLabel(sh.previousStatus)} →{' '}
                               <strong className="text-[var(--app-text)]">
-                                {OBJECTIVE_STATUS_LABELS[sh.newStatus]}
+                                {objectiveStatusLabel(sh.newStatus)}
                               </strong>
                             </td>
                           )}
@@ -3995,7 +4198,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   visibleCount={visibleStatusHistoryCount}
                   step={20}
                   onLoadMore={() => setVisibleStatusHistoryCount((c) => c + 20)}
-                  itemLabel="riwayat status"
+                  itemLabel={t('ownerObjectives.history.statusItemLabel')}
                 />
               </div>
             );
@@ -4046,8 +4249,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           isOpen={Boolean(closeModalObj)}
           onClose={() => setCloseModalObj(null)}
           closeDisabled={closeSaving}
-          title={`Tutup Objektif: ${closeModalObj.title}`}
-          subtitle="Pilih hasil akhir dan periksa daftar penerima hadiah atau hukuman."
+          title={t('assistantObjectivesView.closeModal.title', {
+            title: closeModalObj.title,
+          })}
+          subtitle={t('assistantObjectivesView.closeModal.subtitle')}
           icon={<CheckCircle2 className="w-4 h-4 text-[var(--club-accent-text)]" />}
           maxWidthClass="md:max-w-lg"
           footer={
@@ -4060,7 +4265,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 disabled={closeSaving}
                 className="w-full sm:w-auto"
               >
-                Batal
+                {t('common.cancel')}
               </AppButton>
               <AppButton
                 type="button"
@@ -4070,7 +4275,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 disabled={closeSaving}
                 className="w-full sm:w-auto"
               >
-                {closeSaving ? 'Menyimpan...' : 'Konfirmasi Tutup Objektif'}
+                {closeSaving
+                  ? t('common.saving')
+                  : t('assistantObjectivesView.closeModal.confirmButton')}
               </AppButton>
             </>
           }
@@ -4081,21 +4288,21 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 [
                   {
                     id: 'SUCCEEDED',
-                    label: 'Berhasil',
+                    label: t('ownerObjectives.status.succeeded'),
                     Icon: CheckCircle2,
                     activeClass:
                       'bg-emerald-500/20 border-emerald-500 text-emerald-700 dark:text-emerald-300',
                   },
                   {
                     id: 'FAILED',
-                    label: 'Gagal',
+                    label: t('ownerObjectives.status.failed'),
                     Icon: XCircle,
                     activeClass:
                       'bg-rose-500/20 border-rose-500 text-rose-700 dark:text-rose-300',
                   },
                   {
                     id: 'CANCELLED',
-                    label: 'Dibatalkan',
+                    label: t('ownerObjectives.status.cancelled'),
                     Icon: Ban,
                     activeClass:
                       'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text)]',
@@ -4116,7 +4323,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     }}
                     title={
                       isLockedCancel
-                        ? "Objektif otomatis tidak bisa dibatalkan (aktifkan 'Izinkan membatalkan objektif otomatis' di Kotak Masuk jika diperlukan)."
+                        ? t('ownerObjectives.card.autoCancelLockedTitle')
                         : undefined
                     }
                     className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -4134,14 +4341,14 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Tanggal Penutupan
+                {t('assistantObjectivesView.closeModal.closingDate')}
               </label>
               <DatePicker
                 value={closeGameDate}
                 onChange={(iso) => setCloseGameDate(iso)}
                 clearable={false}
                 size="sm"
-                label="Tanggal Penutupan"
+                label={t('assistantObjectivesView.closeModal.closingDate')}
               />
             </div>
 
@@ -4149,20 +4356,23 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             {closeModalPreview && (
               <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2 text-xs">
                 <div className="font-bold text-[var(--app-text)] tabular-nums">
-                  Pratinjau Dampak Penutupan (Progres:{' '}
-                  {formatMetricNumber(closeModalPreview.progress.totalProgress)}):
+                  {t('assistantObjectivesView.closeModal.previewTitle', {
+                    progress: formatMetricNumber(
+                      closeModalPreview.progress.totalProgress
+                    ),
+                  })}
                 </div>
 
                 {closeModalPreview.mode === 'SUCCEEDED' && (
                   <>
                     {closeModalPreview.claims.length === 0 ? (
                       <div className="text-amber-600 dark:text-amber-300 text-[11px]">
-                        Belum ada tingkatan target yang tercapai atau teks hadiah kosong.
+                        {t('assistantObjectivesView.closeModal.noAchievedTiers')}
                       </div>
                     ) : (
                       <div className="space-y-1 max-h-40 overflow-y-auto">
                         <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                          Akan masuk ke "Perlu diklaim":
+                          {t('assistantObjectivesView.closeModal.willEnterClaims')}
                         </div>
                         {closeModalPreview.claims.map((c) => (
                           <div key={c.id} className="text-[var(--app-text-secondary)] text-[11px] break-words">
@@ -4174,13 +4384,14 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                     )}
                     {closeModalPreview.excludedMembers.length > 0 && (
                       <div className="pt-1.5 border-t border-[var(--app-border)] text-[11px] text-amber-600 dark:text-amber-300 break-words">
-                        Tidak mendapat hadiah (kontribusi kurang):{' '}
-                        {closeModalPreview.excludedMembers
-                          .map(
-                            (m) =>
-                              `${m.playerName} (${formatMetricNumber(m.total)})`
-                          )
-                          .join(', ')}
+                        {t('assistantObjectivesView.closeModal.excludedMembers', {
+                          members: closeModalPreview.excludedMembers
+                            .map(
+                              (m) =>
+                                `${m.playerName} (${formatMetricNumber(m.total)})`
+                            )
+                            .join(', '),
+                        })}
                       </div>
                     )}
                   </>
@@ -4190,12 +4401,12 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   <>
                     {closeModalPreview.penalties.length === 0 ? (
                       <div className="text-[var(--app-text-muted)] text-[11px]">
-                        Tidak ada hukuman yang ditetapkan pada objektif ini.
+                        {t('assistantObjectivesView.closeModal.noPenalties')}
                       </div>
                     ) : (
                       <div className="space-y-1 max-h-40 overflow-y-auto">
                         <div className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
-                          Akan masuk ke "Perlu diterapkan":
+                          {t('assistantObjectivesView.closeModal.willEnterPenalties')}
                         </div>
                         {closeModalPreview.penalties.map((p) => (
                           <div key={p.id} className="text-[var(--app-text-secondary)] text-[11px] break-words">
@@ -4210,7 +4421,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
                 {closeModalPreview.mode === 'CANCELLED' && (
                   <div className="text-[var(--app-text-muted)] text-[11px]">
-                    Objektif akan dibatalkan tanpa hadiah maupun hukuman.
+                    {t('assistantObjectivesView.closeModal.cancelledNote')}
                   </div>
                 )}
               </div>
@@ -4225,7 +4436,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
           isOpen={isRandomModalOpen}
           onClose={() => setIsRandomModalOpen(false)}
           title={randomDraft.title}
-          subtitle="Tawaran Acak Sponsor"
+          subtitle={t('assistantObjectivesView.randomModal.subtitle')}
           icon={<Sparkles className="w-4 h-4 text-amber-500" />}
           maxWidthClass="md:max-w-lg"
           footer={
@@ -4238,7 +4449,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 className="w-full sm:w-auto"
               >
                 <Dices className="w-3.5 h-3.5 text-amber-500" />
-                <span>Acak ulang</span>
+                <span>{t('assistantObjectivesView.randomModal.reroll')}</span>
               </AppButton>
               <AppButton
                 type="button"
@@ -4248,7 +4459,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 className="w-full sm:w-auto text-sky-700 dark:text-sky-300"
               >
                 <Edit2 className="w-3.5 h-3.5" />
-                <span>Edit dulu</span>
+                <span>{t('assistantObjectivesView.randomModal.editFirst')}</span>
               </AppButton>
               <AppButton
                 type="button"
@@ -4258,7 +4469,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 disabled={saving}
                 className="w-full sm:w-auto"
               >
-                {saving ? 'Menyimpan...' : 'Terima'}
+                {saving
+                  ? t('common.saving')
+                  : t('assistantObjectivesView.randomModal.accept')}
               </AppButton>
             </>
           }
@@ -4273,7 +4486,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
             {/* Editable Sponsor Field + Acak ulang sponsor saja */}
             <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
               <label className="block text-[11px] font-semibold text-[var(--app-text-secondary)]">
-                Nama Sponsor (Opsional — bisa diedit langsung)
+                {t('assistantObjectivesView.randomModal.sponsorLabel')}
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="relative flex-1 min-w-0">
@@ -4294,7 +4507,7 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       });
                       setShowRandomSponsorSuggestions(true);
                     }}
-                    placeholder="Ketik bebas nama sponsor..."
+                    placeholder={t('assistantObjectivesView.randomModal.sponsorPlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                   {showRandomSponsorSuggestions && (() => {
@@ -4335,20 +4548,22 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                   size="sm"
                   onClick={handleRerollSponsorOnly}
                   className="text-amber-700 dark:text-amber-300 shrink-0"
-                  title="Ganti sponsor saja tanpa mengubah templat dan pemain"
+                  title={t('assistantObjectivesView.randomModal.rerollSponsorTitle')}
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Acak ulang sponsor saja</span>
+                  <span>{t('assistantObjectivesView.randomModal.rerollSponsor')}</span>
                 </AppButton>
               </div>
               <p className="text-[10px] text-[var(--app-text-muted)]">
-                Nama acak bersifat fiktif dan bisa kebetulan mirip merek nyata. Edit kalau perlu. Aplikasi tidak memakai logo.
+                {t('assistantObjectiveForm.sponsor.note')}
               </p>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2.5 text-xs">
               <div>
-                <span className="text-[var(--app-text-muted)]">Target:</span>{' '}
+                <span className="text-[var(--app-text-muted)]">
+                  {t('assistantObjectivesView.randomModal.targetLabel')}
+                </span>{' '}
                 {randomDraft.targetType === 'INDIVIDUAL' && randomDraft.player ? (
                   <strong className="text-[var(--app-text)]">
                     {randomDraft.player.position} • {randomDraft.player.name}
@@ -4356,8 +4571,10 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                 ) : (
                   <div className="mt-1 space-y-1">
                     <strong className="text-indigo-600 dark:text-indigo-300">
-                      Kelompok: {randomDraft.groupLabel} (
-                      {randomDraft.groupMembers.length} pemain)
+                      {t('assistantObjectivesView.randomModal.groupTarget', {
+                        label: randomDraft.groupLabel,
+                        count: randomDraft.groupMembers.length,
+                      })}
                     </strong>
                     <div className="flex flex-wrap gap-1">
                       {randomDraft.groupMembers.map((m) => (
@@ -4374,7 +4591,9 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
               </div>
 
               <div className="break-words">
-                <span className="text-[var(--app-text-muted)]">Aturan:</span>{' '}
+                <span className="text-[var(--app-text-muted)]">
+                  {t('assistantObjectivesView.card.ruleLabel')}
+                </span>{' '}
                 <span className="text-[var(--app-text)] font-medium">
                   {formatObjectiveRuleSummary(
                     {
@@ -4386,22 +4605,28 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
                       minQualifyingMembersPerMatch:
                         randomDraft.template.minQualifyingMembersPerMatch,
                     },
-                    settings.metricCatalog
+                    settings.metricCatalog,
+                    t
                   )}
                 </span>
               </div>
 
               <div className="space-y-1">
-                <span className="text-[var(--app-text-muted)] block">Target &amp; Hadiah:</span>
-                {randomDraft.template.tiers.map((t, idx) => (
+                <span className="text-[var(--app-text-muted)] block">
+                  {t('assistantObjectivesView.randomModal.targetsRewards')}
+                </span>
+                {randomDraft.template.tiers.map((tier, idx) => (
                   <div
-                    key={t.id}
+                    key={tier.id}
                     className="flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300 tabular-nums"
                   >
                     <Trophy className="w-3.5 h-3.5 shrink-0" />
                     <span className="break-words">
-                      Tier {idx + 1} ({formatMetricNumber(t.targetValue)}):{' '}
-                      {t.rewardText}
+                      {t('assistantObjectivesView.randomModal.tierLine', {
+                        index: idx + 1,
+                        target: formatMetricNumber(tier.targetValue),
+                        reward: tier.rewardText,
+                      })}
                     </span>
                   </div>
                 ))}
@@ -4409,12 +4634,16 @@ export const AssistantObjectivesView: React.FC<AssistantObjectivesViewProps> = (
 
               {randomDraft.template.penaltyText && (
                 <div className="text-[11px] text-rose-600 dark:text-rose-300 break-words">
-                  Hukuman jika gagal: {randomDraft.template.penaltyText}
+                  {t('assistantObjectivesView.randomModal.penaltyLine', {
+                    penalty: randomDraft.template.penaltyText,
+                  })}
                 </div>
               )}
               <div className="text-[11px] text-[var(--app-text-muted)] tabular-nums">
-                Periode bawaan: {formatShortIdDate(currentGameDate)} s.d. Akhir Musim{' '}
-                {currentSeason.seasonYear}
+                {t('assistantObjectivesView.randomModal.defaultPeriod', {
+                  start: formatShortIdDate(currentGameDate),
+                  season: currentSeason.seasonYear,
+                })}
               </div>
             </div>
           </div>

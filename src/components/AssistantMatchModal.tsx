@@ -12,6 +12,7 @@ import {
 } from '../utils/assistantObjectives';
 import { isValidIsoDate } from '../utils/age';
 import { DatePicker } from './DatePicker';
+import { useT } from '../context/LanguageContext';
 import {
   APP_INPUT_CLS,
   APP_SELECT_CLS,
@@ -52,6 +53,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
   saving,
   onSave,
 }) => {
+  const t = useT();
   const [matchDate, setMatchDate] = useState(currentGameDate);
   const [opponent, setOpponent] = useState('');
   const [objectiveFilterId, setObjectiveFilterId] = useState<string>('ALL');
@@ -253,7 +255,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
     setFormError(null);
 
     if (!isValidIsoDate(matchDate)) {
-      setFormError('Tanggal pertandingan tidak valid.');
+      setFormError(t('assistantMatchModal.validationDate'));
       return;
     }
 
@@ -267,7 +269,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
 
     if (activeRows.length === 0) {
       setFormError(
-        'Minimal 1 pemain harus memiliki Menit > 0 agar pertandingan dapat dicatat.'
+        t('assistantMatchModal.validationMinPlayers')
       );
       return;
     }
@@ -282,7 +284,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
       });
       onClose();
     } catch (err: any) {
-      setFormError(err?.message || 'Gagal menyimpan catatan pertandingan.');
+      setFormError(err?.message || t('assistantMatchModal.saveFailed'));
     }
   };
 
@@ -292,8 +294,8 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
       onClose={onClose}
       closeDisabled={saving}
       maxWidthClass="md:max-w-5xl"
-      title={editingMatch ? 'Edit Catatan Pertandingan' : 'Catat Pertandingan'}
-      subtitle="Isi statistik pemain target objektif aktif. Baris dengan Menit kosong atau 0 tidak dihitung."
+      title={editingMatch ? t('assistantMatchModal.titleEdit') : t('assistantMatchModal.titleNew')}
+      subtitle={t('assistantMatchModal.subtitle')}
       icon={
         <div className="w-8 h-8 rounded-lg bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[var(--club-accent-text)] flex items-center justify-center">
           <Calendar className="w-4 h-4" />
@@ -308,7 +310,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('assistantMatchModal.cancel')}
           </AppButton>
           <AppButton
             type="submit"
@@ -318,10 +320,10 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
             className="w-full sm:w-auto"
           >
             {saving
-              ? 'Menyimpan...'
+              ? t('assistantMatchModal.saving')
               : editingMatch
-              ? 'Simpan Perubahan Pertandingan'
-              : 'Simpan Pertandingan'}
+              ? t('assistantMatchModal.saveEdit')
+              : t('assistantMatchModal.saveNew')}
           </AppButton>
         </div>
       }
@@ -337,26 +339,26 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-3.5">
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Tanggal Pertandingan
+              {t('assistantMatchModal.matchDate')}
             </label>
             <DatePicker
               value={matchDate}
               onChange={(iso) => setMatchDate(iso)}
               clearable={false}
               size="sm"
-              label="Tanggal Pertandingan"
+              label={t('assistantMatchModal.matchDate')}
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Lawan (Opsional)
+              {t('assistantMatchModal.opponent')}
             </label>
             <input
               type="text"
               value={opponent}
               onChange={(e) => setOpponent(e.target.value)}
-              placeholder="Contoh: Liverpool, Real Madrid"
+              placeholder={t('assistantMatchModal.opponentPlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>
@@ -364,19 +366,19 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1 flex items-center gap-1">
               <Filter className="w-3 h-3 text-[var(--club-accent-text)]" />
-              <span>Hanya Anggota Objektif</span>
+              <span>{t('assistantMatchModal.onlyObjectiveMembers')}</span>
             </label>
             <select
               value={objectiveFilterId}
               onChange={(e) => setObjectiveFilterId(e.target.value)}
               className={`w-full ${APP_SELECT_CLS}`}
             >
-              <option value="ALL">Semua Target Objektif Aktif</option>
+              <option value="ALL">{t('assistantMatchModal.allActiveTargets')}</option>
               {activeObjectives.map((obj) => (
                 <option key={obj.id} value={obj.id}>
                   {obj.title} (
                   {obj.targetType === 'GROUP'
-                    ? `Kelompok: ${obj.groupLabel || obj.groupMembers.length}`
+                    ? t('assistantMatchModal.groupOption', { group: obj.groupLabel || obj.groupMembers.length })
                     : obj.playerName}
                   )
                 </option>
@@ -397,7 +399,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
                 className="w-full sm:w-auto"
               >
                 <Users className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                <span>Tambahkan semua anggota kelompok</span>
+                <span>{t('assistantMatchModal.addAllGroupMembers')}</span>
               </AppButton>
             )}
           </div>
@@ -409,7 +411,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
                 onChange={(e) => setExtraPlayerId(e.target.value)}
                 className={`flex-1 sm:w-64 ${APP_SELECT_CLS}`}
               >
-                <option value="">+ Tambah pemain lain ke tabel...</option>
+                <option value="">{t('assistantMatchModal.addOtherPlayer')}</option>
                 {addableSquadPlayers.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.position} • {p.name}
@@ -422,7 +424,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
                   variant="primary"
                   size="sm"
                   onClick={handleAddSinglePlayer}
-                  aria-label="Tambah pemain"
+                  aria-label={t('assistantMatchModal.addPlayerAria')}
                 >
                   <Plus className="w-4 h-4" />
                 </AppButton>
@@ -434,7 +436,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
         {/* Stats List (Mobile Cards <768px + Desktop Matrix Table >=768px) */}
         {displayedPlayerIds.length === 0 ? (
           <div className="p-8 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-center text-xs text-[var(--app-text-muted)]">
-            Belum ada pemain target dari objektif aktif. Tambahkan objektif aktif atau pilih pemain tambahan di atas.
+            {t('assistantMatchModal.empty')}
           </div>
         ) : (
           <>
@@ -473,7 +475,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
                             : 'bg-[var(--app-surface)] text-[var(--app-text-muted)] border border-[var(--app-border)]'
                         }`}
                       >
-                        {isCounted ? 'Dihitung' : 'Menit = 0'}
+                        {isCounted ? t('assistantMatchModal.counted') : t('assistantMatchModal.minutesZero')}
                       </span>
                     </div>
 
@@ -534,7 +536,7 @@ export const AssistantMatchModal: React.FC<AssistantMatchModalProps> = ({
                 <thead className="bg-[var(--app-surface)] text-[var(--app-text-secondary)] border-b border-[var(--app-border)] text-[11px] uppercase tracking-wider">
                   <tr>
                     <th className="py-2.5 px-3 sticky left-0 bg-[var(--app-surface)] z-10 min-w-[160px]">
-                      Pemain
+                      {t('assistantMatchModal.player')}
                     </th>
                     {visibleMetrics.map((m) => (
                       <th key={m.id} className="py-2.5 px-2.5 text-center min-w-[85px]">

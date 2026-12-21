@@ -37,6 +37,7 @@ import {
 } from '../utils/assistantObjectives';
 import { formatBirthDateDisplay, getEffectiveAgeReferenceDate, isValidIsoDate } from '../utils/age';
 import { DatePicker } from './DatePicker';
+import { useT } from '../context/LanguageContext';
 import {
   APP_INPUT_CLS,
   APP_SELECT_CLS,
@@ -113,10 +114,10 @@ interface AssistantObjectiveFormModalProps {
 }
 
 const POSITION_GROUP_LABELS: Record<AssistantPositionGroupCode, string> = {
-  GK: 'Kiper (GK)',
-  DF: 'Bek (DF)',
-  MF: 'Gelandang (MF)',
-  FW: 'Penyerang (FW)',
+  GK: 'assistantObjectiveForm.positionGroup.gk',
+  DF: 'assistantObjectiveForm.positionGroup.df',
+  MF: 'assistantObjectiveForm.positionGroup.mf',
+  FW: 'assistantObjectiveForm.positionGroup.fw',
 };
 
 const makeId = (prefix: string) =>
@@ -152,6 +153,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
   onSave,
   onSaveSponsorToList,
 }) => {
+  const t = useT();
   const metricCatalog = settings.metricCatalog;
   const squadPool = useMemo(
     () => players.filter((p) => p.category === 'FIRST_TEAM' || p.category === 'U21'),
@@ -625,7 +627,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
     aiUserCancelledRef.current = false;
     setAiLoading(true);
     setAiNoticeMsg(null);
-    setAiStatusMsg('Meminta 5 usulan sponsor fiktif dari AI...');
+    setAiStatusMsg(t('assistantObjectiveForm.ai.requesting', { count: 5 }));
 
     const selectedSectorObj =
       selectedSponsorSectorId !== 'ALL'
@@ -701,7 +703,10 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
 
         if (attempt > 0) {
           setAiStatusMsg(
-            `Mengulang panggilan AI (percobaan ${attempt + 1}/${maxAttempts})...`
+            t('assistantObjectiveForm.ai.retrying', {
+              attempt: attempt + 1,
+              max: maxAttempts,
+            })
           );
         }
 
@@ -728,7 +733,10 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
           const delayMs = retryDelaysMs[attempt];
           const codeLabel = timedOut ? 'timeout' : String(res?.status);
           setAiStatusMsg(
-            `Layanan AI sibuk (${codeLabel}), mencoba ulang dalam ${delayMs / 1000} detik...`
+            t('assistantObjectiveForm.ai.busy', {
+              reason: codeLabel,
+              seconds: delayMs / 1000,
+            })
           );
           await sleepWithAbort(delayMs);
           continue;
@@ -746,7 +754,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
         });
         setAiSuggestions(localFallback);
         setAiNoticeMsg(
-          'AI belum merespons — memakai generator lokal untuk 5 saran sponsor.'
+          t('assistantObjectiveForm.ai.fallbackNoResponse', { count: 5 })
         );
       }
     } catch (err: any) {
@@ -761,7 +769,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
         });
         setAiSuggestions(localFallback);
         setAiNoticeMsg(
-          'AI gagal dihubungi — memakai generator lokal untuk 5 saran sponsor.'
+          t('assistantObjectiveForm.ai.fallbackFailed', { count: 5 })
         );
       }
     } finally {
@@ -864,33 +872,33 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
     setFormError(null);
 
     if (!title.trim()) {
-      setFormError('Judul objektif wajib diisi.');
+      setFormError(t('assistantObjectiveForm.validation.titleRequired'));
       return;
     }
     if (!isValidIsoDate(startDate)) {
-      setFormError('Tanggal mulai tidak valid.');
+      setFormError(t('assistantObjectiveForm.validation.startDateInvalid'));
       return;
     }
     if (deadlineType === 'END_OF_SEASON' && !deadlineSeasonYear.trim()) {
-      setFormError('Pilih musim batas waktu.');
+      setFormError(t('assistantObjectiveForm.validation.deadlineSeasonRequired'));
       return;
     }
     if (
       deadlineType === 'SEASON_RANGE' &&
       (!deadlineSeasonStart.trim() || !deadlineSeasonEnd.trim())
     ) {
-      setFormError('Isi musim awal dan musim akhir untuk rentang musim.');
+      setFormError(t('assistantObjectiveForm.validation.deadlineRangeRequired'));
       return;
     }
     if (deadlineType === 'SPECIFIC_DATE' && !isValidIsoDate(deadlineDate)) {
-      setFormError('Tanggal batas waktu tertentu tidak valid.');
+      setFormError(t('assistantObjectiveForm.validation.deadlineDateInvalid'));
       return;
     }
 
     if (targetType === 'INDIVIDUAL') {
       const playerObj = squadPool.find((p) => p.id === selectedPlayerId);
       if (!playerObj) {
-        setFormError('Pilih satu pemain dari Skuad Utama atau U21.');
+        setFormError(t('assistantObjectiveForm.validation.playerRequired'));
         return;
       }
       if (
@@ -898,32 +906,33 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
         activeIndividualOwnerMap.has(playerObj.id)
       ) {
         setFormError(
-          `${playerObj.name} sudah memiliki objektif perorangan aktif ("${activeIndividualOwnerMap.get(
-            playerObj.id
-          )}"). Nonaktifkan aturan "Satu pemain hanya satu objektif aktif" di Pengaturan jika ingin menumpuk.`
+          t('assistantObjectiveForm.validation.playerAlreadyHasObjective', {
+            player: playerObj.name,
+            title: activeIndividualOwnerMap.get(playerObj.id) || '',
+          })
         );
         return;
       }
     } else {
       if (!groupLabel.trim()) {
-        setFormError('Nama / label kelompok wajib diisi.');
+        setFormError(t('assistantObjectiveForm.validation.groupLabelRequired'));
         return;
       }
       if (lockedMembers.length === 0) {
-        setFormError('Kelompok harus memiliki minimal 1 anggota pemain.');
+        setFormError(t('assistantObjectiveForm.validation.groupMembersRequired'));
         return;
       }
     }
 
     if (ruleMode === 'ACCUMULATION') {
       if (!accumulationMetricId) {
-        setFormError('Pilih metrik untuk aturan akumulasi.');
+        setFormError(t('assistantObjectiveForm.validation.accumulationMetricRequired'));
         return;
       }
     } else {
       const nonEmptyGroups = conditionGroups.filter((g) => g.conditions.length > 0);
       if (nonEmptyGroups.length === 0) {
-        setFormError('Tambahkan minimal 1 syarat pertandingan.');
+        setFormError(t('assistantObjectiveForm.validation.conditionRequired'));
         return;
       }
     }
@@ -938,7 +947,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
       .sort((a, b) => a.targetValue - b.targetValue);
 
     if (validTiers.length === 0) {
-      setFormError('Tambahkan minimal 1 tingkatan target dengan angka target > 0.');
+      setFormError(t('assistantObjectiveForm.validation.tierRequired'));
       return;
     }
 
@@ -1007,7 +1016,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
       });
       onClose();
     } catch (err: any) {
-      setFormError(err?.message || 'Gagal menyimpan objektif.');
+      setFormError(err?.message || t('assistantObjectiveForm.validation.saveFailed'));
     }
   };
 
@@ -1024,10 +1033,10 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
       maxWidthClass="md:max-w-3xl"
       title={
         editingObjective
-          ? 'Edit Objektif Asisten Manager'
-          : 'Tambah Objektif Asisten Manager'
+          ? t('assistantObjectiveForm.modal.titleEdit')
+          : t('assistantObjectiveForm.modal.titleNew')
       }
-      subtitle="Target performa perorangan atau kelompok pemain lintas musim"
+      subtitle={t('assistantObjectiveForm.modal.subtitle')}
       icon={
         <div className="w-8 h-8 rounded-lg bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[var(--club-accent-text)] flex items-center justify-center">
           <Layers className="w-4 h-4" />
@@ -1042,7 +1051,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
             disabled={saving}
             className="w-full sm:w-auto"
           >
-            Batal
+            {t('common.cancel')}
           </AppButton>
           <AppButton
             type="submit"
@@ -1052,10 +1061,10 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
             className="w-full sm:w-auto"
           >
             {saving
-              ? 'Menyimpan...'
+              ? t('common.saving')
               : editingObjective
-              ? 'Simpan Perubahan'
-              : 'Simpan Objektif'}
+              ? t('assistantObjectiveForm.modal.saveChanges')
+              : t('assistantObjectiveForm.modal.saveObjective')}
           </AppButton>
         </div>
       }
@@ -1070,19 +1079,19 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
         {/* 1. Informasi Dasar */}
         <div className="space-y-3 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-4">
           <h3 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-            1. Informasi Dasar
+            {t('assistantObjectiveForm.sections.basicInfo')}
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Judul Objektif *
+                {t('assistantObjectiveForm.fields.titleLabel')}
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Contoh: Key Pass King, Target 20 Gol Striker"
+                placeholder={t('assistantObjectiveForm.fields.titlePlaceholder')}
                 className={APP_INPUT_CLS}
                 required
               />
@@ -1090,7 +1099,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
 
             <div className="sm:col-span-2 space-y-2">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)]">
-                Nama Sponsor (Opsional)
+                {t('assistantObjectiveForm.sponsor.label')}
               </label>
 
               <div className="flex flex-col sm:flex-row gap-2">
@@ -1108,7 +1117,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                       setShowSponsorSuggestions(true);
                       setSponsorSavedFeedback(false);
                     }}
-                    placeholder="Ketik bebas nama sponsor apa pun atau klik Acak..."
+                    placeholder={t('assistantObjectiveForm.sponsor.placeholder')}
                     className={APP_INPUT_CLS}
                   />
                   {showSponsorSuggestions && filteredSponsorSuggestions.length > 0 && (
@@ -1128,10 +1137,10 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                           <span className="truncate font-medium">{item.name}</span>
                           <span className="text-[10px] text-[var(--app-text-muted)] shrink-0">
                             {item.origin === 'BOTH'
-                              ? 'Pernah dipakai • Daftar'
+                              ? t('assistantObjectiveForm.sponsor.originBoth')
                               : item.origin === 'USED'
-                              ? 'Pernah dipakai'
-                              : 'Daftar sponsor'}
+                              ? t('assistantObjectiveForm.sponsor.originUsed')
+                              : t('assistantObjectiveForm.sponsor.originList')}
                           </span>
                         </button>
                       ))}
@@ -1144,10 +1153,10 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   <select
                     value={selectedSponsorSectorId}
                     onChange={(e) => setSelectedSponsorSectorId(e.target.value)}
-                    title="Pilih sektor untuk generator lokal (opsional)"
+                    title={t('assistantObjectiveForm.sponsor.sectorTitle')}
                     className={`flex-1 sm:flex-none ${APP_SELECT_CLS}`}
                   >
-                    <option value="ALL">Semua sektor</option>
+                    <option value="ALL">{t('assistantObjectiveForm.sponsor.allSectors')}</option>
                     {wordBank.sectors.map((sec) => (
                       <option key={sec.id} value={sec.id}>
                         {sec.name}
@@ -1159,10 +1168,10 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                     type="button"
                     onClick={handleLocalRandomSponsor}
                     className="min-h-[44px] sm:min-h-[40px] px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-                    title="Buat nama sponsor fiktif secara instan dari bank kata"
+                    title={t('assistantObjectiveForm.sponsor.randomTitle')}
                   >
                     <Dices className="w-3.5 h-3.5" />
-                    <span>Acak</span>
+                    <span>{t('assistantObjectiveForm.sponsor.randomButton')}</span>
                   </button>
 
                   <button
@@ -1175,7 +1184,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                    <span>Buat dengan AI</span>
+                    <span>{t('assistantObjectiveForm.sponsor.aiButton')}</span>
                   </button>
                 </div>
               </div>
@@ -1188,8 +1197,8 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                       <Check className="w-3 h-3" />
                       <span>
                         {sponsorSavedFeedback
-                          ? 'Tersimpan ke daftar saran'
-                          : 'Sudah ada di daftar saran'}
+                          ? t('assistantObjectiveForm.sponsor.savedToSuggestions')
+                          : t('assistantObjectiveForm.sponsor.alreadyInSuggestions')}
                       </span>
                     </span>
                   ) : (
@@ -1201,7 +1210,9 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                     >
                       <BookmarkPlus className="w-3 h-3" />
                       <span>
-                        {savingSponsorToList ? 'Menyimpan...' : 'Simpan ke daftar'}
+                        {savingSponsorToList
+                          ? t('common.saving')
+                          : t('assistantObjectiveForm.sponsor.saveToList')}
                       </span>
                     </button>
                   )}
@@ -1222,7 +1233,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                           handleGenerateAiSponsors();
                         }
                       }}
-                      placeholder="Tema atau sektor (opsional, mis. energi bersih, fintech, minuman)..."
+                      placeholder={t('assistantObjectiveForm.ai.themePlaceholder')}
                       className={`flex-1 ${APP_INPUT_CLS}`}
                     />
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1238,7 +1249,9 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                         ) : (
                           <Sparkles className="w-3.5 h-3.5" />
                         )}
-                        <span>{aiLoading ? 'Memproses...' : 'Usulkan 5 Nama'}</span>
+                        <span>{aiLoading
+                            ? t('common.processing')
+                            : t('assistantObjectiveForm.ai.suggest', { count: 5 })}</span>
                       </AppButton>
                       {aiLoading && (
                         <AppButton
@@ -1247,7 +1260,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                           size="sm"
                           onClick={handleCancelAiSponsors}
                         >
-                          Batalkan
+                          {t('assistantObjectiveForm.ai.cancel')}
                         </AppButton>
                       )}
                     </div>
@@ -1269,7 +1282,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   {aiSuggestions.length > 0 && (
                     <div className="space-y-1.5">
                       <div className="text-[11px] text-[var(--app-text-muted)]">
-                        Klik salah satu saran untuk memilih (tidak tersimpan otomatis):
+                        {t('assistantObjectiveForm.ai.suggestHint')}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {aiSuggestions.map((sug) => (
@@ -1296,13 +1309,13 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
               )}
 
               <p className="text-[11px] text-[var(--app-text-muted)]">
-                Nama acak bersifat fiktif dan bisa kebetulan mirip merek nyata. Edit kalau perlu. Aplikasi tidak memakai logo.
+                {t('assistantObjectiveForm.sponsor.note')}
               </p>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Sumber Objektif
+                {t('assistantObjectiveForm.fields.sourceLabel')}
               </label>
               <select
                 value={source}
@@ -1311,27 +1324,27 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                 }
                 className={`w-full ${APP_SELECT_CLS}`}
               >
-                <option value="MANUAL">Manual</option>
-                <option value="RANDOM">Acak (Sponsor)</option>
+                <option value="MANUAL">{t('assistantObjectiveForm.source.manual')}</option>
+                <option value="RANDOM">{t('assistantObjectiveForm.source.random')}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Tanggal Mulai
+                {t('assistantObjectiveForm.fields.startDate')}
               </label>
               <DatePicker
                 value={startDate}
                 onChange={(iso) => setStartDate(iso)}
                 clearable={false}
                 size="sm"
-                label="Tanggal Mulai"
+                label={t('assistantObjectiveForm.fields.startDate')}
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Batas Waktu
+                {t('ownerObjectives.modal.deadlineLabel')}
               </label>
               <select
                 value={deadlineType}
@@ -1340,24 +1353,24 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                 }
                 className={`w-full ${APP_SELECT_CLS}`}
               >
-                <option value="NONE">Tanpa batas</option>
-                <option value="END_OF_SEASON">Akhir musim ini / tertentu</option>
-                <option value="SEASON_RANGE">Rentang musim</option>
-                <option value="SPECIFIC_DATE">Tanggal tertentu</option>
+                <option value="NONE">{t('seasonLabel.noLimit')}</option>
+                <option value="END_OF_SEASON">{t('assistantObjectiveForm.deadlineType.endOfSeasonOrSpecific')}</option>
+                <option value="SEASON_RANGE">{t('seasonLabel.seasonRangeDefault')}</option>
+                <option value="SPECIFIC_DATE">{t('seasonLabel.specificDate')}</option>
               </select>
             </div>
 
             {deadlineType === 'END_OF_SEASON' && (
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Akhir Musim
+                  {t('assistantObjectiveForm.fields.endSeason')}
                 </label>
                 <input
                   type="text"
                   list="assistant-seasons-datalist"
                   value={deadlineSeasonYear}
                   onChange={(e) => setDeadlineSeasonYear(e.target.value)}
-                  placeholder="Contoh: 26/27"
+                  placeholder={t('ownerObjectives.modal.seasonExamplePlaceholder')}
                   className={APP_INPUT_CLS}
                 />
               </div>
@@ -1367,27 +1380,27 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
               <>
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Dari Musim
+                    {t('assistantObjectiveForm.fields.fromSeason')}
                   </label>
                   <input
                     type="text"
                     list="assistant-seasons-datalist"
                     value={deadlineSeasonStart}
                     onChange={(e) => setDeadlineSeasonStart(e.target.value)}
-                    placeholder="Contoh: 26/27"
+                    placeholder={t('ownerObjectives.modal.seasonExamplePlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Sampai Musim
+                    {t('assistantObjectiveForm.fields.untilSeason')}
                   </label>
                   <input
                     type="text"
                     list="assistant-seasons-datalist"
                     value={deadlineSeasonEnd}
                     onChange={(e) => setDeadlineSeasonEnd(e.target.value)}
-                    placeholder="Contoh: 28/29"
+                    placeholder={t('ownerObjectives.modal.seasonEndPlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                 </div>
@@ -1397,14 +1410,14 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
             {deadlineType === 'SPECIFIC_DATE' && (
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Tanggal Batas Waktu
+                  {t('ownerObjectives.modal.deadlineDate')}
                 </label>
                 <DatePicker
                   value={deadlineDate}
                   onChange={(iso) => setDeadlineDate(iso)}
                   clearable={false}
                   size="sm"
-                  label="Tanggal Batas Waktu"
+                  label={t('ownerObjectives.modal.deadlineDate')}
                 />
               </div>
             )}
@@ -1417,13 +1430,13 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Catatan (Opsional)
+                {t('assistantObjectiveForm.fields.notesLabel')}
               </label>
               <input
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Catatan tambahan asisten manager..."
+                placeholder={t('assistantObjectiveForm.fields.notesPlaceholder')}
                 className={APP_INPUT_CLS}
               />
             </div>
@@ -1433,7 +1446,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
         {/* 2. Target Pemain atau Kelompok */}
         <div className="space-y-3 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-4">
           <h3 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-            2. Target Objektif
+            {t('assistantObjectiveForm.sections.target')}
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1447,7 +1460,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
               }`}
             >
               <User className="w-4 h-4" />
-              <span>Perorangan (1 Pemain)</span>
+              <span>{t('assistantObjectiveForm.target.individual', { count: 1 })}</span>
             </button>
             <button
               type="button"
@@ -1462,7 +1475,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
               }`}
             >
               <Users className="w-4 h-4" />
-              <span>Kelompok (Beberapa Pemain)</span>
+              <span>{t('assistantObjectiveForm.target.group')}</span>
             </button>
           </div>
 
@@ -1474,14 +1487,14 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   type="text"
                   value={playerSearch}
                   onChange={(e) => setPlayerSearch(e.target.value)}
-                  placeholder="Cari nama pemain, posisi, kebangsaan, atau klub asal..."
+                  placeholder={t('assistantObjectiveForm.target.playerSearchPlaceholder')}
                   className={`${APP_INPUT_CLS} pl-9`}
                 />
               </div>
               <div className="max-h-48 overflow-y-auto border border-[var(--app-border)] rounded-xl divide-y divide-[var(--app-border)] bg-[var(--app-surface)]">
                 {filteredIndividualPool.length === 0 ? (
                   <div className="p-3 text-center text-xs text-[var(--app-text-muted)]">
-                    Tidak ada pemain Skuad Utama / U21 yang cocok.
+                    {t('assistantObjectiveForm.target.playerEmpty')}
                   </div>
                 ) : (
                   filteredIndividualPool.map((p) => {
@@ -1508,11 +1521,15 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                             {p.name}
                           </span>
                           <span className="text-[10px] text-[var(--app-text-muted)] shrink-0">
-                            {p.category === 'U21' ? 'U21' : 'Utama'}
+                            {p.category === 'U21'
+                              ? t('assistantObjectiveForm.category.u21')
+                              : t('assistantObjectiveForm.category.firstTeam')}
                           </span>
                           {p.previousClub && (
                             <span className="hidden sm:inline text-[10px] text-[var(--app-text-muted)] truncate">
-                              • ex-{p.previousClub}
+                              {t('assistantObjectiveForm.target.previousClubPrefix', {
+                                club: p.previousClub,
+                              })}
                             </span>
                           )}
                         </div>
@@ -1526,7 +1543,9 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                               }`}
                               title={activeTitle}
                             >
-                              Aktif: {activeTitle}
+                              {t('assistantObjectiveForm.target.activePrefix', {
+                                title: activeTitle,
+                              })}
                             </span>
                           )}
                           {isSelected && (
@@ -1543,13 +1562,13 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Nama / Label Kelompok *
+                  {t('assistantObjectiveForm.target.groupLabelLabel')}
                 </label>
                 <input
                   type="text"
                   value={groupLabel}
                   onChange={(e) => setGroupLabel(e.target.value)}
-                  placeholder="Contoh: Penyerang Muda U21, Satu Bangsa (Prancis)"
+                  placeholder={t('assistantObjectiveForm.target.groupLabelPlaceholder')}
                   className={APP_INPUT_CLS}
                 />
               </div>
@@ -1565,7 +1584,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                       : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)]'
                   }`}
                 >
-                  Pilih Manual
+                  {t('assistantObjectiveForm.target.manualSelect')}
                 </button>
                 <button
                   type="button"
@@ -1577,7 +1596,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span>Berdasarkan Kriteria</span>
+                  <span>{t('assistantObjectiveForm.target.criteriaMode')}</span>
                 </button>
               </div>
 
@@ -1586,25 +1605,25 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                        Kebangsaan (utama / ke-2)
+                        {t('assistantObjectiveForm.criteria.nationality')}
                       </label>
                       <input
                         type="text"
                         value={critNationality}
                         onChange={(e) => setCritNationality(e.target.value)}
-                        placeholder="Kosongkan untuk semua"
+                        placeholder={t('assistantObjectiveForm.criteria.emptyForAll')}
                         className={APP_INPUT_CLS}
                       />
                     </div>
                     <div>
                       <label className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                        Klub Asal
+                        {t('assistantObjectiveForm.criteria.previousClub')}
                       </label>
                       <input
                         type="text"
                         value={critPreviousClub}
                         onChange={(e) => setCritPreviousClub(e.target.value)}
-                        placeholder="Kosongkan untuk semua"
+                        placeholder={t('assistantObjectiveForm.criteria.emptyForAll')}
                         className={APP_INPUT_CLS}
                       />
                     </div>
@@ -1613,13 +1632,13 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   {/* Kategori */}
                   <div>
                     <span className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                      Kategori Skuad (kosong = semua Skuad Utama & U21)
+                      {t('assistantObjectiveForm.criteria.categories')}
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {(
                         [
-                          { val: 'FIRST_TEAM', label: 'Skuad Utama' },
-                          { val: 'U21', label: 'U21' },
+                          { val: 'FIRST_TEAM', label: 'assistantObjectiveForm.category.firstTeam' },
+                          { val: 'U21', label: 'assistantObjectiveForm.category.u21' },
                         ] as { val: PlayerCategory; label: string }[]
                       ).map((cat) => (
                         <button
@@ -1634,7 +1653,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                               : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)]'
                           }`}
                         >
-                          {cat.label}
+                          {t(cat.label)}
                         </button>
                       ))}
                     </div>
@@ -1643,7 +1662,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   {/* Kelompok Posisi */}
                   <div>
                     <span className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                      Kelompok Posisi
+                      {t('assistantObjectiveForm.criteria.positionGroups')}
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {(Object.keys(ASSISTANT_POSITION_GROUP_MAP) as AssistantPositionGroupCode[]).map(
@@ -1660,7 +1679,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                                 : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)]'
                             }`}
                           >
-                            {POSITION_GROUP_LABELS[pg]}
+                            {t(POSITION_GROUP_LABELS[pg])}
                           </button>
                         )
                       )}
@@ -1670,7 +1689,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   {/* Posisi utama tertentu */}
                   <div>
                     <span className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                      Posisi Utama Tertentu (pilihan ganda)
+                      {t('assistantObjectiveForm.criteria.specificPositions')}
                     </span>
                     <div className="flex flex-wrap gap-1">
                       {ALL_PLAYER_POSITIONS_ORDER.map((pos) => (
@@ -1700,7 +1719,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <span className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                        Status Homegrown / EU
+                        {t('assistantObjectiveForm.criteria.statuses')}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {(['HGC', 'HGN', 'EU', 'NON_EU'] as PlayerStatus[]).map((st) => (
@@ -1716,14 +1735,14 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                                 : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)]'
                             }`}
                           >
-                            {st === 'NON_EU' ? 'Non-EU' : st}
+                            {st === 'NON_EU' ? t('assistantObjectiveForm.criteria.nonEu') : st}
                           </button>
                         ))}
                       </div>
                     </div>
                     <div>
                       <span className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                        Lulusan Akademi
+                        {t('assistantObjectiveForm.criteria.graduate')}
                       </span>
                       <select
                         value={critGraduate}
@@ -1734,9 +1753,9 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                         }
                         className={`w-full ${APP_SELECT_CLS}`}
                       >
-                        <option value="ANY">Semua</option>
-                        <option value="ONLY_GRADUATE">Hanya Lulusan Akademi</option>
-                        <option value="NON_GRADUATE">Bukan Lulusan Akademi</option>
+                        <option value="ANY">{t('common.all')}</option>
+                        <option value="ONLY_GRADUATE">{t('assistantObjectiveForm.criteria.onlyGraduate')}</option>
+                        <option value="NON_GRADUATE">{t('assistantObjectiveForm.criteria.nonGraduate')}</option>
                       </select>
                     </div>
                   </div>
@@ -1745,7 +1764,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
                       <label className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                        Usia Min (Opsional)
+                        {t('assistantObjectiveForm.criteria.minAge')}
                       </label>
                       <input
                         type="number"
@@ -1760,7 +1779,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                     </div>
                     <div>
                       <label className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                        Usia Maks (Opsional)
+                        {t('assistantObjectiveForm.criteria.maxAge')}
                       </label>
                       <input
                         type="number"
@@ -1769,13 +1788,13 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                         max="50"
                         value={critMaxAge}
                         onChange={(e) => setCritMaxAge(e.target.value)}
-                        placeholder="Misal: 20"
+                        placeholder={t('assistantObjectiveForm.criteria.maxAgePlaceholder')}
                         className={`${APP_INPUT_CLS} tabular-nums`}
                       />
                     </div>
                     <div>
                       <label className="block text-[11px] text-[var(--app-text-muted)] mb-1">
-                        Acuan Usia Musim
+                        {t('assistantObjectiveForm.criteria.ageSeason')}
                       </label>
                       <select
                         value={critAgeSeasonId}
@@ -1792,7 +1811,9 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   </div>
                   {(critMinAge.trim() || critMaxAge.trim()) && (
                     <div className="text-[10px] text-[var(--app-text-muted)] tabular-nums">
-                      Dihitung per tanggal acuan musim {selectedAgeSeason.seasonYear}:{' '}
+                      {t('assistantObjectiveForm.criteria.ageReferenceNote', {
+                        season: selectedAgeSeason.seasonYear,
+                      })}{' '}
                       <span className="text-[var(--app-text)] font-semibold">
                         {formatBirthDateDisplay(
                           getEffectiveAgeReferenceDate(selectedAgeSeason)
@@ -1804,9 +1825,11 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   {/* Pratinjau Kriteria & Tombol Hitung Ulang */}
                   <div className="pt-2 border-t border-[var(--app-border)] flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[11px] text-[var(--app-text-secondary)] tabular-nums">
-                      Pratinjau cocok kriteria:{' '}
+                      {t('assistantObjectiveForm.criteria.previewLabel')}{' '}
                       <strong className="text-[var(--club-accent-text)]">
-                        {criteriaMatchedPlayers.length} pemain
+                        {t('assistantObjectiveForm.criteria.previewCount', {
+                          count: criteriaMatchedPlayers.length,
+                        })}
                       </strong>
                     </span>
                     {editingObjective && (
@@ -1816,7 +1839,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--club-primary-soft)] border border-[var(--club-primary-border)] text-[var(--club-accent-text)] text-[11px] font-semibold cursor-pointer"
                       >
                         <RefreshCw className="w-3 h-3" />
-                        <span>Hitung ulang anggota dari kriteria</span>
+                        <span>{t('assistantObjectiveForm.criteria.recalculate')}</span>
                       </button>
                     )}
                   </div>
@@ -1827,10 +1850,12 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
               <div className="space-y-2">
                 <div className="flex items-center justify-between flex-wrap gap-1">
                   <span className="text-xs font-semibold text-[var(--app-text-secondary)]">
-                    Anggota Kelompok ({lockedMembers.length} pemain)
+                    {t('assistantObjectiveForm.target.groupMembersTitle', {
+                      count: lockedMembers.length,
+                    })}
                   </span>
                   <span className="text-[10px] text-[var(--app-text-muted)]">
-                    Dikunci saat disimpan (bisa diubah kapan saja)
+                    {t('assistantObjectiveForm.target.groupMembersLockedNote')}
                   </span>
                 </div>
 
@@ -1853,7 +1878,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                             )
                           }
                           className="text-[var(--app-text-muted)] hover:text-rose-500 cursor-pointer"
-                          title="Keluarkan dari kelompok"
+                          title={t('assistantObjectiveForm.target.removeFromGroup')}
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1867,8 +1892,11 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                     tone="warning"
                     icon={<AlertTriangle className="w-4 h-4 shrink-0" />}
                   >
-                    Info: {overlappingGroupMembers.map((m) => m.playerName).join(', ')}{' '}
-                    juga terlibat di objektif aktif lain (kelompok tetap diperbolehkan).
+                    {t('assistantObjectiveForm.target.overlapInfo', {
+                      names: overlappingGroupMembers
+                        .map((m) => m.playerName)
+                        .join(', '),
+                    })}
                   </AppAlert>
                 )}
 
@@ -1879,8 +1907,8 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                 >
                   <summary className="px-3 py-2 text-[11px] font-semibold text-[var(--app-text-secondary)] cursor-pointer select-none">
                     {groupMemberMode === 'MANUAL'
-                      ? 'Pilih Anggota dari Daftar Skuad'
-                      : 'Tambah / Ubah Anggota Secara Manual'}
+                      ? t('assistantObjectiveForm.target.selectMembersManual')
+                      : t('assistantObjectiveForm.target.addEditMembersManual')}
                   </summary>
                   <div className="p-2.5 pt-0 space-y-2">
                     <div className="relative">
@@ -1889,7 +1917,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                         type="text"
                         value={manualMemberSearch}
                         onChange={(e) => setManualMemberSearch(e.target.value)}
-                        placeholder="Cari pemain untuk ditambahkan/dikeluarkan..."
+                        placeholder={t('assistantObjectiveForm.target.manualSearchPlaceholder')}
                         className={`${APP_INPUT_CLS} pl-9`}
                       />
                     </div>
@@ -1933,7 +1961,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
         {/* 3. Aturan Penghitungan */}
         <div className="space-y-3 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-4">
           <h3 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-            3. Aturan Penghitungan Progres
+            {t('assistantObjectiveForm.sections.rules')}
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1946,9 +1974,9 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-hover)]'
               }`}
             >
-              <div className="font-bold">Akumulasi Statistik</div>
+              <div className="font-bold">{t('assistantObjectiveForm.rules.accumulationTitle')}</div>
               <div className="text-[11px] opacity-80 mt-0.5">
-                Menjumlahkan metrik (mis. Gol, Key Pass) dari tiap laga
+                {t('assistantObjectiveForm.rules.accumulationDesc')}
               </div>
             </button>
             <button
@@ -1960,9 +1988,11 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   : 'bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-hover)]'
               }`}
             >
-              <div className="font-bold">Pertandingan Memenuhi Syarat (+1)</div>
+              <div className="font-bold">
+                {t('assistantObjectiveForm.rules.qualifyingTitle', { points: 1 })}
+              </div>
               <div className="text-[11px] opacity-80 mt-0.5">
-                Tiap laga yang memenuhi kondisi DAN / ATAU menambah +1 progres
+                {t('assistantObjectiveForm.rules.qualifyingDesc', { points: 1 })}
               </div>
             </button>
           </div>
@@ -1970,7 +2000,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
           {ruleMode === 'ACCUMULATION' ? (
             <div>
               <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                Metrik yang Diakumulasi
+                {t('assistantObjectiveForm.rules.accumulationMetric')}
               </label>
               <select
                 value={accumulationMetricId}
@@ -1981,10 +2011,10 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   <option key={m.id} value={m.id}>
                     {m.name} (
                     {m.valueType === 'DECIMAL'
-                      ? 'Desimal'
+                      ? t('assistantObjectiveForm.rules.typeDecimal')
                       : m.valueType === 'BOOLEAN'
-                      ? 'Ya/Tidak'
-                      : 'Angka'}
+                      ? t('assistantObjectiveForm.rules.typeBoolean')
+                      : t('assistantObjectiveForm.rules.typeNumber')}
                     )
                   </option>
                 ))}
@@ -1993,10 +2023,17 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
           ) : (
             <div className="space-y-3">
               <div className="text-[11px] text-[var(--app-text-muted)]">
-                Kelompok syarat di bawah digabungkan dengan{' '}
-                <strong className="text-[var(--app-text)]">DAN</strong> antar blok. Di dalam satu blok,
-                Anda bisa memilih logika <strong className="text-[var(--app-text)]">DAN</strong> atau{' '}
-                <strong className="text-[var(--app-text)]">ATAU</strong>.
+                {t('assistantObjectiveForm.rules.groupsHint')
+                  .split('**')
+                  .map((part, idx) =>
+                    idx % 2 === 1 ? (
+                      <strong key={idx} className="text-[var(--app-text)]">
+                        {part}
+                      </strong>
+                    ) : (
+                      <React.Fragment key={idx}>{part}</React.Fragment>
+                    )
+                  )}
               </div>
 
               {conditionGroups.map((grp, gIdx) => (
@@ -2007,7 +2044,9 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[11px] font-bold text-[var(--app-text-secondary)]">
-                        Blok Syarat #{gIdx + 1}
+                        {t('assistantObjectiveForm.rules.groupBlock', {
+                          index: gIdx + 1,
+                        })}
                       </span>
                       <select
                         value={grp.logic}
@@ -2019,8 +2058,8 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                         }
                         className="bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-lg px-2 py-1 text-[11px] font-bold text-[var(--club-accent-text)] focus:outline-none"
                       >
-                        <option value="AND">Semua terpenuhi (DAN)</option>
-                        <option value="OR">Salah satu terpenuhi (ATAU)</option>
+                        <option value="AND">{t('assistantObjectiveForm.rules.logicAndOption')}</option>
+                        <option value="OR">{t('assistantObjectiveForm.rules.logicOrOption')}</option>
                       </select>
                     </div>
                     {conditionGroups.length > 1 && (
@@ -2028,7 +2067,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                         type="button"
                         onClick={() => handleRemoveConditionGroup(grp.id)}
                         className="text-[var(--app-text-muted)] hover:text-rose-500 p-1.5 cursor-pointer"
-                        title="Hapus blok syarat"
+                        title={t('assistantObjectiveForm.rules.deleteBlock')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -2075,8 +2114,8 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                                 }
                                 className={`sm:col-span-4 ${APP_SELECT_CLS}`}
                               >
-                                <option value="true">Ya</option>
-                                <option value="false">Tidak</option>
+                                <option value="true">{t('common.yes')}</option>
+                                <option value="false">{t('common.no')}</option>
                               </select>
                             </>
                           ) : (
@@ -2093,7 +2132,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                                 {(Object.keys(OPERATOR_LABELS) as AssistantRuleOperator[]).map(
                                   (op) => (
                                     <option key={op} value={op}>
-                                      {OPERATOR_LABELS[op]}
+                                      {t(OPERATOR_LABELS[op])}
                                     </option>
                                   )
                                 )}
@@ -2132,7 +2171,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                     className="text-[11px] font-semibold text-[var(--club-accent-text)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
-                    <span>Tambah Kondisi di Blok Ini</span>
+                    <span>{t('assistantObjectiveForm.rules.addCondition')}</span>
                   </button>
                 </div>
               ))}
@@ -2144,13 +2183,15 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                 onClick={handleAddConditionGroup}
               >
                 <Plus className="w-3.5 h-3.5 text-[var(--club-accent-text)]" />
-                <span>Tambah Blok Syarat (DAN)</span>
+                <span>{t('assistantObjectiveForm.rules.addGroup')}</span>
               </AppButton>
 
               {targetType === 'GROUP' && (
                 <div className="pt-2 border-t border-[var(--app-border)]">
                   <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                    Minimal anggota memenuhi syarat dalam satu pertandingan untuk menambah +1 (Opsional)
+                    {t('assistantObjectiveForm.rules.minQualifyingLabel', {
+                      points: 1,
+                    })}
                   </label>
                   <input
                     type="number"
@@ -2158,7 +2199,9 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                     min="1"
                     value={minQualifyingMembersInput}
                     onChange={(e) => setMinQualifyingMembersInput(e.target.value)}
-                    placeholder="Kosongkan agar setiap anggota yang memenuhi syarat langsung +1"
+                    placeholder={t('assistantObjectiveForm.rules.minQualifyingPlaceholder', {
+                      points: 1,
+                    })}
                     className={`${APP_INPUT_CLS} tabular-nums`}
                   />
                 </div>
@@ -2171,7 +2214,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
         <div className="space-y-3 bg-[var(--app-surface-2)] border border-[var(--app-border)] rounded-xl p-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-[var(--club-accent-text)] uppercase tracking-wider">
-              4. Target Bertingkat, Hadiah & Hukuman
+              {t('assistantObjectiveForm.sections.tiers')}
             </h3>
             <select
               value={tierRewardMode}
@@ -2180,8 +2223,8 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
               }
               className={APP_SELECT_CLS}
             >
-              <option value="HIGHEST_ONLY">Hadiah bertingkat: Tertinggi saja</option>
-              <option value="STACKING">Hadiah bertingkat: Menumpuk</option>
+              <option value="HIGHEST_ONLY">{t('assistantObjectiveForm.tiers.highestOnly')}</option>
+              <option value="STACKING">{t('assistantObjectiveForm.tiers.stacking')}</option>
             </select>
           </div>
 
@@ -2193,7 +2236,9 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
               >
                 <div className="sm:col-span-3">
                   <label className="block text-[10px] text-[var(--app-text-muted)] mb-0.5">
-                    Target #{idx + 1}
+                    {t('assistantObjectiveForm.tiers.targetLabel', {
+                      index: idx + 1,
+                    })}
                   </label>
                   <input
                     type="number"
@@ -2215,7 +2260,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                 </div>
                 <div className="sm:col-span-8">
                   <label className="block text-[10px] text-[var(--app-text-muted)] mb-0.5">
-                    Hadiah (teks bebas)
+                    {t('assistantObjectiveForm.tiers.rewardLabel')}
                   </label>
                   <input
                     type="text"
@@ -2227,7 +2272,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                         )
                       )
                     }
-                    placeholder="Contoh: +2 Potential atau +1 Finishing"
+                    placeholder={t('assistantObjectiveForm.tiers.rewardPlaceholder')}
                     className={APP_INPUT_CLS}
                   />
                 </div>
@@ -2252,19 +2297,19 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
               className="text-xs font-semibold text-[var(--club-accent-text)] hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Tingkatan Target</span>
+              <span>{t('assistantObjectiveForm.tiers.addTier')}</span>
             </button>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-              Hukuman Jika Gagal (Opsional, teks bebas)
+              {t('assistantObjectiveForm.tiers.penaltyLabel')}
             </label>
             <input
               type="text"
               value={penaltyText}
               onChange={(e) => setPenaltyText(e.target.value)}
-              placeholder="Contoh: -3 Potential atau Pinjamkan pemain ini"
+              placeholder={t('assistantObjectiveForm.tiers.penaltyPlaceholder')}
               className={APP_INPUT_CLS}
             />
           </div>
@@ -2273,7 +2318,7 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--app-border)]">
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Hadiah & Hukuman Berlaku Untuk
+                  {t('assistantObjectiveForm.tiers.applyScopeLabel')}
                 </label>
                 <select
                   value={applyScope}
@@ -2282,14 +2327,16 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   }
                   className={`w-full ${APP_SELECT_CLS}`}
                 >
-                  <option value="PER_MEMBER">Setiap anggota (per pemain)</option>
-                  <option value="GROUP_WHOLE">Kelompok secara keseluruhan (1 baris)</option>
+                  <option value="PER_MEMBER">{t('assistantObjectiveForm.tiers.perMember')}</option>
+                  <option value="GROUP_WHOLE">{t('assistantObjectiveForm.tiers.groupWhole', {
+                      count: 1,
+                    })}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--app-text-secondary)] mb-1">
-                  Kontribusi Minimal Anggota utk Hadiah (Opsional)
+                  {t('assistantObjectiveForm.tiers.minContributionLabel')}
                 </label>
                 <input
                   type="number"
@@ -2298,11 +2345,11 @@ export const AssistantObjectiveFormModal: React.FC<AssistantObjectiveFormModalPr
                   step="any"
                   value={minMemberContribInput}
                   onChange={(e) => setMinMemberContribInput(e.target.value)}
-                  placeholder="Kosong = tanpa minimal (semua dapat)"
+                  placeholder={t('assistantObjectiveForm.tiers.minContributionPlaceholder')}
                   className={`${APP_INPUT_CLS} tabular-nums`}
                 />
                 <span className="text-[10px] text-[var(--app-text-muted)] block mt-0.5">
-                  Anggota di bawah batas tetap kena hukuman jika gagal.
+                  {t('assistantObjectiveForm.tiers.minContributionNote')}
                 </span>
               </div>
             </div>

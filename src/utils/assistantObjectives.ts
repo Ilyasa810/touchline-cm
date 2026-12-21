@@ -28,11 +28,11 @@ import {
 import { formatShortIdDate } from './medicalCenter';
 
 export const OPERATOR_LABELS: Record<AssistantRuleOperator, string> = {
-  GTE: '≥ (minimal)',
-  GT: '> (lebih dari)',
-  EQ: '= (sama dengan)',
-  LT: '< (kurang dari)',
-  LTE: '≤ (maksimal)',
+  GTE: 'assistantCommon.operator.gte',
+  GT: 'assistantCommon.operator.gt',
+  EQ: 'assistantCommon.operator.eq',
+  LT: 'assistantCommon.operator.lt',
+  LTE: 'assistantCommon.operator.lte',
 };
 
 export function getSeasonEndIso(seasonLabel: string): string | null {
@@ -165,38 +165,40 @@ export function formatAssistantObjectiveDeadline(
   >,
   t?: (key: string, params?: Record<string, string | number>) => string
 ): string {
-  const tr = t ?? ((k: string) => k);
+  const tr =
+    t ??
+    ((key: string, params?: Record<string, string | number>) => {
+      if (!params) return key;
+      return Object.entries(params).reduce(
+        (acc, [k, v]) => acc.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v)),
+        key
+      );
+    });
   switch (objective.deadlineType) {
     case 'NONE':
-      return t ? tr('seasonLabel.noLimit') : 'Tanpa batas';
+      return tr('seasonLabel.noLimit');
     case 'END_OF_SEASON':
       return objective.deadlineSeasonYear
-        ? t
-          ? tr('seasonLabel.endOfSeason', { season: objective.deadlineSeasonYear })
-          : `Akhir musim ${objective.deadlineSeasonYear}`
-        : t
-          ? tr('seasonLabel.endOfThisSeason')
-          : 'Akhir musim ini';
+        ? tr('seasonLabel.endOfSeason', { season: objective.deadlineSeasonYear })
+        : tr('seasonLabel.endOfThisSeason');
     case 'SEASON_RANGE': {
       const start = (objective.deadlineSeasonStart || '').trim();
       const end = (objective.deadlineSeasonEnd || '').trim();
       if (start && end) {
-        return t ? tr('seasonLabel.seasonRange', { start, end }) : `Musim ${start} – ${end}`;
+        return tr('seasonLabel.seasonRange', { start, end });
       }
       if (start) {
-        return t ? tr('seasonLabel.fromSeason', { start }) : `Mulai musim ${start}`;
+        return tr('seasonLabel.fromSeason', { start });
       }
       if (end) {
-        return t ? tr('seasonLabel.untilSeason', { end }) : `Sampai musim ${end}`;
+        return tr('seasonLabel.untilSeason', { end });
       }
-      return t ? tr('seasonLabel.seasonRangeDefault') : 'Rentang musim';
+      return tr('seasonLabel.seasonRangeDefault');
     }
     case 'SPECIFIC_DATE':
       return objective.deadlineDate
         ? formatShortIdDate(objective.deadlineDate)
-        : t
-          ? tr('seasonLabel.specificDate')
-          : 'Tanggal tertentu';
+        : tr('seasonLabel.specificDate');
   }
 }
 
@@ -587,12 +589,26 @@ export function formatObjectiveRuleSummary(
     | 'targetType'
     | 'minQualifyingMembersPerMatch'
   >,
-  metricCatalog: AssistantMetricItem[]
+  metricCatalog: AssistantMetricItem[],
+  t?: (key: string, params?: Record<string, string | number>) => string
 ): string {
+  const tr =
+    t ??
+    ((key: string, params?: Record<string, string | number>) => {
+      if (!params) return key;
+      return Object.entries(params).reduce(
+        (acc, [k, v]) => acc.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v)),
+        key
+      );
+    });
   if (objective.ruleMode === 'ACCUMULATION') {
-    return `Akumulasi ${objective.accumulationMetricName || '-'}`;
+    return tr('assistantCommon.rule.accumulation', {
+      metric: objective.accumulationMetricName || '-',
+    });
   }
 
+  const andWord = tr('assistantCommon.rule.and');
+  const orWord = tr('assistantCommon.rule.or');
   const groupStrings = (objective.conditionGroups || [])
     .filter((g) => g.conditions.length > 0)
     .map((g) => {
@@ -600,9 +616,14 @@ export function formatObjectiveRuleSummary(
         const mName =
           metricCatalog.find((m) => m.id === c.metricId)?.name ||
           c.metricName ||
-          'Metrik';
+          tr('assistantCommon.rule.metricFallback');
         if (typeof c.value === 'boolean') {
-          return `${mName} = ${c.value ? 'Ya' : 'Tidak'}`;
+          return tr('assistantCommon.rule.conditionBoolean', {
+            metric: mName,
+            value: c.value
+              ? tr('assistantCommon.rule.yes')
+              : tr('assistantCommon.rule.no'),
+          });
         }
         const opSym =
           c.operator === 'GTE'
@@ -614,21 +635,30 @@ export function formatObjectiveRuleSummary(
             : c.operator === 'LT'
             ? '<'
             : '≤';
-        return `${mName} ${opSym} ${formatMetricNumber(Number(c.value))}`;
+        return tr('assistantCommon.rule.conditionNumeric', {
+          metric: mName,
+          operator: opSym,
+          value: formatMetricNumber(Number(c.value)),
+        });
       });
+      const joined = parts.join(` ${g.logic === 'OR' ? orWord : andWord} `);
       if (parts.length > 1 && objective.conditionGroups.length > 1) {
-        return `(${parts.join(g.logic === 'OR' ? ' ATAU ' : ' DAN ')})`;
+        return tr('assistantCommon.rule.grouped', { condition: joined });
       }
-      return parts.join(g.logic === 'OR' ? ' ATAU ' : ' DAN ');
+      return joined;
     });
 
-  const base = groupStrings.join(' DAN ') || 'Pertandingan memenuhi syarat';
+  const base =
+    groupStrings.join(` ${andWord} `) || tr('assistantCommon.rule.defaultQualifying');
   if (
     objective.targetType === 'GROUP' &&
     objective.minQualifyingMembersPerMatch !== null &&
     objective.minQualifyingMembersPerMatch >= 1
   ) {
-    return `${base} (min. ${objective.minQualifyingMembersPerMatch} anggota/laga)`;
+    return tr('assistantCommon.rule.withMinMembers', {
+      base,
+      count: objective.minQualifyingMembersPerMatch,
+    });
   }
   return base;
 }
@@ -1035,6 +1065,7 @@ export function generateRandomAssistantObjectiveDraft(params: {
   currentSeason: Season;
   seasons: Season[];
   previousSponsorName?: string;
+  t?: (key: string, params?: Record<string, string | number>) => string;
 }): { draft: RandomObjectiveDraftResult | null; error: string | null } {
   const {
     settings,
@@ -1043,7 +1074,17 @@ export function generateRandomAssistantObjectiveDraft(params: {
     currentSeason,
     seasons,
     previousSponsorName = '',
+    t,
   } = params;
+  const tr =
+    t ??
+    ((key: string, params?: Record<string, string | number>) => {
+      if (!params) return key;
+      return Object.entries(params).reduce(
+        (acc, [k, v]) => acc.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v)),
+        key
+      );
+    });
 
   const squadPool = players.filter(
     (p) => p.category === 'FIRST_TEAM' || p.category === 'U21'
@@ -1051,8 +1092,7 @@ export function generateRandomAssistantObjectiveDraft(params: {
   if (squadPool.length === 0) {
     return {
       draft: null,
-      error:
-        'Belum ada pemain di Skuad Utama atau U21 pada musim ini untuk dijadikan target acak.',
+      error: tr('assistantCommon.random.errorNoPlayers'),
     };
   }
 
@@ -1099,7 +1139,7 @@ export function generateRandomAssistantObjectiveDraft(params: {
   if (templates.length === 0) {
     return {
       draft: null,
-      error: 'Pustaka templat acak masih kosong. Tambahkan templat di Pengaturan.',
+      error: tr('assistantCommon.random.errorNoTemplates'),
     };
   }
 
@@ -1251,7 +1291,6 @@ export function generateRandomAssistantObjectiveDraft(params: {
 
   return {
     draft: null,
-    error:
-      'Tidak ada templat acak yang memenuhi syarat skuad saat ini (pastikan ada pemain yang belum memiliki objektif perorangan aktif, atau minimal 3 pemain dengan kebangsaan / klub asal yang sama).',
+    error: tr('assistantCommon.random.errorNoEligible'),
   };
 }

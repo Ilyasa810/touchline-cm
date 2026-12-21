@@ -42,6 +42,7 @@
 - [x] `src/components/AssistantObjectivesView.tsx`
 - [x] `src/components/AssistantObjectiveFormModal.tsx`
 - [x] `src/components/AssistantMatchModal.tsx`
+- [x] `src/utils/assistantObjectives.ts` (nilai tersimpan/generator belum diterjemahkan: fallback `Pemain`, pola `[Awalan] [Kata inti]`, label grup `Satu Bangsa`/`Ex-`)
 - [x] `src/components/EventInboxView.tsx`
 - [x] `src/components/UnexpectedEventsView.tsx` (bahan cerita belum diterjemahkan)
 - [x] `src/utils/unexpectedEvents.ts` (bahan cerita belum diterjemahkan)
