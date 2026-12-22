@@ -28,7 +28,6 @@ Menu aplikasi dibagi menjadi enam kelompok:
 | Kelompok | Halaman | Fungsi |
 |---|---|---|
 | **Squad** | Home | Tanggal game sebagai pusat tampilan, ringkasan harian, filter, dan langkah awal karier |
-| | Timeline | Linimasa peristiwa karier |
 | | Squad | Daftar pemain, cedera, dan status homegrown |
 | | League Registration | Registrasi pemain per liga, termasuk aturan kompetisi Eropa |
 | | U21 | Pemain U21 |
@@ -134,7 +133,7 @@ Desain dibuat di Figma dengan prinsip sederhana:
 - [x] Beranda dengan ringkasan dan identitas klub
 - [x] Terjemahan ID | EN untuk header, sidebar, dan Beranda
 - [ ] Terjemahan ID | EN untuk halaman lainnya
-- [ ] Ganti nama kode menjadi Touchline CM
+- [x] Ganti nama aplikasi menjadi Touchline CM  
 - [ ] Hosting dan domain
 - [ ] Tangkapan layar di README
 
