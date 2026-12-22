@@ -407,9 +407,9 @@ const MainApp: React.FC = () => {
     }
 
     if (activeTab === 'HISTORY') {
-      document.title = `${t('clubProfile.title')} - EA FC Career Companion`;
+      document.title = `${t('clubProfile.title')} - Touchline CM`;
     } else {
-      document.title = 'EA FC Career Companion';
+      document.title = 'Touchline CM';
     }
   }, [activeTab, registrationPath, clubProfileSubTab, t]);
 

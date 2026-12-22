@@ -833,7 +833,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <div className="hidden md:block">
                 <div className="text-sm lg:text-lg xl:text-xl font-extrabold text-white tracking-tight leading-none whitespace-nowrap">
-                  EA FC Career Companion
+                  Touchline CM
                 </div>
                 <div className="text-[11px] font-medium text-slate-400 leading-tight mt-0.5 whitespace-nowrap">
                   Career Mode Manager

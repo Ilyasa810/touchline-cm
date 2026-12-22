@@ -27,7 +27,7 @@ export const en = {
     breadcrumb: 'Breadcrumb',
   },
   auth: {
-    appName: 'EA FC CAREER COMPANION',
+    appName: 'Touchline CM',
     heroTitle: 'Your football career, organized.',
     heroSubtitle: 'Manage squad, registration, and seasons in one place.',
     loginTitle: 'Sign In',

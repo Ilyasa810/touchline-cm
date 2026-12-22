@@ -1,4 +1,4 @@
-# Sistem Desain — EA FC Career Companion
+# Sistem Desain — Touchline CM
 
 Panduan ringkas token dan komponen bersama untuk menjaga konsistensi tampilan di semua halaman.  
 Sumber kebenaran: [index.css](file:///E:/web-ea-fc-career-companion/src/index.css) dan [DesignSystem.tsx](file:///E:/web-ea-fc-career-companion/src/components/ui/DesignSystem.tsx). Halaman percontohan: [BerandaView.tsx](file:///E:/web-ea-fc-career-companion/src/components/BerandaView.tsx).

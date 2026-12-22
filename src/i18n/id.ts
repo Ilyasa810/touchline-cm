@@ -27,7 +27,7 @@ export const id = {
     breadcrumb: 'Breadcrumb',
   },
   auth: {
-    appName: 'EA FC CAREER COMPANION',
+    appName: 'Touchline CM',
     heroTitle: 'Karier sepak bolamu, tertata.',
     heroSubtitle: 'Kelola skuad, registrasi, dan musim dalam satu tempat.',
     loginTitle: 'Masuk',
