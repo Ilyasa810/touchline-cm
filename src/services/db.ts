@@ -230,6 +230,7 @@ import {
   getEffectiveAgeReferenceDate,
   advanceDateByOneYear,
 } from '../utils/age';
+import { LEAGUES } from '../data/leagues';
 import {
   clampRelationship,
   getEffectiveMinRelationship,
@@ -255,6 +256,15 @@ export const EMPTY_RULES: LeagueRules = {
   notes: '',
 };
 
+export const DEFAULT_MANUAL_LEAGUE_RULES: LeagueRules = {
+  minSquad: null,
+  maxSquad: 25,
+  minHgn: null,
+  minHgc: null,
+  maxNonEu: null,
+  notes: '',
+};
+
 export async function createCareerSave(
   userId: string,
   payload: {
@@ -271,6 +281,7 @@ export async function createCareerSave(
   const now = new Date().toISOString();
 
   const initialSeasonYear = payload.initialSeason.trim() || '26/27';
+  const isManualLeague = !LEAGUES.includes(payload.league);
   const seasonData: Season = {
     id: seasonRef.id,
     userId,
@@ -278,7 +289,7 @@ export async function createCareerSave(
     seasonYear: initialSeasonYear,
     order: 1,
     ageReferenceDate: getDefaultAgeReferenceDate(initialSeasonYear),
-    rules: { ...EMPTY_RULES },
+    rules: isManualLeague ? { ...DEFAULT_MANUAL_LEAGUE_RULES } : { ...EMPTY_RULES },
     europeanRegistration: createDefaultEuropeanRegistrationData(),
     affiliateClubs: [],
     createdAt: now,

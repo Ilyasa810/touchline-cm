@@ -1,11 +1,6 @@
 export type GameEdition = 'FC27' | 'FC26' | 'FC25';
 
-export type League =
-  | 'Premier League'
-  | 'La Liga'
-  | 'Serie A'
-  | 'Bundesliga'
-  | 'Ligue 1';
+export type League = string;
 
 export type PlayerPosition =
   | 'GK'

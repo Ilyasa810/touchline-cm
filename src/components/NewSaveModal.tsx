@@ -60,6 +60,10 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
   const [newCustomClubName, setNewCustomClubName] = useState('');
   const [, setLoadingCustomClubs] = useState(false);
 
+  const [manualLeagueName, setManualLeagueName] = useState('');
+  const [showAddManualLeague, setShowAddManualLeague] = useState(false);
+  const [manualLeagueError, setManualLeagueError] = useState<string | null>(null);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,6 +88,8 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
     ...customClubsList.filter((c) => !DEFAULT_CLUBS[league]?.includes(c)),
   ];
 
+  const isManualLeague = !LEAGUES.includes(league);
+
   useEffect(() => {
     if (allClubs.length > 0 && (!club || !allClubs.includes(club))) {
       setClub(allClubs[0]);
@@ -104,6 +110,27 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
     } catch {
       setError(t('newSave.errAddCustomClub'));
     }
+  };
+
+  const handleAddManualLeagueSubmit = () => {
+    const trimmed = manualLeagueName.trim();
+    setManualLeagueError(null);
+    if (!trimmed) {
+      setManualLeagueError(t('newSave.errManualLeagueRequired'));
+      return;
+    }
+    if (trimmed.length > 60) {
+      setManualLeagueError(t('newSave.errManualLeagueTooLong'));
+      return;
+    }
+    if (LEAGUES.some((l) => l.toLowerCase() === trimmed.toLowerCase())) {
+      setManualLeagueError(t('newSave.errManualLeagueDuplicate', { name: trimmed }));
+      return;
+    }
+    setLeague(trimmed);
+    setClub('');
+    setManualLeagueName('');
+    setShowAddManualLeague(false);
   };
 
   const handleCreateSave = async (e: React.FormEvent) => {
@@ -254,8 +281,54 @@ export const NewSaveModal: React.FC<NewSaveModalProps> = ({
                   {league === l && <Check className="w-4 h-4 shrink-0" />}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => setShowAddManualLeague(!showAddManualLeague)}
+                className={`min-h-[44px] py-2 px-3 rounded-xl border text-xs sm:text-sm font-medium text-left transition-colors cursor-pointer flex items-center justify-between gap-1 ${
+                  showAddManualLeague
+                    ? 'bg-[var(--club-primary-soft)] border-[var(--club-primary)] text-[var(--club-accent-text)] font-bold'
+                    : 'bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-hover)]'
+                }`}
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t('newSave.addManualLeague')}</span>
+              </button>
             </div>
           </div>
+
+          {showAddManualLeague && (
+            <div className="mb-3 p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--club-primary-border)] flex flex-wrap sm:flex-nowrap gap-2">
+              <input
+                type="text"
+                value={manualLeagueName}
+                onChange={(e) => setManualLeagueName(e.target.value)}
+                placeholder={t('newSave.manualLeaguePlaceholder')}
+                className={`${APP_INPUT_CLS} flex-1`}
+              />
+              <AppButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handleAddManualLeagueSubmit}
+              >
+                {t('common.save')}
+              </AppButton>
+              <AppButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowAddManualLeague(false)}
+              >
+                {t('common.cancel')}
+              </AppButton>
+            </div>
+          )}
+
+          {manualLeagueError && (
+            <div className="mt-1 p-2 rounded-xl bg-rose-500/10 border border-rose-500/35 text-rose-700 dark:text-rose-200 text-xs sm:text-sm">
+              {manualLeagueError}
+            </div>
+          )}
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
