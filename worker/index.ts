@@ -1,8 +1,8 @@
-// Cloudflare Pages Function: draf sejarah klub dengan Gemini.
-// Padanan dari endpoint /api/klub/ai-draft di server.ts (dipakai saat hosting).
+// Cloudflare Worker: menyajikan situs (dist) dan endpoint AI /api/klub/ai-draft.
 
 interface Env {
   GEMINI_API_KEY?: string;
+  ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
 const MODEL = 'gemini-3.8-flash';
@@ -14,13 +14,7 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
   });
 
-export const onRequestPost = async ({
-  request,
-  env,
-}: {
-  request: Request;
-  env: Env;
-}) => {
+async function handleAiDraft(request: Request, env: Env): Promise<Response> {
   let body: any;
   try {
     body = await request.json();
@@ -35,7 +29,6 @@ export const onRequestPost = async ({
   if (clubName.length > 120 || (typeof league === 'string' && league.length > 120)) {
     return json({ error: 'Nama klub atau liga terlalu panjang.' }, 400);
   }
-
   if (!env.GEMINI_API_KEY) {
     return json({ error: 'GEMINI_API_KEY belum dikonfigurasi di server.' }, 500);
   }
@@ -121,4 +114,23 @@ Format output HARUS berupa JSON valid tanpa teks tambahan.`;
   } finally {
     clearTimeout(timer);
   }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/klub/ai-draft') {
+      if (request.method !== 'POST') {
+        return json({ error: 'Metode tidak didukung.' }, 405);
+      }
+      return handleAiDraft(request, env);
+    }
+
+    if (url.pathname.startsWith('/api/')) {
+      return json({ error: 'Tidak ditemukan.' }, 404);
+    }
+
+    return env.ASSETS.fetch(request);
+  },
 };
