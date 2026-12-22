@@ -14,6 +14,27 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
   });
 
+  // Kunci web Firebase (publik, sama dengan firebase-applet-config.json)
+const FIREBASE_API_KEY = 'AIzaSyCEN44oVDcBnpDRq-WpooqGa06N2mfvpDU';
+
+async function isLoggedIn(request: Request): Promise<boolean> {
+  const header = request.headers.get('Authorization') || '';
+  if (!header.startsWith('Bearer ')) return false;
+
+  const res = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: header.slice(7) }),
+    }
+  );
+  if (!res.ok) return false;
+
+  const data: any = await res.json();
+  return Boolean(data?.users?.[0]?.email); // akun tamu tanpa email ditolak
+}
+
 async function handleAiDraft(request: Request, env: Env): Promise<Response> {
   let body: any;
   try {
@@ -124,6 +145,9 @@ export default {
       if (request.method !== 'POST') {
         return json({ error: 'Metode tidak didukung.' }, 405);
       }
+            if (!(await isLoggedIn(request))) {
+        return json({ error: 'Silakan masuk terlebih dahulu.' }, 401);
+      } 
       return handleAiDraft(request, env);
     }
 

@@ -1,3 +1,4 @@
+import { auth } from '../lib/firebase';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   AffiliateClubsData,
@@ -327,10 +328,12 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
         });
 
         try {
+          const idToken = await auth.currentUser?.getIdToken();
           const fetchPromise = fetch('/api/klub/ai-draft', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
+              ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
             },
             body: JSON.stringify({
               clubName: currentSave.club,
