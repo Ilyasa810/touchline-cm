@@ -293,7 +293,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
 
     try {
       // attempt 0 = panggilan awal, attempt 1..3 = percobaan ulang
-      for (let attempt = 0; attempt <= 3; attempt++) {
+      for (let attempt = 0; attempt <= 0; attempt++) {
         if (isCancelledRef.current) return;
 
         if (attempt > 0) {
@@ -324,7 +324,7 @@ export const ClubHistoryView: React.FC<ClubHistoryViewProps> = ({
               // ignore
             }
             reject(new Error('AI_TIMEOUT'));
-          }, 45000);
+          }, 25000); // 25 detik timeout per panggilan
         });
 
         try {

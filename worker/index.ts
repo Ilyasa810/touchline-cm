@@ -6,7 +6,7 @@ interface Env {
 }
 
 const MODEL = 'gemini-3.8-flash';
-const TIMEOUT_MS = 45000;
+const TIMEOUT_MS = 20000;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -95,7 +95,10 @@ Format output HARUS berupa JSON valid tanpa teks tambahan.`;
         },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json' },
+                    generationConfig: {
+            responseMimeType: 'application/json',
+            thinkingConfig: { thinkingLevel: 'low' },
+          },
         }),
         signal: controller.signal,
       }
